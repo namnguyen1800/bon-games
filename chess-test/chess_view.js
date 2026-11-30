@@ -1739,6 +1739,7 @@
       const land = kind === 'jump' ? 'strike' : kind;          // dáng lúc kiếm chạm (nhảy chém đáp xuống bằng tấm "chém")
       const dodge = !opt.final && sD && sprHas(D, 'dodge') && (opt.react === 'dodge' || (opt.react === 'auto' && land === 'strike'));
       const stab = fin === 'stab' && sprHas(D, 'hit');           // đâm: người thua đổi tấm "trúng đòn" đúng lúc mũi kiếm tới
+      const blunt = !!BLUNT[A.t];                                 // búa: thúc chạm ngực, không lút vào (xem BLUNT)
       sfx('whoosh', 0.7, rnd(0.9, 1.15));
       sprOrder(A, D);
       // bên bị đánh: đỡ → giơ khiên · lùi né / đòn kết chết thật → đứng thủ thế (KHÔNG giơ khiên → kiếm trúng người)
@@ -1754,7 +1755,7 @@
         at.y = Math.max(at.y - 0.25, Math.min(at.y + 0.25, ty));
       }
       // mũi kiếm vào QUÁ chỗ chạm: đỡ 3 cm · đâm xuyên 16 cm · chém ngang qua hết người · lùi né: dừng TRƯỚC ngực chỗ đối thủ vừa đứng
-      const past = fin === 'stab' ? 0.16 : fin === 'split' ? 0.34 : dodge ? -DODGE_SHORT : 0.03;
+      const past = fin === 'stab' ? (blunt ? 0.02 : 0.16) : fin === 'split' ? 0.34 : dodge ? -DODGE_SHORT : 0.03;
       let step = at.x - sprTipX(A, land, p0x) + dS * past;
       // bị né: người đánh không được LÙI quá 0,12 lúc ra đòn (tranh "đâm" / "chém" dài ~2,2–2,7 → muốn kiếm dừng trước người né thì
       // phải lùi tới 0,5: đo 11-23, Mã vừa đâm vừa lùi ra nửa người ngoài mép khung)
@@ -1814,7 +1815,7 @@
           if (pose !== land && raw >= SW) { pose = land; sprPose(A, land, 0.035); }
           swing(raw);
           if (k >= gk && gi < 2) { sprGhost(A, 0.26 - 0.11 * gi++); gk += 0.35; }
-          if (stab && k >= 0.7 && sprOf(D).pose !== 'hit') { sprPose(D, 'hit', 0.03); sprOrder(D, A); }   // mũi kiếm sắp tới: ngả ra sau, vẽ đè lên kiếm
+          if (stab && k >= 0.7 && sprOf(D).pose !== 'hit') { sprPose(D, 'hit', 0.03); if (!blunt) sprOrder(D, A); }   // mũi kiếm sắp tới: ngả ra sau, vẽ đè lên kiếm (búa: không)
         }, EASE.in);
         sprSwing(A, 1, land, from, mid ? null : mode);
       }
@@ -1831,7 +1832,7 @@
         if (fin === 'stab') {
           sfx('heavy', 1);
           if (stab) sprPose(D, 'hit', 0.02);
-          sprOrder(D, A);                                      // người thua vẽ ĐÈ lên kiếm → lưỡi lút vào người
+          if (!blunt) sprOrder(D, A);                          // người thua vẽ ĐÈ lên kiếm → lưỡi lút vào người (búa: đầu búa vẫn vẽ trên)
           const tipW = sprMark(A, 'tip');                      // tia lửa toé ra SAU LƯNG chỗ mũi kiếm xuyên qua
           if (tipW) fan(tipW, new T.Vector3(dS, 0.15, 0).normalize(), 60, 0xff9a40, 1.0);
         } else sprSplit(D, A, at);                             // chém ngang làm đôi (sprSplit tự có tiếng + tia lửa)
@@ -2461,8 +2462,12 @@
     let cfg = { death: 'topple', battleLen: 'long', cutscene: 'toward', fight: 'arena', art: 'paint' };   // art: 'paint' tranh ChatGPT (11-23) / '3d' giáp code (bản 4)
     // mẫu 2: kiểu đòn kết chết thật — Nam chọn 11-23 "Chém trúng làm đôi" → mặc định 'split'; ?fin=stab|split ép MỌI con (bộ thử / so)
     // 11-25 Nam chọn (popup "Đòn kết Tốt"): Tốt cầm giáo thắng → mỗi trận BỐC NGẪU NHIÊN đâm xuyên hoặc chém làm đôi; Vua, Mã giữ chém đôi
+    // 11-25 22:44 Nam chọn (popup "Đòn kết Xe", trang XE_DON_KET.html): Xe cũng bốc ngẫu nhiên — thúc búa vào ngực hoặc quét búa làm đôi
     const FIN_Q = (/[?&]fin=(stab|split)\b/.exec(location.search) || [])[1] || null;
-    const finFor = w => FIN_Q || (w.t === 'p' ? (Math.random() < 0.5 ? 'stab' : 'split') : 'split');
+    const finFor = w => FIN_Q || (w.t === 'p' || w.t === 'r' ? (Math.random() < 0.5 ? 'stab' : 'split') : 'split');
+    // 11-25 khuya (bản 9): vũ khí CÙN (búa Xe) — đòn kết 'stab' = THÚC búa: đầu búa dừng ở mặt ngực và vẽ TRÊN người thua. Đường giáo/kiếm
+    // (người thua vẽ đè lên vũ khí + mũi vào quá ngực 16 cm cho "lút vào người") làm đầu búa BIẾN MẤT trong ngực (soi khung quay 11-25)
+    const BLUNT = { r: true };
     function exchangesFor(at, dt) {
       if (cfg.battleLen === 'short') return 1;
       let n = { p: 1, n: 2, b: 2, r: 2, q: 3, k: 3 }[dt] || 1;
@@ -2704,7 +2709,7 @@
       get warmed() { return warm.done; },
       debug: {
         meshes, scene, renderer: R, boardCam, cut, tweens, arena, wallGrp, iconBadgeGrp, warm,
-        finFor,                    // 11-25 luật đòn kết theo con thắng — bộ thử lấy mẫu: Tốt bốc ngẫu nhiên đâm/chém đôi, Vua/Mã chém đôi
+        finFor,                    // 11-25 luật đòn kết theo con thắng — bộ thử lấy mẫu: Tốt, Xe bốc ngẫu nhiên đâm(thúc)/chém đôi, Vua/Mã chém đôi
         // bộ thử chụp ảnh: dựng 2 chiến binh đứng yên trong đấu trường (không diễn trận) — tools/look_knights.py
         showArena(ta, td, ca, cb) { buildArena(); for (const f of arena.fighters.slice()) arena.scene.remove(f.root); arena.fighters = []; ca = ca || 'w'; cb = cb || 'b'; const gap = arenaGap(ta, td, ca, cb); const A = fighterFrom({ t: ta, c: ca, id: -11 }, -gap), D = fighterFrom({ t: td, c: cb, id: -12 }, gap); enterArena(ca); return { A, D }; },
         // chiến binh tranh (11-23): đặt ngay một dáng · đọc dáng/lật/vị trí · bật sổ ghi đổi dáng (bộ thử) · chỉnh mức bù màu (đo ảnh)

@@ -110,7 +110,7 @@
 </div></div>
 
 <button id="gear" title="Settings (sample only)">⚙</button>
-<div id="ver">Bản 8b · mẫu</div>
+<div id="ver">Bản 9 · mẫu</div>
 <div id="promoList" class="hidden"><div class="pl-card"><div class="pl-title">Your pawn made it! Pick a piece</div><div class="pl-opts"></div></div></div>
 
 <div id="sheet" class="hidden"><div class="card">
@@ -135,7 +135,7 @@
   <div class="grp">Âm thanh</div>
   <div class="opts" data-k="sound"><button class="opt" data-v="on">Bật</button><button class="opt" data-v="off">Tắt</button></div>
   <div class="grp">⚔️ Xem thử một trận (sample only)</div>
-  <div class="opts" data-k="demo"><button class="opt" data-v="k-n">Vua đánh Mã (tranh ChatGPT)</button><button class="opt" data-v="n-k">Mã trắng đánh Vua đen (máy đổi màu)</button><button class="opt" data-v="p-n">Tốt đánh Mã (tranh ChatGPT)</button><button class="opt" data-v="p-q">Tốt đánh Hậu</button><button class="opt" data-v="n-r">Mã đánh Xe</button><button class="opt" data-v="q-b">Hậu đánh Tượng</button><button class="opt" data-v="k-p">Vua đánh Tốt</button></div>
+  <div class="opts" data-k="demo"><button class="opt" data-v="k-n">Vua đánh Mã (tranh ChatGPT)</button><button class="opt" data-v="n-k">Mã trắng đánh Vua đen (máy đổi màu)</button><button class="opt" data-v="p-n">Tốt đánh Mã (tranh ChatGPT)</button><button class="opt" data-v="r-n">Xe đánh Mã (tranh ChatGPT)</button><button class="opt" data-v="p-q">Tốt đánh Hậu</button><button class="opt" data-v="n-r">Mã đánh Xe</button><button class="opt" data-v="q-b">Hậu đánh Tượng</button><button class="opt" data-v="k-p">Vua đánh Tốt</button></div>
   <div class="opts" data-k="demoMode" style="margin-top:8px"><button class="opt" data-v="show">Thẻ diễn</button><button class="opt" data-v="dice">Thẻ xúc xắc</button></div>
   <div class="acts"><button class="btn gold" id="sDemo">⚔️ Try a battle (sample only)</button><button class="btn" id="sNew">New game</button><button class="btn" id="sClose">Đóng</button></div>
   <div class="grp">🧱 Tường + quân Bon tự chế (ý anh trong Notion)</div>
@@ -172,10 +172,11 @@
 <script src="chess_knights.js"></script>
 <script src="assets/spr_kn.js"></script>
 <script>/* ?stress (11-25): chép tranh Vua/Mã/Tốt sang Hậu/Xe/Tượng → dịch sẵn nạp 12 bộ tranh như khi vẽ xong hết, để thử bộ nhớ iPad thật
-   TRƯỚC khi vẽ thêm quân. Không có ?stress thì không đụng gì. Nhãn góc màn: "thử 12 bộ tranh…" → "✓ đã nạp xong" khi dịch sẵn xong. */
+   TRƯỚC khi vẽ thêm quân. Không có ?stress thì không đụng gì. Nhãn góc màn: "thử 12 bộ tranh…" → "✓ đã nạp xong" khi dịch sẵn xong.
+   Bản 9: chỉ chép vào bộ CHƯA có tranh thật (Xe đã có tranh → giữ nguyên; bản 8b chép đè → mở ?stress là mất tranh Xe). */
 if (/[?&]stress\b/.test(location.search) && window.CHESS_SPR) {
   const S = CHESS_SPR.sets, v = document.getElementById('ver');
-  for (const [to, from] of [['q', 'k'], ['r', 'n'], ['b', 'p']]) for (const c of ['w', 'b']) S[to + '_' + c] = Object.assign({}, S[from + '_' + c]);
+  for (const [to, from] of [['q', 'k'], ['r', 'n'], ['b', 'p']]) for (const c of ['w', 'b']) if (!S[to + '_' + c]) S[to + '_' + c] = Object.assign({}, S[from + '_' + c]);
   v.textContent += ' · thử 12 bộ tranh…';
   const t = setInterval(() => { if (window.__chess && __chess.view && __chess.view.warmed) { v.textContent = v.textContent.replace('…', ' ✓ đã nạp xong'); clearInterval(t); } }, 500);
 }</script>
