@@ -1,0 +1,1029 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>GATE Test</title>
+<style>
+:root{
+  --bg:#f5f1e8; --ink:#1f2a44; --muted:#6b7280; --card:#ffffff; --line:#ddd5c4;
+  --sel:#2563eb; --selbg:#e3edff; --ok:#15803d; --okbg:#dcfce7; --bad:#dc2626; --badbg:#fee2e2;
+  --accent:#f59e0b; --top: var(--ti, env(safe-area-inset-top));
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:"Avenir Next","Segoe UI",system-ui,sans-serif}
+body{min-height:100vh}
+button{font-family:inherit;color:inherit}
+.screen{display:none;min-height:100vh;padding:calc(var(--top) + 14px) 20px 28px}
+.screen.on{display:block}
+.wrap{max-width:980px;margin:0 auto}
+.bar{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+.bar .grow{flex:1}
+.btn{border:0;border-radius:16px;padding:14px 22px;font-size:20px;font-weight:700;cursor:pointer;background:#fff;box-shadow:0 2px 0 var(--line);min-height:56px}
+.btn.primary{background:var(--sel);color:#fff;box-shadow:0 3px 0 #1d4ed8}
+.btn.primary:disabled{background:#b8c4dc;box-shadow:none;cursor:default}
+.btn.ghost{background:transparent;box-shadow:none;border:2px solid var(--line)}
+h1{font-size:38px;margin:6px 0 2px}
+.sub{color:var(--muted);font-size:18px;margin:0 0 20px}
+/* home */
+.tests{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:14px}
+.tcard{border:0;background:#fff;border-radius:20px;padding:18px 14px;text-align:left;cursor:pointer;box-shadow:0 3px 0 var(--line);min-height:118px;display:flex;flex-direction:column;gap:6px}
+.tcard b{font-size:24px}
+.tcard .lvl{font-size:15px;color:var(--muted)}
+.tcard .best{font-size:16px;color:var(--ok);font-weight:700}
+.tcard.locked{opacity:.45;cursor:default}
+.homeRow{display:flex;gap:12px;flex-wrap:wrap;margin-top:22px}
+/* quiz */
+.prog{font-size:20px;font-weight:700}
+.sect{font-size:15px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.pbar{height:10px;background:#e7e0d2;border-radius:6px;overflow:hidden;margin:2px 0 14px}
+.pbar i{display:block;height:100%;background:var(--accent);border-radius:6px}
+.prompt{font-size:23px;font-weight:600;line-height:1.35;margin:4px 0 16px}
+.stem{background:#fff;border-radius:22px;padding:18px;box-shadow:0 3px 0 var(--line);display:flex;flex-direction:column;align-items:center;gap:12px;margin-bottom:18px}
+.srow{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap}
+.op{font-size:30px;font-weight:800;color:var(--muted)}
+.box{border:3px dashed #c9bfa9;border-radius:18px;padding:10px 14px;display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+.item{background:#fbf9f4;border:2px solid #eee6d6;border-radius:16px;min-width:92px;min-height:92px;padding:6px 8px;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.qmark{min-width:92px;min-height:92px;border:3px dashed var(--accent);border-radius:16px;display:flex;align-items:center;justify-content:center;font-size:44px;font-weight:800;color:var(--accent)}
+.em{font-size:54px;line-height:1.05}
+.w{font-size:15px;color:var(--muted);margin-top:2px}
+.num{font-size:40px;font-weight:800}
+.eq{font-size:36px;font-weight:800;letter-spacing:.02em;text-align:center;line-height:1.5}
+.eq .q{color:var(--accent)}
+.sent{font-size:27px;font-weight:700;text-align:center;line-height:1.45;max-width:760px}
+.matrix{display:grid;grid-template-columns:repeat(2,124px);gap:8px;padding:8px;border:3px solid #cfc6b3;border-radius:16px;background:#fbf9f4}
+.matrix .cell{width:124px;height:124px;background:#fff;border:2px solid #e2d9c6;border-radius:10px;display:flex;align-items:center;justify-content:center}
+.matrix .cell.qc{border:3px dashed var(--accent);font-size:44px;font-weight:800;color:var(--accent)}
+.fold{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center}
+.opts{display:flex;gap:14px;flex-wrap:wrap;justify-content:center}
+.opt{border:4px solid transparent;background:#fff;border-radius:20px;min-width:132px;min-height:132px;padding:10px;cursor:pointer;box-shadow:0 3px 0 var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center;transition:transform .08s}
+.opt:active{transform:scale(.97)}
+.opt.sel{border-color:var(--sel);background:var(--selbg)}
+.confirmRow{display:flex;justify-content:flex-end;margin-top:22px}
+.confirmRow .btn{min-width:220px;font-size:24px;min-height:66px}
+/* result */
+.score{font-size:64px;font-weight:800;margin:6px 0}
+.secs{display:flex;gap:12px;flex-wrap:wrap;margin:10px 0 22px}
+.secs div{background:#fff;border-radius:16px;padding:12px 16px;box-shadow:0 2px 0 var(--line);font-size:18px}
+.secs b{font-size:22px}
+.miss{background:#fff;border-radius:22px;padding:16px;box-shadow:0 3px 0 var(--line);margin-bottom:18px}
+.miss h3{margin:0 0 6px;font-size:20px}
+.miss .stem{box-shadow:none;border:2px solid #eee6d6;padding:12px;margin-bottom:12px}
+.miss .opt{cursor:default;min-width:104px;min-height:104px;position:relative}
+.miss .opt.mine{border-color:var(--bad);background:var(--badbg)}
+.miss .opt.right{border-color:var(--ok);background:var(--okbg)}
+.tag{font-size:13px;font-weight:800;margin-top:4px}
+.mine .tag{color:var(--bad)} .right .tag{color:var(--ok)}
+.why{font-size:19px;line-height:1.45;margin-top:12px}
+.why p{margin:6px 0}
+.why .lab{font-weight:800}
+.allgood{background:var(--okbg);border-radius:20px;padding:22px;font-size:24px;font-weight:700}
+/* history */
+.hlist{background:#fff;border-radius:20px;padding:6px 16px;box-shadow:0 3px 0 var(--line);margin-bottom:18px}
+.hrow{display:flex;justify-content:space-between;padding:12px 0;border-bottom:1px solid #eee6d6;font-size:18px}
+.hrow:last-child{border-bottom:0}
+.trow{display:flex;align-items:center;gap:10px;padding:8px 0;font-size:17px}
+.trow .nm{width:200px}
+.trow .tb{flex:1;height:14px;background:#eee6d6;border-radius:8px;overflow:hidden}
+.trow .tb i{display:block;height:100%}
+.trow .pc{width:110px;text-align:right;color:var(--muted)}
+#homeBtn{display:none}
+.keybox{background:#fff;border-radius:20px;padding:16px;box-shadow:0 3px 0 var(--line);margin:14px 0}
+.keybox input{width:100%;font-size:18px;padding:12px;border:2px solid var(--line);border-radius:12px;margin:8px 0}
+.coach{background:#fff7e0;border:3px solid var(--accent);border-radius:20px;padding:16px;font-size:20px;line-height:1.45;margin:14px 0}
+.status{font-size:18px;margin:12px 0;min-height:24px}
+.status.err{color:var(--bad);font-weight:700}
+.linkbtn{background:none;border:0;color:var(--sel);text-decoration:underline;font-size:16px;cursor:pointer;padding:4px}
+@media (max-width:600px){
+  .opt{min-width:84px;min-height:84px} .em{font-size:40px} .item,.qmark{min-width:72px;min-height:72px}
+  .matrix{grid-template-columns:repeat(2,96px)} .matrix .cell{width:96px;height:96px}
+  h1{font-size:30px} .prompt{font-size:20px} .sent{font-size:22px}
+}
+</style>
+<link rel="manifest" href="../manifest.json">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Bon's Games">
+<meta name="theme-color" content="#70c5ce">
+<meta name="robots" content="noindex, nofollow">
+<script>
+/* 11-23: mở từ icon ngoài màn hình chính (standalone) thì thanh giờ/pin của iPad đè lên hàng nút trên cùng
+   -> --ti = bề cao thanh đó (tối thiểu 24px, vì có máy báo env() = 0); __topInset() = cùng số đó tính ra px cho game vẽ bằng canvas.
+   Mở trong Safari / trên máy tính thì không cộng thêm gì. Chỉ có trong bản đưa lên mạng, file gốc chạy trên máy không bị đụng. */
+(function () {
+  var st = navigator.standalone === true || (window.matchMedia && (matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches));
+  var ti = st ? 'max(env(safe-area-inset-top), 24px)' : 'env(safe-area-inset-top)';
+  document.documentElement.style.setProperty('--ti', ti);
+  window.__topInset = function () {
+    var d = document.createElement('div');
+    d.style.cssText = 'position:fixed;left:0;top:0;width:1px;visibility:hidden;pointer-events:none;height:' + ti;
+    (document.body || document.documentElement).appendChild(d);
+    var v = d.getBoundingClientRect().height || 0; d.parentNode.removeChild(d); return v;
+  };
+})();
+</script>
+</head>
+<body>
+<!-- shared SVG defs: stripe patterns, shape clip paths, arrow head -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs id="gdefs">
+    <marker id="ahead" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#f59e0b"/></marker>
+  </defs>
+</svg>
+
+<section id="home" class="screen on"><div class="wrap">
+  <div class="bar"><div class="grow"></div><button class="btn ghost" id="homeBtn">🏠 Games</button></div>
+  <h1>GATE Practice</h1>
+  <p class="sub">10 practice tests · 15 questions each · words, numbers and shapes</p>
+  <div class="tests" id="tests"></div>
+  <div class="homeRow"><button class="btn" id="histBtn">📊 My Results</button><button class="btn" id="cusBtn">✨ Make my practice test</button></div>
+</div></section>
+
+<section id="custom" class="screen"><div class="wrap">
+  <div class="bar"><div class="grow"><h1 style="margin:0">My Practice Test</h1></div><button class="btn" id="cusHome">Back</button></div>
+  <div id="cusBody"></div>
+</div></section>
+
+<section id="quiz" class="screen"><div class="wrap">
+  <div class="bar">
+    <div class="grow"><div class="prog" id="qProg"></div><div class="sect" id="qSect"></div></div>
+    <button class="btn ghost" id="exitBtn">✕ Exit</button>
+  </div>
+  <div class="pbar"><i id="qBar"></i></div>
+  <div class="prompt" id="qPrompt"></div>
+  <div class="stem" id="qStem"></div>
+  <div class="opts" id="qOpts"></div>
+  <div class="confirmRow"><button class="btn primary" id="confirmBtn" disabled>Confirm ✓</button></div>
+</div></section>
+
+<section id="result" class="screen"><div class="wrap">
+  <div class="bar"><div class="grow"></div><button class="btn" id="resHome">Back to tests</button></div>
+  <div id="resBody"></div>
+</div></section>
+
+<section id="history" class="screen"><div class="wrap">
+  <div class="bar"><div class="grow"><h1 style="margin:0">My Results</h1></div><button class="btn" id="histHome">Back</button></div>
+  <div id="histBody"></div>
+</div></section>
+
+<script>
+'use strict';
+/* ============ helpers ============ */
+const $ = s => document.querySelector(s);
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+const ri=(r,a,b)=>a+Math.floor(r()*(b-a+1));
+const pick=(r,arr)=>arr[Math.floor(r()*arr.length)];
+function shuffle(r,arr){const a=arr.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
+
+/* put the answer + 3 distinct distractors in random order */
+function finalize(r,q,ans,dis,key){
+  const seen=new Set([key(ans)]); const opts=[ans];
+  for(const d of dis){ if(!d) continue; const k=key(d); if(!seen.has(k)){seen.add(k);opts.push(d);} if(opts.length===4)break; }
+  if(opts.length<4) return null;
+  const order=shuffle(r,[0,1,2,3]);
+  q.options=order.map(i=>opts[i]); q.answer=order.indexOf(0); q.gen=true; return q;
+}
+
+/* ============ figures ============ */
+const COLORS={red:'#e11d48',blue:'#2563eb',green:'#16a34a',orange:'#f97316',purple:'#9333ea'};
+const CNAMES=Object.keys(COLORS);
+const SHAPES=['circle','square','triangle','diamond','star','heart','pentagon','hexagon','cross','oval'];
+const STRAIGHT=['square','triangle','diamond','star','pentagon','hexagon','cross'];
+const CURVY=['circle','heart','oval'];
+const MIXED=['semicircle','pacman','sector'];
+const INNER_OK=['circle','square','hexagon','pentagon','oval','diamond'];   // outer shapes that can hold a small shape
+const INNER_SH=['circle','square','triangle','star','heart','diamond'];
+const edgeOf=s=>CURVY.includes(s)?'curvy':MIXED.includes(s)?'mixed':'straight';
+const FILLS=['solid','empty','stripes'];
+const SIZES=['s','m','l'];
+const SIZE_R={s:17,m:26,l:36};
+const SHAPE_NAME={circle:'circle',square:'square',triangle:'triangle',diamond:'diamond',star:'star',heart:'heart',pentagon:'pentagon',hexagon:'hexagon',cross:'plus sign',oval:'oval',arrow:'arrow',flag:'flag',semicircle:'half circle',pacman:'pac-man shape',sector:'pie slice'};
+const FILL_WORD={solid:'filled in',empty:'empty (white inside)',stripes:'striped',half:'half colored'};
+const DIR={0:'up',90:'right',180:'down',270:'left'};
+
+function polyPts(n,rad,rot){const p=[];for(let i=0;i<n;i++){const a=rot+i*2*Math.PI/n;p.push((rad*Math.cos(a)).toFixed(3)+','+(rad*Math.sin(a)).toFixed(3));}return p.join(' ');}
+function starPts(){const p=[];for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5;const rr=i%2?0.42:1;p.push((rr*Math.cos(a)).toFixed(3)+','+(rr*Math.sin(a)).toFixed(3));}return p.join(' ');}
+const SHAPE_SVG={
+  circle:a=>`<circle r="0.92" ${a}/>`,
+  oval:a=>`<ellipse rx="0.98" ry="0.6" ${a}/>`,
+  square:a=>`<rect x="-0.8" y="-0.8" width="1.6" height="1.6" ${a}/>`,
+  triangle:a=>`<polygon points="0,-0.95 0.98,0.78 -0.98,0.78" ${a}/>`,
+  diamond:a=>`<polygon points="0,-1 0.7,0 0,1 -0.7,0" ${a}/>`,
+  pentagon:a=>`<polygon points="${polyPts(5,1,-Math.PI/2)}" ${a}/>`,
+  hexagon:a=>`<polygon points="${polyPts(6,0.98,0)}" ${a}/>`,
+  star:a=>`<polygon points="${starPts()}" ${a}/>`,
+  heart:a=>`<path d="M0,0.9 C-1.35,-0.05 -0.65,-1.15 0,-0.42 C0.65,-1.15 1.35,-0.05 0,0.9Z" ${a}/>`,
+  arrow:a=>`<polygon points="0,-1 0.78,-0.12 0.3,-0.12 0.3,1 -0.3,1 -0.3,-0.12 -0.78,-0.12" ${a}/>`,
+  cross:a=>`<polygon points="-0.3,-0.95 0.3,-0.95 0.3,-0.3 0.95,-0.3 0.95,0.3 0.3,0.3 0.3,0.95 -0.3,0.95 -0.3,0.3 -0.95,0.3 -0.95,-0.3 -0.3,-0.3" ${a}/>`,
+  flag:a=>`<polygon points="-0.72,1 -0.72,-1 0.85,-0.55 -0.48,-0.08 -0.48,1" ${a}/>`,
+  semicircle:a=>`<path d="M-0.98,0.42 A0.98,0.98 0 0 1 0.98,0.42 Z" ${a}/>`,
+  pacman:a=>`<path d="M0,0 L0.85,-0.52 A1,1 0 1 0 0.85,0.52 Z" ${a}/>`,
+  sector:a=>`<path d="M-0.62,0.62 L-0.62,-0.95 A1.57,1.57 0 0 1 0.95,0.62 Z" ${a}/>`
+};
+(function makeDefs(){
+  const d=document.getElementById('gdefs'); let h='';
+  for(const c of CNAMES) h+=`<pattern id="st-${c}" patternUnits="userSpaceOnUse" width="0.36" height="0.36" patternTransform="rotate(45)"><rect width="0.36" height="0.36" fill="#fff"/><rect width="0.17" height="0.36" fill="${COLORS[c]}"/></pattern>`;
+  for(const s of Object.keys(SHAPE_SVG)) h+=`<clipPath id="cp-${s}">${SHAPE_SVG[s]('')}</clipPath>`;
+  d.insertAdjacentHTML('beforeend',h);
+})();
+const POS={1:[[50,50]],2:[[28,50],[72,50]],3:[[50,28],[28,72],[72,72]],4:[[28,28],[72,28],[28,72],[72,72]]};
+function norm(f){ f.rot=f.rot||0; f.count=f.count||1; f.flip=f.flip?1:0; f.split=f.split?1:0; if(!f.inS){f.inS=null;f.inD=0;} else f.inD=f.inD?1:0; return f; }
+function figSVG(f,px){
+  px=px||100; const n=f.count||1; const base=SIZE_R[f.size||'m']; const rad=n>1?Math.min(base*0.6,21.5):base;
+  const col=COLORS[f.color];
+  const fillv=f.fill==='solid'?col:f.fill==='stripes'?`url(#st-${f.color})`:'#fff';
+  const stroke=`stroke="${col}" stroke-width="3.2" vector-effect="non-scaling-stroke" stroke-linejoin="round"`;
+  let one=SHAPE_SVG[f.shape](`fill="${fillv}" stroke="none"`);
+  if(f.fill==='half') one+=`<rect x="-2" y="-2" width="2" height="4" fill="${col}" clip-path="url(#cp-${f.shape})"/>`;
+  if(f.split) one+=`<line x1="0" y1="-1.4" x2="0" y2="1.4" stroke="${col}" stroke-width="3" vector-effect="non-scaling-stroke" clip-path="url(#cp-${f.shape})"/>`;
+  one+=SHAPE_SVG[f.shape](`fill="none" ${stroke}`);
+  if(f.inS){const ic=f.inD?'#1f2a44':'#fff'; one+=`<g transform="scale(0.4)">${SHAPE_SVG[f.inS](`fill="${ic}" stroke="#1f2a44" stroke-width="2.4" vector-effect="non-scaling-stroke" stroke-linejoin="round"`)}</g>`;}
+  let g='';
+  for(const [x,y] of POS[n]) g+=`<g transform="translate(${x},${y}) rotate(${f.rot||0}) scale(${f.flip?-rad:rad},${rad})">${one}</g>`;
+  return `<svg class="fig" viewBox="0 0 100 100" width="${px}" height="${px}">${g}</svg>`;
+}
+const fkey=f=>[f.shape,f.color,f.fill,f.size,f.rot||0,f.count||1,f.flip?1:0,f.inS||'-',f.inS?(f.inD?1:0):0,f.split?1:0].join('|');
+function randFig(r){return {shape:pick(r,SHAPES),color:pick(r,CNAMES),fill:pick(r,FILLS),size:'m',rot:0,count:1,flip:0,inS:null,inD:0,split:0};}
+function describe(f){
+  const n=f.count||1, nm=SHAPE_NAME[f.shape];
+  const adj=[f.size==='s'?'small':f.size==='l'?'big':'', f.color, f.fill==='stripes'?'striped':f.fill==='empty'?'empty':f.fill==='half'?'half-colored':''].filter(Boolean).join(' ');
+  let s=n>1?`${n} ${adj} ${nm}s`:`a ${adj} ${nm}`;
+  if(f.shape==='arrow') s+=` pointing ${DIR[f.rot||0]}`;
+  if(f.split) s+=' with a line down the middle';
+  if(f.inS) s+=` with a small ${f.inD?'dark':'white'} ${SHAPE_NAME[f.inS]} inside`;
+  return s.replace(/\s+/g,' ').replace(/^a ([aeiou])/,'an $1');
+}
+function otherVal(r,attr,v,f){
+  if(attr==='inS'){ const pool=INNER_SH.filter(x=>x!==v); return v&&r()<0.4?null:pick(r,pool); }
+  if(attr==='flip'||attr==='inD'||attr==='split') return v?0:1;
+  if(attr==='shape') return pick(r,(f&&f.inS?INNER_OK:SHAPES).filter(x=>x!==v));
+  const dom={color:CNAMES,fill:FILLS,size:SIZES,count:[1,2,3],rot:[0,90,180,270]}[attr];
+  return pick(r,dom.filter(x=>x!==v));
+}
+const TURN={90:'a quarter turn to the right',180:'half a turn (upside down)',270:'a quarter turn to the left'};
+function changeText(A,B,attr){
+  switch(attr){
+    case 'color': return `the color changes from ${A.color} to ${B.color}`;
+    case 'fill': return `it changes from ${FILL_WORD[A.fill]} to ${FILL_WORD[B.fill]}`;
+    case 'size': return SIZES.indexOf(B.size)>SIZES.indexOf(A.size)?`it gets bigger`:`it gets smaller`;
+    case 'shape': return `the ${SHAPE_NAME[A.shape]} turns into a ${SHAPE_NAME[B.shape]}`;
+    case 'count': return B.count>A.count?`${A.count} shape${A.count>1?'s':''} become ${B.count} (${B.count-A.count} more)`:`${A.count} shapes become ${B.count} (${A.count-B.count} fewer)`;
+    case 'rot': return A.shape==='arrow'?`the arrow turns: it pointed ${DIR[A.rot]}, now it points ${DIR[B.rot]}`:`it turns ${TURN[((B.rot-A.rot)%360+360)%360]}`;
+    case 'flip': return 'it flips over, like a picture in a mirror';
+    case 'inS': return !A.inS?`a small ${SHAPE_NAME[B.inS]} appears inside`:!B.inS?`the small ${SHAPE_NAME[A.inS]} inside goes away`:`the small ${SHAPE_NAME[A.inS]} inside turns into a ${SHAPE_NAME[B.inS]}`;
+    case 'inD': return `the small shape inside changes from ${A.inD?'dark':'white'} to ${B.inD?'dark':'white'}`;
+    case 'split': return B.split?'a line appears down the middle':'the line down the middle goes away';
+  }
+}
+function figValid(f){
+  if(f.count<1||f.count>4) return false;
+  if(f.inS&&(f.count>1||!INNER_OK.includes(f.shape)||f.size==='s')) return false;   // a small shape inside a SMALL shape is too tiny to see
+  if(f.split&&(f.shape==='arrow'||f.shape==='flag')) return false;
+  return true;
+}
+
+/* ---------- Figure Matrices ---------- */
+function genMatrix(r,d){
+  for(let t=0;t<600;t++){
+    const A=randFig(r); A.size=pick(r,SIZES);
+    const kind=d>=3?pick(r,['plain','plain','arrow','flag','inner']):(d===2&&r()<.3?'arrow':'plain');
+    if(kind==='arrow'){A.shape='arrow';A.rot=pick(r,[0,90,180,270]);}
+    if(kind==='flag'){A.shape='flag';A.rot=pick(r,[0,90,180,270]);A.flip=ri(r,0,1);}
+    if(kind==='inner'){A.shape=pick(r,INNER_OK);A.inS=pick(r,INNER_SH);A.inD=ri(r,0,1);A.fill=pick(r,['solid','empty']);}
+    if(d>=4&&kind==='plain'&&r()<.3) A.fill='half';
+    let attrs=['color','fill','size'];
+    if(d>=2&&kind!=='inner') attrs.push('count');
+    if(d>=2&&(kind==='plain'||kind==='inner')) attrs.push('shape');
+    if(kind==='arrow') attrs.push('rot');
+    if(kind==='flag') attrs.push('rot','flip');
+    if(kind==='inner') attrs.push('inS','inD');
+    if(d>=3&&kind==='plain'){attrs.push('split'); if(INNER_OK.includes(A.shape)) attrs.push('inS');}
+    if(A.fill==='half') attrs=attrs.filter(a=>a!=='fill');
+    const HARD=['rot','flip','inS','inD','split','count'];
+    let T;
+    if(kind==='inner'&&d>=4&&r()<.5){ T=['fill','inD']; }            // swap: outside and inside trade dark/light
+    else {
+      const nT=d>=4?2:1;
+      T=shuffle(r,attrs).slice(0,nT);
+      if(d>=5&&!T.some(a=>HARD.includes(a))){ const h=attrs.filter(a=>HARD.includes(a)&&!T.includes(a)); if(h.length) T[0]=pick(r,h); }
+    }
+    const rest=attrs.filter(a=>!T.includes(a)); if(!rest.length) continue;
+    const D=shuffle(r,rest).slice(0,d>=5?2:1);
+    const B={...A};
+    if(T.includes('fill')&&T.includes('inD')&&kind==='inner'){ A.inD=A.fill==='solid'?0:1; B.fill=A.fill==='solid'?'empty':'solid'; B.inD=1-A.inD; }
+    else for(const a of T) B[a]=otherVal(r,a,A[a],A);
+    const C={...A}; for(const a of D) C[a]=otherVal(r,a,A[a],A);
+    if(T.includes('fill')&&T.includes('inD')&&kind==='inner'){ C.inD=A.inD; }
+    [A,B,C].forEach(norm);
+    const ans={...C};
+    for(const a of T){
+      if(a==='rot') ans.rot=((C.rot+B.rot-A.rot)%360+360)%360;
+      else if(a==='count') ans.count=C.count+(B.count-A.count);
+      else if(a==='flip'||a==='inD'||a==='split') ans[a]=C[a]^(A[a]^B[a]);
+      else ans[a]=B[a];
+    }
+    norm(ans);
+    if(![A,B,C,ans].every(figValid)) continue;
+    if(T.some(a=>fkey({...ans,[a]:C[a]})===fkey(ans))) continue;   // every top-row change must really show up in the bottom row
+    if(new Set([A,B,C,ans].map(fkey)).size<4) continue;
+    const mut=(f,a)=>{const g={...f}; g[a]=otherVal(r,a,f[a],f); norm(g); return figValid(g)?g:null;};
+    const dis=[C,B];
+    T.forEach(a=>dis.push(mut(ans,a)));
+    D.forEach(a=>dis.push(mut(ans,a)));
+    if(T.includes('flip')) dis.push(norm({...C,rot:(C.rot+180)%360}));
+    if(T.includes('rot')&&A.shape==='flag') dis.push(norm({...ans,flip:1-ans.flip}));
+    for(let i=0;i<6;i++) dis.push(mut(ans,pick(r,attrs)));
+    const q={section:'figural',type:'Figure Matrices',prompt:'Which picture goes in the empty box?',stem:{kind:'matrix',cells:[A,B,C]},
+      explain:`Top row: ${T.map(a=>changeText(A,B,a)).join(', AND ')}. Do the same thing in the bottom row: ${describe(C)} becomes ${describe(ans)}.`,
+      hint:'Look at the top row first. Name EVERY change from the first box to the second (shape, color, inside, size, how many, which way it faces). Then make all of those changes to the bottom picture, and keep everything else the same.'};
+    const out=finFig(r,q,ans,dis.filter(Boolean)); if(out) return out;
+  }
+  throw new Error('matrix gen failed');
+}
+function finFig(r,q,ans,dis){return finalize(r,q,{kind:'fig',fig:ans},dis.map(f=>({kind:'fig',fig:f})),o=>fkey(o.fig));}
+
+/* ---------- Figure Classification ---------- */
+function feats(f){const o={shape:f.shape,color:f.color,fill:f.fill,size:f.size,count:f.count,edge:edgeOf(f.shape),split:f.split,hasIn:f.inS?1:0,flip:f.flip};
+  if(f.shape==='arrow'||f.shape==='flag') o.rot=f.rot; if(f.inS){o.inS=f.inS;o.inD=f.inD;} return o;}
+const NEUTRAL=['size','count','split','hasIn','flip'];
+function genFigClass(r,d){
+  const Ps=d<=2?['color','shape','fill']:d===3?['shape','fill','count','arrowdir','split']:d===4?['straight','curvy','inner','half','split','count']:['mixed','half','inner','combo','straight','curvy'];
+  for(let t=0;t<600;t++){
+    const P=pick(r,Ps);
+    const rf=()=>{const f=randFig(r); f.size=pick(r,SIZES); return f;};
+    let stems=[],ans,dis=[],why,INT;
+    if(P==='color'||P==='shape'||P==='fill'){
+      const v=P==='color'?pick(r,CNAMES):P==='shape'?pick(r,SHAPES):pick(r,FILLS);
+      for(let i=0;i<3;i++){const f=rf(); f[P]=v; stems.push(f);}
+      ans=rf(); ans[P]=v;
+      for(let i=0;i<8;i++){const f=rf(); if(f[P]===v) f[P]=otherVal(r,P,v,f); dis.push(f);}
+      INT=P==='shape'?['shape','edge']:[P];
+      why=P==='color'?`All three are ${v}. Only one answer is ${v} too.`:P==='shape'?`All three are ${SHAPE_NAME[v]}s, even though their colors and sizes are different.`:`All three are ${FILL_WORD[v]}. Only one answer is ${FILL_WORD[v]} too.`;
+    } else if(P==='count'){
+      const v=ri(r,2,4);
+      for(let i=0;i<3;i++){const f=rf(); f.count=v; stems.push(f);}
+      ans=rf(); ans.count=v;
+      for(let i=0;i<8;i++){const f=rf(); f.count=pick(r,[1,2,3,4].filter(x=>x!==v)); dis.push(f);}
+      INT=['count']; why=`Every picture has ${v} shapes in it. Count them! Only one answer also has ${v}.`;
+    } else if(P==='arrowdir'){
+      const v=pick(r,[0,90,180,270]);
+      for(let i=0;i<3;i++){const f=rf(); f.shape='arrow'; f.rot=v; stems.push(f);}
+      ans=rf(); ans.shape='arrow'; ans.rot=v;
+      for(let i=0;i<8;i++){const f=rf(); f.shape='arrow'; f.rot=otherVal(r,'rot',v); dis.push(f);}
+      INT=['shape','edge','rot']; why=`All three arrows point ${DIR[v]}. Only one answer points ${DIR[v]} too.`;
+    } else if(P==='split'){
+      for(let i=0;i<3;i++){const f=rf(); f.split=1; stems.push(f);}
+      ans=rf(); ans.split=1;
+      for(let i=0;i<8;i++){const f=rf(); dis.push(f);}
+      INT=['split']; why='Each shape has a line down the middle. Only one answer has that line too.';
+    } else if(P==='straight'||P==='curvy'||P==='mixed'){
+      const cat=P==='straight'?STRAIGHT:P==='curvy'?CURVY:MIXED, other=P==='straight'?CURVY.concat(MIXED):P==='curvy'?STRAIGHT.concat(MIXED):STRAIGHT.concat(CURVY);
+      const sh=shuffle(r,cat);
+      for(let i=0;i<3;i++){const f=rf(); f.shape=sh[i]; stems.push(f);}
+      ans=rf(); ans.shape=cat.length>3?sh[3]:pick(r,cat);
+      for(let i=0;i<8;i++){const f=rf(); f.shape=pick(r,other); dis.push(f);}
+      INT=['edge'];
+      why=P==='straight'?'All three shapes have only straight sides, with no curves. Only one answer has only straight sides.':P==='curvy'?'All three shapes have only curvy sides, with no straight lines. Only one answer is all curvy too.':'Each shape has a curvy side AND a straight side. Look closely: the answer is the only one with both. A shape that is all curvy or all straight does not fit.';
+    } else if(P==='inner'){
+      const outs=shuffle(r,INNER_OK), ins=shuffle(r,INNER_SH);
+      for(let i=0;i<3;i++){const f=rf(); f.shape=outs[i]; f.inS=ins[i]; f.inD=ri(r,0,1); f.fill=pick(r,['solid','empty']); stems.push(f);}
+      ans=rf(); ans.shape=outs[3]; ans.inS=ins[3]; ans.inD=ri(r,0,1); ans.fill=pick(r,['solid','empty']);
+      for(let i=0;i<8;i++){const f=rf(); dis.push(f);}
+      INT=['hasIn']; why='Each big shape has a small shape inside it. Only one answer has a shape inside.';
+    } else if(P==='half'){
+      for(let i=0;i<3;i++){const f=rf(); f.fill='half'; stems.push(f);}
+      ans=rf(); ans.fill='half';
+      for(let i=0;i<8;i++){const f=rf(); dis.push(f);}
+      INT=['fill']; why='Each shape is colored in on exactly one half. Only one answer is half colored.';
+    } else { // combo: straight sides AND a fill
+      const fv=pick(r,['solid','stripes','empty']), sh=shuffle(r,STRAIGHT);
+      for(let i=0;i<3;i++){const f=rf(); f.shape=sh[i]; f.fill=fv; stems.push(f);}
+      ans=rf(); ans.shape=sh[3]; ans.fill=fv;
+      const notF=FILLS.filter(x=>x!==fv), oth=CURVY.concat(MIXED);
+      dis.push({...rf(),shape:sh[4],fill:pick(r,notF)},{...rf(),shape:pick(r,oth),fill:fv},{...rf(),shape:pick(r,oth),fill:pick(r,notF)});
+      for(let i=0;i<5;i++){const f=rf(); f.shape=pick(r,oth); dis.push(f);}
+      INT=['edge','fill']; why=`All three have only straight sides AND are ${FILL_WORD[fv]}. The answer needs BOTH. Some answers have only one of the two.`;
+    }
+    [...stems,ans,...dis].forEach(norm);
+    if(![...stems,ans,...dis].every(figValid)) continue;
+    // features shared by all three: intended ones are fine; "neutral" ones are copied to the answer; any other shared feature = two possible rules -> retry
+    const F=stems.map(feats), keys=Object.keys(F[0]);
+    let bad=false;
+    for(const k of keys){
+      if(!F.every(o=>o[k]===F[0][k])||INT.includes(k)) continue;
+      if(NEUTRAL.includes(k)){ if(k==='hasIn'){ if(F[0].hasIn){bad=true;break;} ans.inS=null; ans.inD=0; } else ans[k]=F[0][k]; }
+      else {bad=true;break;}
+    }
+    if(bad) continue;
+    norm(ans);
+    if(!figValid(ans)) continue;
+    const shared=keys.filter(k=>F.every(o=>o[k]===F[0][k]));
+    const fitsAll=f=>{const o=feats(f); return shared.every(k=>o[k]===F[0][k]);};
+    if(!fitsAll(ans)) continue;
+    dis=dis.filter(f=>!fitsAll(f));
+    if(stems.some(s=>fkey(s)===fkey(ans))||new Set(stems.map(fkey)).size<3) continue;
+    const q={section:'figural',type:'Figure Classification',prompt:'These three are alike in some way. Which one belongs with them?',stem:{kind:'set',items:stems.map(f=>({kind:'fig',fig:f}))},
+      explain:why, hint:'Find what is the SAME in all three: shape, kind of sides (straight or curvy), color, inside, how many, or which way they point. The answer must match ALL three, not just one or two.'};
+    const out=finFig(r,q,ans,dis); if(out) return out;
+  }
+  throw new Error('figclass gen failed');
+}
+
+/* ---------- Paper Folding ---------- */
+const FOLD_TXT={left:'the left side is folded over to the right',right:'the right side is folded over to the left',top:'the top is folded down',bottom:'the bottom is folded up',
+  d1:'the top-right corner is folded down onto the bottom-left',d2:'the top-left corner is folded down onto the bottom-right',d3:'the bottom-left corner is folded up onto the top-right',d4:'the bottom-right corner is folded up onto the top-left'};
+const DIAG={d1:{type:'d',keep:(x,y)=>y>x,on:(x,y)=>Math.abs(y-x)<1e-9,poly:[[0,0],[1,1],[0,1]],line:[[0,0],[1,1]],arr:[[.82,.18],[.4,.6]]},
+            d2:{type:'a',keep:(x,y)=>x+y>1,on:(x,y)=>Math.abs(x+y-1)<1e-9,poly:[[1,0],[1,1],[0,1]],line:[[1,0],[0,1]],arr:[[.18,.18],[.6,.6]]},
+            d3:{type:'d',keep:(x,y)=>y<x,on:(x,y)=>Math.abs(y-x)<1e-9,poly:[[0,0],[1,0],[1,1]],line:[[0,0],[1,1]],arr:[[.18,.82],[.6,.4]]},
+            d4:{type:'a',keep:(x,y)=>x+y<1,on:(x,y)=>Math.abs(x+y-1)<1e-9,poly:[[0,0],[1,0],[0,1]],line:[[1,0],[0,1]],arr:[[.82,.82],[.4,.4]]}};
+const KINDS=['big','small','sq'];
+function reflectHole(h,f){
+  if(f.type==='x') return [2*f.mid-h[0],h[1],h[2]];
+  if(f.type==='y') return [h[0],2*f.mid-h[1],h[2]];
+  if(f.type==='d') return [h[1],h[0],h[2]];
+  return [1-h[1],1-h[0],h[2]];
+}
+const hk=h=>h[0].toFixed(3)+','+h[1].toFixed(3)+','+h[2];
+const uniqH=hs=>{const m=new Map(); hs.forEach(h=>m.set(hk(h),h)); return [...m.values()];};
+function genFold(r,d){
+  const modes=d<=1?['a1']:d===2?['a1','a1h']:d===3?['a2','a1h3','a2']:d===4?['diag','a1line','a2h']:['a2line','diag2','diagline','a2h'];
+  for(let t=0;t<600;t++){
+    const mode=pick(r,modes);
+    const folds=[], panels=[];
+    let rect={x0:0,x1:1,y0:0,y1:1};
+    const rectPoly=R=>[[R.x0,R.y0],[R.x1,R.y0],[R.x1,R.y1],[R.x0,R.y1]];
+    let inside, onLines=[];
+    if(mode.startsWith('diag')){
+      const k=pick(r,['d1','d2','d3','d4']), D=DIAG[k];
+      folds.push({dir:k,type:D.type});
+      panels.push({poly:rectPoly(rect),line:D.line,arrow:D.arr});
+      panels.push({poly:D.poly});
+      inside=D.keep; onLines=[D.on];
+    } else {
+      const nf=mode.startsWith('a2')?2:1;
+      const first=pick(r,['left','right','top','bottom']);
+      const dirs=[first]; if(nf===2) dirs.push(pick(r,(first==='left'||first==='right')?['top','bottom']:['left','right']));
+      for(const dir of dirs){
+        const f={dir};
+        let line;
+        if(dir==='left'||dir==='right'){f.type='x';f.mid=(rect.x0+rect.x1)/2; line=[[f.mid,rect.y0],[f.mid,rect.y1]];}
+        else {f.type='y';f.mid=(rect.y0+rect.y1)/2; line=[[rect.x0,f.mid],[rect.x1,f.mid]];}
+        const cx=(rect.x0+rect.x1)/2, cy=(rect.y0+rect.y1)/2, w=(rect.x1-rect.x0)/4, h=(rect.y1-rect.y0)/4;
+        const arrow=dir==='left'?[[f.mid-w,cy],[f.mid+w,cy]]:dir==='right'?[[f.mid+w,cy],[f.mid-w,cy]]:dir==='top'?[[cx,f.mid-h],[cx,f.mid+h]]:[[cx,f.mid+h],[cx,f.mid-h]];
+        panels.push({poly:rectPoly(rect),line,arrow});
+        if(dir==='left') rect={...rect,x0:f.mid}; else if(dir==='right') rect={...rect,x1:f.mid}; else if(dir==='top') rect={...rect,y0:f.mid}; else rect={...rect,y1:f.mid};
+        folds.push(f);
+      }
+      panels.push({poly:rectPoly(rect)});
+      const R=rect;
+      inside=(x,y)=>x>R.x0+1e-9&&x<R.x1-1e-9&&y>R.y0+1e-9&&y<R.y1-1e-9;
+      onLines=folds.map(f=>f.type==='x'?((x,y)=>Math.abs(x-f.mid)<1e-9&&y>R.y0&&y<R.y1):((x,y)=>Math.abs(y-f.mid)<1e-9&&x>R.x0&&x<R.x1));
+    }
+    // candidate punch spots: centers of a 4x4 grid inside the folded paper, plus spots ON a fold line
+    const C4=[0,1,2,3].map(i=>(i+.5)/4), inner=[], online=[];
+    for(const x of C4) for(const y of C4) if(inside(x,y)) inner.push([x,y]);
+    for(const f of folds){ if(f.type==='x'){for(const y of C4) if(onLines.some(o=>o(f.mid,y))) online.push([f.mid,y]);} else if(f.type==='y'){for(const x of C4) if(onLines.some(o=>o(x,f.mid))) online.push([x,f.mid]);} else {for(const x of C4) for(const y of C4) if(onLines[0](x,y)) online.push([x,y]);} }
+    const kinds=shuffle(r,KINDS);
+    let punched=[];
+    const take=(arr,k)=>shuffle(r,arr).slice(0,k);
+    if(mode==='a1') punched=take(inner,1).map(p=>[...p,'big']);
+    else if(mode==='a1h') punched=take(inner,2).map((p,i)=>[...p,kinds[i]]);
+    else if(mode==='a1h3') punched=take(inner,3).map((p,i)=>[...p,kinds[i]]);
+    else if(mode==='a2') punched=take(inner,ri(r,1,2)).map(p=>[...p,'big']);
+    else if(mode==='a2h') punched=take(inner,2).map((p,i)=>[...p,kinds[i]]);
+    else if(mode==='diag') punched=take(inner,2).map((p,i)=>[...p,kinds[i]]);
+    else if(mode==='diag2') punched=take(inner,3).map((p,i)=>[...p,kinds[i]]);
+    else { if(!online.length) continue; punched=[[...pick(r,online),kinds[0]],...take(inner,1).map(p=>[...p,kinds[1]])]; }
+    if(punched.length<1||punched.some(p=>p.length<3)) continue;
+    let all=punched.slice();
+    for(let i=folds.length-1;i>=0;i--) all=uniqH(all.concat(all.map(h=>reflectHole(h,folds[i]))));
+    // distractors
+    const dis=[punched];
+    const mirrorX=h=>[1-h[0],h[1],h[2]], mirrorY=h=>[h[0],1-h[1],h[2]];
+    if(folds[0].type==='x') dis.push(uniqH(punched.concat(punched.map(mirrorY))));
+    else if(folds[0].type==='y') dis.push(uniqH(punched.concat(punched.map(mirrorX))));
+    else { dis.push(uniqH(punched.concat(punched.map(mirrorX)))); dis.push(uniqH(punched.concat(punched.map(mirrorY)))); }
+    if(folds.length===2){ dis.push(uniqH(punched.concat(punched.map(h=>reflectHole(h,folds[1]))))); dis.push(uniqH(punched.concat(punched.map(h=>reflectHole(h,folds[0]))))); }
+    // a hole ON the fold line wrongly opened into two holes
+    const onPunch=punched.filter(h=>onLines.some(o=>o(h[0],h[1])));
+    if(onPunch.length){ const f=folds.find(f=>f.type==='x'||f.type==='y'); const sp=[]; for(const h of all){ if(onLines.some(o=>o(h[0],h[1]))&&f){ if(f.type==='x') sp.push([h[0]-.125,h[1],h[2]],[h[0]+.125,h[1],h[2]]); else sp.push([h[0],h[1]-.125,h[2]],[h[0],h[1]+.125,h[2]]);} else sp.push(h);} if(f) dis.push(uniqH(sp)); }
+    if(new Set(all.map(h=>h[2])).size>1){ const sw={big:'small',small:'big',sq:'sq'}; dis.push(all.map(h=>[h[0],h[1],sw[h[2]]])); }
+    for(const [dx,dy] of shuffle(r,[[.25,0],[-.25,0],[0,.25],[0,-.25]])){const s=all.map(h=>[h[0]+dx,h[1]+dy,h[2]]); if(s.every(h=>h[0]>0&&h[0]<1&&h[1]>0&&h[1]<1)) dis.push(s);}
+    if(!all.some(h=>Math.abs(h[0]-.5)<1e-9&&Math.abs(h[1]-.5)<1e-9)) dis.push(all.concat([[.5,.5,'big']]));
+    const grid=[];for(let a=0;a<4;a++)for(let b=0;b<4;b++)grid.push([(a+.5)/4,(b+.5)/4]);
+    for(let i=0;i<4;i++) dis.push(take(grid,all.length).map((p,j)=>[...p,all[j][2]]));
+    const key=o=>o.holes.map(hk).sort().join(';');
+    const layers=2**folds.length;
+    let ex=`${folds.map((f,i)=>(i?'Then ':'First, ')+FOLD_TXT[f.dir]).join('. ')}. Now the paper is ${layers} layers thick, so every punch goes through ${layers} layers. When you open it, each hole gets a mirror twin on the other side of ${folds.length===1?'the fold line':'each fold line'}`;
+    if(folds[0].type==='d'||folds[0].type==='a') ex+=' (here the mirror line is the slanted fold)';
+    ex+='.';
+    if(onPunch.length) ex+=' A hole punched right ON a fold line is cut through the fold itself, so it opens up into just ONE hole sitting on that line.';
+    if(new Set(all.map(h=>h[2])).size>1) ex+=' Each twin keeps the same size and shape.';
+    ex+=` In all: ${all.length} holes.`;
+    const q={section:'figural',type:'Paper Folding',prompt:'The paper is folded, then holes are punched through it. What does it look like when you open it up?',
+      stem:{kind:'fold',folds,panels,punched},explain:ex,
+      hint:'Unfold it in your head one step at a time, starting with the LAST fold. Each time you unfold, every hole gets a mirror twin on the other side of that fold line. Holes ON the fold line stay single. Check the sizes too.'};
+    const out=finalize(r,q,{kind:'holes',holes:all},dis.map(h=>({kind:'holes',holes:h})),key);
+    if(out) return out;
+  }
+  throw new Error('fold gen failed');
+}
+let CLIPN=0;
+function holeSVG(h,X){ const x=X(h[0]),y=X(h[1]); return h[2]==='sq'?`<rect x="${x-5.5}" y="${y-5.5}" width="11" height="11" fill="#1f2a44"/>`:`<circle cx="${x}" cy="${y}" r="${h[2]==='small'?4.2:7.2}" fill="#1f2a44"/>`; }
+function paperSVG(p,holes,px){
+  px=px||120; const S=100,o=10; const X=v=>o+v*S;
+  const pts=p.poly.map(q=>X(q[0])+','+X(q[1])).join(' ');
+  const id='pc'+(++CLIPN);
+  let s=`<svg viewBox="0 0 120 120" width="${px}" height="${px}"><defs><clipPath id="${id}"><polygon points="${pts}"/></clipPath></defs>`;
+  s+=`<rect x="${o}" y="${o}" width="${S}" height="${S}" fill="none" stroke="#c9bfa9" stroke-width="1.5" stroke-dasharray="4 4"/>`;
+  s+=`<polygon points="${pts}" fill="#fff8e1" stroke="#7c6a46" stroke-width="2.2" stroke-linejoin="round"/>`;
+  if(p.line) s+=`<line x1="${X(p.line[0][0])}" y1="${X(p.line[0][1])}" x2="${X(p.line[1][0])}" y2="${X(p.line[1][1])}" stroke="#7c6a46" stroke-width="2" stroke-dasharray="6 4"/>`;
+  if(p.arrow){const [a,b]=p.arrow, sx=X(a[0]),sy=X(a[1]),ex=X(b[0]),ey=X(b[1]); const mx=(sx+ex)/2,my=(sy+ey)/2, dx=ex-sx,dy=ey-sy, L=Math.hypot(dx,dy)||1; const qx=mx+(-dy/L)*22, qy=my+(dx/L)*22;
+    s+=`<path d="M${sx},${sy} Q${qx},${qy} ${ex},${ey}" fill="none" stroke="#f59e0b" stroke-width="3.5" marker-end="url(#ahead)"/>`;}
+  if(holes&&holes.length) s+=`<g clip-path="url(#${id})">${holes.map(h=>holeSVG(h,X)).join('')}</g>`;
+  return s+'</svg>';
+}
+
+/* ============ numbers ============ */
+const numKey=o=>String(o.n);
+function numDis(r,ans,extra,lo,hi,kind){
+  const c=(extra||[]).concat(shuffle(r,[ans+1,ans-1,ans+2,ans-2,ans+3,ans-3]));
+  return c.filter(v=>Number.isInteger(v)&&v>=lo&&v<=hi&&v!==ans).map(n=>({kind,n}));
+}
+
+/* ---------- Number Series (beads on a stick, like the real test) ---------- */
+function genSeries(r,d){
+  const fams=d<=1?['up1']:d===2?['up','down']:d===3?['up','cycle3','risefall']:d===4?['doubled','shrinkdouble','altstep','risefall']:['interleave','alt31','doubled2','cycle3'];
+  for(let t=0;t<400;t++){
+    const fam=pick(r,fams); let seq,why;
+    if(fam==='up1'){const s=ri(r,1,4),k=pick(r,[1,2]); seq=[0,1,2,3,4].map(i=>s+i*k); why=`Each stick has ${k} more bead${k>1?'s':''} than the one before. ${seq[3]} + ${k} = ${seq[4]}.`;}
+    else if(fam==='up'){const k=pick(r,[1,2]),s=ri(r,1,3); seq=[0,1,2,3,4].map(i=>s+i*k); why=`Each stick has ${k} more than the one before, so next is ${seq[3]} + ${k} = ${seq[4]}.`;}
+    else if(fam==='down'){const k=pick(r,[1,2]),s=ri(r,4*k+1,10); seq=[0,1,2,3,4].map(i=>s-i*k); why=`Each stick has ${k} FEWER beads, so next is ${seq[3]} − ${k} = ${seq[4]}.`;}
+    else if(fam==='cycle3'){const v=shuffle(r,[1,2,3,4,5,6,7,8]).slice(0,3); seq=[v[0],v[1],v[2],v[0],v[1],v[2],v[0]]; why=`The same 3 sticks repeat: ${v.join(', ')}, then ${v.join(', ')} again. So next comes ${v[0]}.`;}
+    else if(fam==='risefall'){const s=ri(r,1,4),up=ri(r,3,4); seq=[]; for(let i=0;i<=up;i++) seq.push(s+i); seq.push(s+up-1,s+up-2); seq=seq.slice(-7); why=`The sticks go UP one bead at a time to ${s+up}, then come back DOWN one at a time. After ${seq[seq.length-2]} comes ${seq[seq.length-1]}.`;}
+    else if(fam==='doubled'||fam==='doubled2'){const k=fam==='doubled'?1:2,s=ri(r,1,10-3*k); seq=[s,s,s+k,s+k,s+2*k,s+2*k,s+3*k]; why=`Each number comes TWICE, then goes up by ${k}: ${s}, ${s}, ${s+k}, ${s+k}, ${s+2*k}, ${s+2*k}, so next is ${s+3*k}.`;}
+    else if(fam==='shrinkdouble'){const s=ri(r,4,10); seq=[s,s,s-1,s-1,s-2,s-2,s-3]; why=`Each number comes TWICE, then goes down by 1: ${s}, ${s}, ${s-1}, ${s-1}, ${s-2}, ${s-2}, so next is ${s-3}.`;}
+    else if(fam==='altstep'){const s=ri(r,1,2); seq=[s,s+1,s+3,s+4,s+6,s+7,s+9]; why=`The jumps take turns: +1, then +2, then +1, then +2… After ${seq[5]} the jump is +2, so ${seq[6]}.`;}
+    else if(fam==='interleave'){const a=ri(r,1,3),b=ri(r,a+3,7); seq=[a,b,a+1,b+1,a+2,b+2]; why=`Two patterns take turns. Sticks 1, 3, 5: ${a}, ${a+1}, ${a+2}. Sticks 2, 4, 6: ${b}, ${b+1}, ${b+2}. The next stick belongs to the first pattern: ${a+3}.`; seq.push(a+3);}
+    else {const s=ri(r,1,3); seq=[s,s+3,s+2,s+5,s+4,s+7,s+6]; why=`It goes up 3, then down 1, again and again. After ${seq[5]} it goes down 1: ${seq[6]}.`;}
+    if(Math.max(...seq)>10||Math.min(...seq)<1) continue;
+    const ans=seq[seq.length-1], shown=seq.slice(0,-1);
+    const last=shown[shown.length-1];
+    const q={section:'quant',type:'Number Series',prompt:'Count the beads on each stick. Which stick comes next?',
+      stem:{kind:'series',items:shown.map(n=>({kind:'beads',n}))},explain:why,
+      hint:'Write the number of beads under each stick. Look at the jumps between them (+1, −1, +2…). Is something repeating? Are there two patterns taking turns? Then use the pattern one more time.'};
+    const out=finalize(r,q,{kind:'beads',n:ans},numDis(r,ans,[last,shown[shown.length-2],last+1,last-1],1,10,'beads'),numKey);
+    if(out) return out;
+  }
+  throw new Error('series failed');
+}
+/* ---------- Number Puzzles (one equation, one missing number) ---------- */
+const Q='<span class="q">?</span>';
+function genPuzzle(r,d){
+  for(let t=0;t<400;t++){
+    let line,ans,why,extra=[];
+    const form=d<=1?pick(r,['a+?=c','?+b=c']):d===2?pick(r,['c-?=a','?-b=a']):d===3?pick(r,['a+b=?+c','?-b=a','a+?=c']):d===4?pick(r,['a+b-?=c','?+a-b=c','a+b=?+c']):pick(r,['?-a=b+c','a+?=b-c','a+b-?=c']);
+    if(form==='a+?=c'||form==='?+b=c'){const a=ri(r,2,9),b=ri(r,2,9),c=a+b; if(form==='a+?=c'){line=`${a} + ${Q} = ${c}`;ans=b;why=`${a} plus what makes ${c}? Count up from ${a} to ${c}: ${b}.`;}else{line=`${Q} + ${b} = ${c}`;ans=a;why=`What plus ${b} makes ${c}? ${c} − ${b} = ${a}.`;} extra=[c,a+c];}
+    else if(form==='c-?=a'){const a=ri(r,2,8),b=ri(r,2,7),c=a+b; line=`${c} − ${Q} = ${a}`; ans=b; why=`${c} take away what leaves ${a}? ${a} + ${b} = ${c}, so it is ${b}.`; extra=[a,c,c+a];}
+    else if(form==='?-b=a'){const a=ri(r,2,9),b=ri(r,2,8),c=a+b; line=`${Q} − ${b} = ${a}`; ans=c; why=`Something take away ${b} leaves ${a}. Put them back together: ${a} + ${b} = ${c}.`; extra=[a,b,a-b];}
+    else if(form==='a+b=?+c'){const a=ri(r,3,9),b=ri(r,2,8),c=ri(r,1,a+b-1); line=`${a} + ${b} = ${Q} + ${c}`; ans=a+b-c; why=`Both sides must be equal. ${a} + ${b} = ${a+b}. So ${Q.replace(/<[^>]+>/g,'')} + ${c} must also be ${a+b}, and ${a+b} − ${c} = ${ans}.`; extra=[a+b,a+b+c,c];}
+    else if(form==='a+b-?=c'){const a=ri(r,3,9),b=ri(r,2,8),c=ri(r,1,a+b-1); line=`${a} + ${b} − ${Q} = ${c}`; ans=a+b-c; why=`First ${a} + ${b} = ${a+b}. Then ${a+b} take away what leaves ${c}? ${a+b} − ${c} = ${ans}.`; extra=[a+b,c,a+b+c];}
+    else if(form==='?+a-b=c'){const a=ri(r,2,8),b=ri(r,2,9),c=ri(r,1,9); ans=c+b-a; if(ans<1) continue; line=`${Q} + ${a} − ${b} = ${c}`; why=`Work backwards: ${c} + ${b} = ${c+b}, and ${c+b} − ${a} = ${ans}. Check: ${ans} + ${a} − ${b} = ${c}.`; extra=[c+b,c,a+b];}
+    else if(form==='?-a=b+c'){const a=ri(r,2,8),b=ri(r,2,7),c=ri(r,1,6); ans=a+b+c; line=`${Q} − ${a} = ${b} + ${c}`; why=`The right side is ${b} + ${c} = ${b+c}. Something take away ${a} is ${b+c}, so it is ${b+c} + ${a} = ${ans}.`; extra=[b+c,b+c-a,a+b];}
+    else {const b=ri(r,9,18),c=ri(r,1,5),a=ri(r,1,b-c-1); ans=b-c-a; if(ans<1) continue; line=`${a} + ${Q} = ${b} − ${c}`; why=`The right side is ${b} − ${c} = ${b-c}. ${a} plus what makes ${b-c}? ${b-c} − ${a} = ${ans}.`; extra=[b-c,b-a,b+c-a];}
+    const q={section:'quant',type:'Number Puzzles',prompt:'Which number should go where the ? is?',stem:{kind:'equation',lines:[line]},explain:why,
+      hint:'The = sign means both sides are worth the same, like a balance. Work out the side with no ? first. Then find the missing number, and check it by putting it back in.'};
+    const out=finalize(r,q,{kind:'num',n:ans},numDis(r,ans,extra,0,30,'num'),numKey);
+    if(out) return out;
+  }
+  throw new Error('puzzle failed');
+}
+/* ---------- Number Analogies (groups of things) ---------- */
+const GROUP_EM=['⭐','🍎','🐟','🌸','🍪','⚽','🍃','🐞'];
+const RULESET={'+1':x=>x+1,'+2':x=>x+2,'+3':x=>x+3,'+4':x=>x+4,'+5':x=>x+5,'-1':x=>x-1,'-2':x=>x-2,'-3':x=>x-3,'-4':x=>x-4,'x2':x=>2*x,'half':x=>x/2};
+function genNumAnalogy(r,d){
+  const rules=d<=1?['+1','+2']:d===2?['-1','-2','+3']:d===3?['+3','-2','x2','-3']:d===4?['x2','half','+4','-3']:['x2','half','+5','-4','+4'];
+  for(let t=0;t<400;t++){
+    const rule=pick(r,rules), f=RULESET[rule];
+    const pool=[]; for(let x=1;x<=10;x++){ const y=f(x); if(Number.isInteger(y)&&y>=1&&y<=10) pool.push(x);}
+    if(pool.length<3) continue;
+    const [a,b,c]=shuffle(r,pool); const ans=f(c);
+    const fits=Object.values(RULESET).filter(g=>g(a)===f(a)&&g(b)===f(b)).map(g=>g(c));
+    if(new Set(fits).size!==1) continue;                 // two different rules would fit -> pick other numbers
+    const ems=shuffle(r,GROUP_EM).slice(0,3);
+    const desc=rule==='x2'?'the number DOUBLES (two times as many)':rule==='half'?'the number is cut in HALF':rule[0]==='+'?`there are ${rule.slice(1)} more`:`there are ${rule.slice(1)} fewer`;
+    const q={section:'quant',type:'Number Analogies',prompt:'The first two pairs follow the same rule. Which group goes in the last pair?',
+      stem:{kind:'pairs',pairs:[[a,f(a),ems[0]],[b,f(b),ems[1]],[c,null,ems[2]]].map(p=>[{kind:'group',n:p[0],e:p[2]},p[1]===null?null:{kind:'group',n:p[1],e:p[2]}])},
+      explain:`In each pair, ${desc}: ${a} → ${f(a)}, and ${b} → ${f(b)}. So ${c} → ${ans}.`,
+      hint:'Count both groups in the first pair. How did the left turn into the right? Check that the SECOND pair changes the same way (this tells you which rule is right). Then do it to the last one.'};
+    const wrong=[c, c+(f(a)-a), f(b), b, ans+1, ans-1].filter(v=>v!==ans);
+    const out=finalize(r,q,{kind:'group',n:ans,e:ems[2]},numDis(r,ans,wrong,1,10,'group').map(o=>({...o,e:ems[2]})),numKey);
+    if(out) return out;
+  }
+  throw new Error('numanalogy failed');
+}
+
+/* ============ verbal: spatial sentences (made by code) ============ */
+const SP_SHAPES=['star','circle','square','triangle','heart'];
+const REL_TXT={left:'to the LEFT of',right:'to the RIGHT of',above:'right ABOVE',below:'right BELOW'};
+function relHolds(sc,a,rel,b){const A=sc.find(o=>o[0]===a),B=sc.find(o=>o[0]===b);
+  if(rel==='left') return A[2]===B[2]&&A[1]<B[1]; if(rel==='right') return A[2]===B[2]&&A[1]>B[1];
+  if(rel==='above') return A[1]===B[1]&&A[2]<B[2]; return A[1]===B[1]&&A[2]>B[2];}
+function randScene(r,names){const cells=shuffle(r,[[0,0],[1,0],[2,0],[0,1],[1,1],[2,1]]); return names.map((n,i)=>[n,cells[i][0],cells[i][1]]);}
+const sceneKey=o=>o.objs.map(x=>x.join(':')).sort().join('|');
+function genSpatial(r,d){
+  for(let t=0;t<600;t++){
+    const names=shuffle(r,SP_SHAPES).slice(0,3);
+    const sc=randScene(r,names);
+    const cand=[];
+    for(const a of names) for(const b of names) if(a!==b) for(const rel of ['left','right','above','below']) if(relHolds(sc,a,rel,b)) cand.push([a,rel,b]);
+    if(cand.length<2) continue;
+    const r1=pick(r,cand), r2=pick(r,cand.filter(c=>!(c[0]===r1[0]&&c[2]===r1[2])&&!(c[0]===r1[2]&&c[2]===r1[0])));
+    if(!r2) continue;
+    const rels=[r1,r2];
+    const ok=s=>rels.filter(x=>relHolds(s,...x)).length;
+    const dis=[];
+    for(let i=0;i<300&&dis.length<12;i++){const s=randScene(r,names); const k=ok(s); if(k===1||(k===0&&i>150)) dis.push({kind:'scene',objs:s});}
+    const text=`Find the picture where the ${r1[0]} is ${REL_TXT[r1[1]]} the ${r1[2]}, AND the ${r2[0]} is ${REL_TXT[r2[1]]} the ${r2[2]}.`;
+    const q={section:'verbal',type:'Sentence Completion',prompt:'Read the sentence carefully. Which picture matches it?',stem:{kind:'text',text,rels},
+      explain:`The ${r1[0]} must be ${REL_TXT[r1[1]].toLowerCase()} the ${r1[2]} (in the same ${r1[1]==='left'||r1[1]==='right'?'row':'column'}), and the ${r2[0]} must be ${REL_TXT[r2[1]].toLowerCase()} the ${r2[2]}. Only one picture has BOTH. The other pictures get one part right and the other part wrong.`,
+      hint:'Split the sentence into two parts. Check the FIRST part on every picture and cross out the wrong ones. Then check the SECOND part on the pictures that are left.'};
+    const out=finalize(r,q,{kind:'scene',objs:sc},dis,sceneKey);
+    if(out) return out;
+  }
+  throw new Error('spatial failed');
+}
+
+/* ============ verbal (hand-written, real-test level) ============ */
+const E=(e,w)=>({kind:'emoji',e,w});
+const PA=(items,options,answer,explain,hint)=>({type:'Picture Analogies',stem:{kind:'analogy',items},options,answer,explain,hint});
+const PC=(items,options,answer,explain,hint)=>({type:'Picture Classification',stem:{kind:'set',items},options,answer,explain,hint});
+const SC=(text,options,answer,explain,hint)=>({type:'Sentence Completion',stem:{kind:'text',text},options,answer,explain,hint});
+const HINT_PA='Make a sentence about the first two pictures ("A ___ grows into a ___", "A ___ is part of a ___"…). Then say the SAME sentence with the third picture. Watch out for answers that go with the picture in a different way.';
+const HINT_PC='Find one rule that is true for ALL three pictures. Then test each answer with that rule. Some answers look like they belong, but they break the rule.';
+const VERBAL={
+1:{pa:[PA([E('🥚','egg'),E('🐣','chick'),E('🌰','chestnut')],[E('🌳','tree'),E('🐿️','squirrel'),E('🍂','leaves'),E('🐔','hen')],0,'An egg grows into a chick. A chestnut is a seed that grows into a chestnut tree. (A squirrel eats chestnuts, but a chestnut does not grow into a squirrel.)'),
+       PA([E('🍃','leaf'),E('🌳','tree'),E('🪶','feather')],[E('🛏️','bed'),E('🐦','bird'),E('☁️','cloud'),E('🥚','egg')],1,'A leaf is one small part of a tree. A feather is one small part of a bird.')],
+   pc:[PC([E('🦅','eagle'),E('🐝','bee'),E('✈️','airplane')],[E('🐧','penguin'),E('🚁','helicopter'),E('🚗','car'),E('🐠','fish')],1,'An eagle, a bee and an airplane can all FLY. A helicopter can fly too. A penguin is a bird, but penguins cannot fly!','Do not just look for the same kind of thing (like "birds"). Ask what all three can DO, then test every answer.'),
+       PC([E('🧊','ice'),E('⛄','snowman'),E('🍦','ice cream')],[E('☕','hot cocoa'),E('❄️','snowflake'),E('🔥','fire'),E('🌞','sun')],1,'Ice, a snowman and ice cream are all cold. A snowflake is cold too.')],
+   sc:SC('Which one can you NOT eat?',[E('🍞','bread'),E('🧀','cheese'),E('🕯️','candle'),E('🍪','cookie')],2,'Bread, cheese and cookies are food. A candle is not food, so you can NOT eat it.','Watch for little words like NOT. They flip the question around. Read the question twice before you pick.')},
+2:{pa:[PA([E('🐼','panda'),E('🎋','bamboo'),E('🐒','monkey')],[E('🌳','tree'),E('🍌','banana'),E('🦍','gorilla'),E('🪨','rock')],1,'A panda loves to eat bamboo. A monkey loves to eat bananas. (A monkey lives in a tree, but the question is about food.)'),
+       PA([E('👩‍🏫','teacher'),E('🏫','school'),E('👩‍⚕️','doctor')],[E('💉','shot'),E('🏥','hospital'),E('🤒','sick kid'),E('🏫','school')],1,'A teacher works at a school. A doctor works at a hospital. (A doctor uses a shot, but the question is WHERE the doctor works.)')],
+   pc:[PC([E('💡','light bulb'),E('🕯️','candle'),E('🔦','flashlight')],[E('🔋','battery'),E('🏮','lantern'),E('🔌','plug'),E('🪑','chair')],1,'A light bulb, a candle and a flashlight all give light. A lantern gives light too. A battery and a plug help some lights work, but they do not shine.'),
+       PC([E('🐄','cow'),E('🐖','pig'),E('🐑','sheep')],[E('🦓','zebra'),E('🦁','lion'),E('🐐','goat'),E('🐘','elephant')],2,'A cow, a pig and a sheep are farm animals. A goat lives on a farm too. A zebra looks like a horse, but it lives in the wild.')]},
+3:{pa:[PA([E('🐝','bee'),E('🍯','honey'),E('🐄','cow')],[E('🌾','hay'),E('🥛','milk'),E('🐂','bull'),E('🚜','tractor')],1,'A bee makes honey for us. A cow gives us milk. (A cow eats hay, but it gives us milk.)'),
+       PA([E('🚂','train'),E('🛤️','tracks'),E('🚗','car')],[E('⛽','gas pump'),E('🛣️','road'),E('🚦','traffic light'),E('🚙','jeep')],1,'A train rides on tracks. A car rides on a road.')],
+   pc:[PC([E('🚲','bike'),E('🛒','cart'),E('🛹','skateboard')],[E('🛷','sled'),E('🛶','canoe'),E('🛴','scooter'),E('⛵','sailboat')],2,'A bike, a cart and a skateboard all roll on WHEELS, and you push them yourself. A scooter is the same. A sled is also something you ride, but it has no wheels.'),
+       PC([E('🎩','top hat'),E('👑','crown'),E('🧢','cap')],[E('🧤','gloves'),E('⛑️','helmet'),E('👟','shoe'),E('🧣','scarf')],1,'You wear all three on your HEAD. A helmet goes on your head too. A scarf goes around your neck.')],
+   sc:SC('Which one tells you what DAY it is?',[E('⏰','clock'),E('📅','calendar'),E('🌞','sun'),E('🗺️','map')],1,'A calendar shows the days. A clock tells you the TIME (like 3 o’clock), not the day.','Find the key word (here: DAY). Some answers are close but answer a different question (TIME). Pick the one that answers exactly what was asked.')},
+4:{pa:[PA([E('🌱','sprout'),E('🌻','sunflower'),E('🐛','caterpillar')],[E('🍃','leaf'),E('🦋','butterfly'),E('🐞','ladybug'),E('🐝','bee')],1,'A little sprout grows up into a sunflower. A caterpillar grows up into a butterfly. (A caterpillar eats leaves, but it grows into a butterfly.)'),
+       PA([E('👓','glasses'),E('👀','eyes'),E('🎧','headphones')],[E('🎵','music'),E('👂','ear'),E('👀','eyes'),E('📻','radio')],1,'You wear glasses over your eyes. You wear headphones over your ears.')],
+   pc:[PC([E('🎸','guitar'),E('🎹','piano'),E('🥁','drum')],[E('🎧','headphones'),E('🎻','violin'),E('🎵','music note'),E('🎫','ticket')],1,'A guitar, a piano and a drum are instruments: you PLAY them to make music. A violin is an instrument too. Headphones let you hear music, but you cannot play them.'),
+       PC([E('🍎','apple'),E('🪵','wood'),E('🍁','leaf')],[E('🥕','carrot'),E('🍄','mushroom'),E('🥥','coconut'),E('🪨','rock')],2,'Apples, wood and leaves all come from TREES. A coconut grows on a tree too. A carrot grows in the ground.')]},
+5:{pa:[PA([E('🐧','penguin'),E('🧊','ice'),E('🐪','camel')],[E('💧','water'),E('🏜️','desert'),E('🏔️','snowy mountain'),E('🌊','ocean')],1,'A penguin lives where there is ice. A camel lives in the desert.'),
+       PA([E('🌽','corn'),E('🍿','popcorn'),E('🥔','potato')],[E('🍟','fries'),E('🌽','corn'),E('🍿','popcorn'),E('🥕','carrot')],0,'Popcorn is made from corn. French fries are made from potatoes.')],
+   pc:[PC([E('🌻','sunflower'),E('🐶','puppy'),E('🌲','tree')],[E('🧸','teddy bear'),E('👶','baby'),E('🎈','balloon'),E('🤖','robot')],1,'A sunflower, a puppy and a tree are all ALIVE, and they grow. A baby is alive and grows too. A teddy bear looks like an animal, but it is not alive.'),
+       PC([E('🌧️','rain'),E('❄️','snow'),E('🌩️','storm')],[E('☂️','umbrella'),E('🌪️','tornado'),E('🧤','gloves'),E('🧥','coat')],1,'Rain, snow and a storm are all kinds of WEATHER. A tornado is weather too. An umbrella is something you USE in the rain, not weather.')],
+   sc:SC('Which one would you wear at the beach on a hot day, but NOT in the snow?',[E('🧥','coat'),E('🧤','mittens'),E('🩴','flip-flops'),E('⛄','snowman')],2,'Flip-flops are for hot, sunny days like at the beach. In the snow your feet would freeze!','This question has two parts. The answer must fit BOTH: good for the beach AND not for the snow.')},
+6:{pa:[PA([E('📄','page'),E('📖','book'),E('🧱','brick')],[E('🔨','hammer'),E('🏠','house'),E('🏗️','crane'),E('🪨','rock')],1,'Many pages are put together to make a book. Many bricks are put together to make a house.'),
+       PA([E('🌧️','rain'),E('☂️','umbrella'),E('☀️','sun')],[E('🌈','rainbow'),E('🕶️','sunglasses'),E('🌙','moon'),E('🔥','fire')],1,'An umbrella protects you from the rain. Sunglasses protect your eyes from the sun.')],
+   pc:[PC([E('📺','TV'),E('💻','laptop'),E('🎮','game controller')],[E('✏️','pencil'),E('🕯️','candle'),E('📱','phone'),E('🔨','hammer')],2,'A TV, a laptop and a game controller all need ELECTRICITY (or a battery). A phone does too. A candle gives light, but it uses fire, not electricity.'),
+       PC([E('⛵','sailboat'),E('🚢','ship'),E('🛶','canoe')],[E('⚓','anchor'),E('🛥️','motor boat'),E('🚌','bus'),E('🏖️','beach')],1,'A sailboat, a ship and a canoe are all BOATS. A motor boat is a boat too. An anchor goes with a boat, but it is not a boat.')]},
+7:{pa:[PA([E('🧑‍🎨','painter'),E('🖌️','brush'),E('🧑‍🔧','mechanic')],[E('🚗','car'),E('🔧','wrench'),E('🎨','paint'),E('⛽','gas')],1,'A painter works with a brush. A mechanic works with a wrench. (A mechanic fixes cars, but the wrench is the TOOL.)'),
+       PA([E('❄️','cold'),E('🥶','cold face'),E('🔥','hot')],[E('🥶','cold face'),E('🥵','hot face'),E('😴','sleepy face'),E('🌡️','thermometer')],1,'When it is cold, you feel like the cold face. When it is hot, you feel like the hot, sweaty face.')],
+   pc:[PC([E('🚪','door'),E('📖','book'),E('☂️','umbrella')],[E('🍎','apple'),E('🧳','suitcase'),E('🧱','brick'),E('🥄','spoon')],1,'A door, a book and an umbrella can all OPEN and CLOSE. A suitcase can open and close too.'),
+       PC([E('🐝','bee'),E('🐞','ladybug'),E('🐜','ant')],[E('🕷️','spider'),E('🦗','cricket'),E('🐌','snail'),E('🐦','bird')],1,'A bee, a ladybug and an ant are INSECTS: they have 6 legs. A cricket is an insect too. A spider is NOT an insect: it has 8 legs!')],
+   sc:SC('Which one helps you find out how hot or cold it is outside?',[E('☀️','sun'),E('🌡️','thermometer'),E('🧥','coat'),E('⏰','clock')],1,'A thermometer measures how hot or cold it is. The sun makes it hot, but it does not tell you HOW hot.','Find the key words ("find out how hot"). The answer must DO that job, not just go with hot weather.')},
+8:{pa:[PA([E('🧶','yarn'),E('🧣','scarf'),E('🪵','wood')],[E('🌳','tree'),E('🪑','chair'),E('🪓','axe'),E('🍂','leaves')],1,'A scarf is made from yarn. A chair can be made from wood. (Wood comes FROM a tree, which is the wrong way around.)'),
+       PA([E('🐢','turtle'),E('🐇','rabbit'),E('🐌','snail')],[E('🐢','turtle'),E('🐛','worm'),E('🐆','cheetah'),E('🐨','koala')],2,'A turtle is slow and a rabbit is fast. A snail is slow, and a cheetah is very fast.')],
+   pc:[PC([E('✂️','scissors'),E('🔪','knife'),E('🪚','saw')],[E('🔨','hammer'),E('🔧','wrench'),E('🪓','axe'),E('🪛','screwdriver')],2,'Scissors, a knife and a saw are all tools that CUT. An axe cuts too. A hammer is a tool, but it does not cut.'),
+       PC([E('🌵','cactus'),E('🌷','tulip'),E('🌾','rice plant')],[E('🍚','bowl of rice'),E('🍀','clover'),E('🪨','rock'),E('🏜️','desert')],1,'A cactus, a tulip and a rice plant are all PLANTS. A clover is a plant too. A bowl of rice is food that comes from a plant, but it is not a plant growing in the ground.')]},
+9:{pa:[PA([E('☂️','umbrella'),E('🌧️','rain'),E('🧥','coat')],[E('❄️','snow'),E('🌊','waves'),E('👕','shirt'),E('🧣','scarf')],0,'An umbrella keeps you safe FROM rain. A coat keeps you warm FROM snow and cold. (A scarf is warm clothing like the coat, but the question is what the coat protects you from.)'),
+       PA([E('👅','tongue'),E('🍭','lollipop'),E('👃','nose')],[E('👀','eyes'),E('🌹','flower'),E('🎵','music'),E('👂','ear')],1,'You TASTE a lollipop with your tongue. You SMELL a flower with your nose.')],
+   pc:[PC([E('🐍','snake'),E('🐟','fish'),E('🐌','snail')],[E('🦎','lizard'),E('🪱','worm'),E('🦆','duck'),E('🐊','crocodile')],1,'A snake, a fish and a snail have NO LEGS. A worm has no legs either. A lizard looks a bit like a snake, but it has 4 legs.'),
+       PC([E('🪣','bucket'),E('🥛','glass'),E('🛁','bathtub')],[E('🧺','basket'),E('🫖','teapot'),E('🪑','chair'),E('📄','paper')],1,'A bucket, a glass and a bathtub can all HOLD WATER. A teapot holds water too. A basket holds things, but water would leak out of the holes!')],
+   sc:SC('Which animal lays eggs AND can swim?',[E('🐞','ladybug'),E('🐬','dolphin'),E('🦆','duck'),E('🐕','dog')],2,'A duck lays eggs and swims. A ladybug lays eggs but cannot swim. A dolphin swims but does not lay eggs.','The answer must fit BOTH parts of the question. Check each answer for part 1, then for part 2.')},
+10:{pa:[PA([E('✉️','letter'),E('📧','email'),E('🪜','ladder')],[E('🛗','elevator'),E('🏢','building'),E('🧗','climber'),E('🚪','door')],0,'An email is a FASTER way to send a letter. An elevator is a faster way to go up than climbing a ladder.'),
+        PA([E('🚲','bike'),E('🏍️','motorcycle'),E('🛶','canoe')],[E('🌊','water'),E('🚤','speedboat'),E('⚓','anchor'),E('🏊','swimmer')],1,'A motorcycle is like a bike with a motor, so it goes faster. A speedboat is like a canoe with a motor.')],
+    pc:[PC([E('📏','ruler'),E('⚖️','scale'),E('⏰','clock')],[E('✏️','pencil'),E('🌡️','thermometer'),E('📦','box'),E('🎈','balloon')],1,'A ruler measures how long, a scale measures how heavy, and a clock measures time. They all MEASURE. A thermometer measures how hot.'),
+        PC([E('🏠','house'),E('⛺','tent'),E('🏢','apartment')],[E('🏫','school'),E('🏟️','stadium'),E('🛖','hut'),E('🏪','store')],2,'A house, a tent and an apartment are places where people LIVE and sleep. A hut is a home too. A school is a building, but nobody lives there.')]}
+};
+const V_PROMPT={'Picture Analogies':'The first two pictures go together. Which picture goes with the third one in the same way?','Picture Classification':'These three go together. Which one belongs with them?','Sentence Completion':'Read the question. Pick the best answer.'};
+
+/* ============ build the 10 tests ============ */
+const LEVEL_TXT=['','Real test level','Real test level','Real test level','Hard','Hard','Hard','Hardest','Hardest','Hardest','Hardest'];
+function buildTest(n){
+  const r=mulberry32(1000+n*97);
+  const base=n<=3?3:n<=6?4:5, hi=Math.min(5,base+1);
+  const V=VERBAL[n];
+  const vq=[...V.pa,...V.pc].map(v=>({...v,section:'verbal',prompt:V_PROMPT[v.type],hint:v.hint||(v.type==='Picture Analogies'?HINT_PA:HINT_PC)}));
+  vq.push(V.sc?{...V.sc,section:'verbal',prompt:V_PROMPT['Sentence Completion']}:genSpatial(r,base));
+  const qs=[...vq,
+    genSeries(r,base),genSeries(r,hi),genPuzzle(r,base),genPuzzle(r,hi),genNumAnalogy(r,hi),
+    genMatrix(r,base),genMatrix(r,hi),genFigClass(r,hi),genFold(r,base),genFold(r,hi)];
+  qs.forEach((q,i)=>{q.id=`t${n}q${i+1}`;});
+  return qs;
+}
+const TESTS={}; for(let n=1;n<=10;n++){ try{ TESTS[n]=buildTest(n);}catch(e){console.error('test '+n,e);} }
+const READY_TESTS=Object.keys(TESTS).map(Number);
+
+/* ============ rendering ============ */
+function optHTML(o,px){
+  switch(o.kind){
+    case 'emoji': return `<div class="em">${o.e}</div><div class="w">${esc(o.w)}</div>`;
+    case 'fig': return figSVG(o.fig,px||104);
+    case 'num': return `<div class="num">${o.n}</div>`;
+    case 'beads': return beadsSVG(o.n);
+    case 'group': return groupHTML(o.n,o.e);
+    case 'holes': return paperSVG({poly:[[0,0],[1,0],[1,1],[0,1]]},o.holes,px||112);
+    case 'scene': return sceneSVG(o.objs,px);
+  }
+}
+function sceneSVG(objs,px){
+  const w=px?px*1.25:150;
+  let s=`<svg viewBox="0 0 150 100" width="${w}" height="${w*2/3}">`;
+  for(const [n,c,rw] of objs) s+=`<g transform="translate(${25+c*50},${25+rw*50}) scale(17)">${SHAPE_SVG[n]('fill="#1f2a44" stroke="#1f2a44" stroke-width="1" vector-effect="non-scaling-stroke"')}</g>`;
+  return s+'</svg>';
+}
+function beadsSVG(n){
+  // beads spaced apart; first 5 red, next 5 blue (easy to count "5 and 3 more")
+  let s=`<svg viewBox="0 0 50 156" width="54" height="168"><rect x="5" y="148" width="40" height="7" rx="3" fill="#7c6a46"/><rect x="23" y="4" width="4" height="146" fill="#7c6a46"/>`;
+  for(let i=0;i<n;i++) s+=`<ellipse cx="25" cy="${140-i*13.5-(i>=5?3:0)}" rx="16" ry="5.4" fill="${i<5?'#e11d48':'#2563eb'}" stroke="#1f2a44" stroke-width="1"/>`;
+  return s+'</svg>';
+}
+function groupHTML(n,e){
+  const per=n>6?4:3; let rows='';
+  for(let i=0;i<n;i+=per) rows+=`<div style="white-space:nowrap">${e.repeat(Math.min(per,n-i))}</div>`;
+  return `<div style="font-size:${n>6?20:24}px;line-height:1.15;text-align:center">${rows}</div>`;
+}
+const it=h=>`<div class="item">${h}</div>`;
+const QM='<div class="qmark">?</div>';
+function stemHTML(q){
+  const s=q.stem;
+  switch(s.kind){
+    case 'analogy': return `<div class="srow">${it(optHTML(s.items[0]))}<span class="op">→</span>${it(optHTML(s.items[1]))}</div><div class="srow">${it(optHTML(s.items[2]))}<span class="op">→</span>${QM}</div>`;
+    case 'set': return `<div class="box">${s.items.map(o=>it(optHTML(o))).join('')}</div>`;
+    case 'text': return `<div class="sent">${esc(s.text)}</div>`;
+    case 'series': return `<div class="srow">${s.items.map(o=>it(optHTML(o))).join('')}${QM}</div>`;
+    case 'equation': return s.lines.map(l=>`<div class="eq">${l}</div>`).join('');
+    case 'pairs': return s.pairs.map(p=>`<div class="srow">${it(optHTML(p[0]))}<span class="op">→</span>${p[1]?it(optHTML(p[1])):QM}</div>`).join('');
+    case 'matrix': return `<div class="matrix">${s.cells.map(f=>`<div class="cell">${figSVG(f,108)}</div>`).join('')}<div class="cell qc">?</div></div>`;
+    case 'fold': {
+      const parts=[];
+      s.panels.forEach((p,i)=>{ const last=i===s.panels.length-1; parts.push(paperSVG(p,last?s.punched:null,120)); if(!last) parts.push('<span class="op">→</span>'); });
+      return `<div class="fold">${parts.join('')}</div>`;
+    }
+  }
+  return '';
+}
+
+/* ============ storage ============ */
+const HKEY='gate_history';
+function loadHist(){try{return JSON.parse(localStorage.getItem(HKEY)||'[]');}catch(e){return [];}}
+function saveHist(h){try{localStorage.setItem(HKEY,JSON.stringify(h.slice(-60)));}catch(e){}}
+
+/* ============ screens ============ */
+function show(id){document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on',s.id===id)); window.scrollTo(0,0);}
+function renderHome(){
+  const h=loadHist(); let html='';
+  for(let n=1;n<=10;n++){
+    const ready=READY_TESTS.includes(n);
+    const best=h.filter(a=>a.test===n).reduce((m,a)=>Math.max(m,a.score),-1);
+    html+=`<button class="tcard${ready?'':' locked'}" data-test="${n}" ${ready?'':'disabled'}><b>Test ${n}</b><span class="lvl">${LEVEL_TXT[n]}</span>${ready?(best>=0?`<span class="best">Best: ${best}/15</span>`:''):'<span class="lvl">Coming soon</span>'}</button>`;
+  }
+  $('#tests').innerHTML=html;
+  document.querySelectorAll('.tcard[data-test]').forEach(b=>b.onclick=()=>{ if(!b.disabled) startTest(Number(b.dataset.test)); });
+  show('home');
+}
+const S={};
+function startTest(n,questions){
+  S.test=n; S.qs=questions||TESTS[n]; S.idx=0; S.answers=[]; S.sel=null;
+  renderQ(); show('quiz');
+}
+const SECT_NAME={verbal:'Words',quant:'Numbers',figural:'Shapes'};
+function renderQ(){
+  const q=S.qs[S.idx];
+  $('#qProg').textContent=`Question ${S.idx+1} of ${S.qs.length}`;
+  $('#qSect').textContent=`${SECT_NAME[q.section]} · ${q.type}`;
+  $('#qBar').style.width=(100*S.idx/S.qs.length)+'%';
+  $('#qPrompt').textContent=q.prompt;
+  $('#qStem').innerHTML=stemHTML(q);
+  $('#qOpts').innerHTML=q.options.map((o,i)=>`<button class="opt" data-i="${i}">${optHTML(o)}</button>`).join('');
+  S.sel=null; $('#confirmBtn').disabled=true;
+  document.querySelectorAll('#qOpts .opt').forEach(b=>b.onclick=()=>{
+    S.sel=Number(b.dataset.i);
+    document.querySelectorAll('#qOpts .opt').forEach(x=>x.classList.toggle('sel',x===b));
+    $('#confirmBtn').disabled=false;
+  });
+}
+$('#confirmBtn').onclick=()=>{
+  if(S.sel===null) return;
+  S.answers.push(S.sel); S.idx++;
+  if(S.idx>=S.qs.length) finish(); else { renderQ(); window.scrollTo(0,0); }
+};
+$('#exitBtn').onclick=()=>{ if(confirm('Stop this test? Your answers will not be saved.')) renderHome(); };
+function finish(){
+  const qs=S.qs, items=qs.map((q,i)=>({id:q.id,type:q.type,section:q.section,correct:S.answers[i]===q.answer}));
+  const score=items.filter(x=>x.correct).length;
+  const wrong=qs.map((q,i)=>({q,picked:S.answers[i]})).filter((x,i)=>!items[i].correct);
+  const h=loadHist(); h.push({t:Date.now(),test:S.test,score,total:qs.length,items,wrong}); saveHist(h);
+  renderResult(score,qs.length,items,wrong); show('result');
+}
+function renderResult(score,total,items,wrong){
+  const sec=['verbal','quant','figural'].map(s=>{const a=items.filter(x=>x.section===s); return a.length?`<div>${SECT_NAME[s]}<br><b>${a.filter(x=>x.correct).length} / ${a.length}</b></div>`:'';}).join('');
+  const pct=score/total;
+  const cheer=pct===1?'Perfect! 🌟':pct>=0.8?'Great job! ⭐':pct>=0.6?'Good work! 👍':'Nice try! Let’s learn from the tricky ones. 💪';
+  let html=`<h1>${cheer}</h1><div class="score">${score} / ${total}</div><div class="secs">${sec}</div>`;
+  if(!wrong.length) html+='<div class="allgood">You got every question right! 🎉</div>';
+  else {
+    html+=`<h2 style="margin:6px 0 12px">Let’s look at the ${wrong.length} you missed</h2>`;
+    wrong.forEach((w,k)=>{
+      const q=w.q;
+      html+=`<div class="miss"><h3>${k+1}. ${SECT_NAME[q.section]} · ${q.type}</h3><div style="font-size:17px;margin-bottom:8px">${esc(q.prompt)}</div>
+      <div class="stem">${stemHTML(q)}</div>
+      <div class="opts">${q.options.map((o,i)=>{const cls=i===q.answer?'right':i===w.picked?'mine':''; const tag=i===q.answer?'✓ Right answer':i===w.picked?'✗ Your answer':''; return `<div class="opt ${cls}">${optHTML(o,88)}<div class="tag">${tag}</div></div>`;}).join('')}</div>
+      <div class="why"><p><span class="lab">Why: </span>${esc(q.explain)}</p><p><span class="lab">Think: </span>${esc(q.hint)}</p></div></div>`;
+    });
+  }
+  $('#resBody').innerHTML=html;
+}
+$('#resHome').onclick=renderHome;
+function renderHistory(){
+  const h=loadHist();
+  if(!h.length){$('#histBody').innerHTML='<p class="sub">No tests yet. Finish a test and your results show up here.</p>'; show('history'); return;}
+  const rows=h.slice().reverse().map(a=>{const d=new Date(a.t); return `<div class="hrow"><span>${a.test==='custom'?'My practice test':'Test '+a.test}</span><span style="color:var(--muted)">${d.toLocaleDateString('en-US',{month:'short',day:'numeric'})}</span><b>${a.score} / ${a.total}</b></div>`;}).join('');
+  const byType={};
+  h.forEach(a=>a.items.forEach(x=>{const t=byType[x.type]||(byType[x.type]={type:x.type,section:x.section,ok:0,n:0}); t.n++; if(x.correct) t.ok++;}));
+  const types=Object.values(byType).sort((a,b)=>a.ok/a.n-b.ok/b.n);
+  const trows=types.map(t=>{const p=Math.round(100*t.ok/t.n); const c=p>=80?'#16a34a':p>=60?'#f59e0b':'#dc2626'; return `<div class="trow"><span class="nm">${t.type}</span><span class="tb"><i style="width:${p}%;background:${c}"></i></span><span class="pc">${t.ok}/${t.n} right</span></div>`;}).join('');
+  $('#histBody').innerHTML=`<h2>Question types (trickiest first)</h2><div class="hlist">${trows}</div><h2>All tests</h2><div class="hlist">${rows}</div>`;
+  show('history');
+}
+$('#histBtn').onclick=renderHistory;
+$('#histHome').onclick=renderHome;
+if(location.protocol!=='file:'){ const hb=$('#homeBtn'); hb.style.display='inline-block'; hb.onclick=()=>{location.href='../';}; }
+
+/* ============ custom practice test (weak spots + DeepSeek) ============ */
+// writer = fast model (measured 22s for 16 questions); checker = stronger model solving blind (pro needed 155s to WRITE 16, so it only checks)
+const DS_KEY='gate_ds_key', DS_WRITER='deepseek-flash', DS_CHECKER='deepseek-v4-pro', DS_URL='https://api.deepseek.com/chat/completions';
+const ALL_TYPES=['Picture Analogies','Picture Classification','Sentence Completion','Number Series','Number Puzzles','Number Analogies','Figure Matrices','Figure Classification','Paper Folding'];
+const SECTION_OF={'Picture Analogies':'verbal','Picture Classification':'verbal','Sentence Completion':'verbal','Number Series':'quant','Number Puzzles':'quant','Number Analogies':'quant','Figure Matrices':'figural','Figure Classification':'figural','Paper Folding':'figural'};
+const GEN_BY_TYPE={'Number Series':genSeries,'Number Puzzles':genPuzzle,'Number Analogies':genNumAnalogy,'Figure Matrices':genMatrix,'Figure Classification':genFigClass,'Paper Folding':genFold};
+const DS_TYPES=['Picture Analogies','Picture Classification','Sentence Completion'];
+function typeStats(h){
+  const st={}; ALL_TYPES.forEach(t=>st[t]={type:t,ok:0,n:0});
+  h.forEach(a=>a.items.forEach(x=>{const s=st[x.type]; if(s){s.n++; if(x.correct) s.ok++;}}));
+  return Object.values(st).map(s=>({...s,acc:s.n?s.ok/s.n:0.75}));
+}
+function planCustom(h){
+  const st=typeStats(h).sort((a,b)=>a.acc-b.acc||b.n-a.n);
+  const plan=[]; st.slice(0,3).forEach(s=>plan.push({...s,count:3})); st.slice(3,6).forEach(s=>plan.push({...s,count:2}));
+  plan.forEach(p=>p.d=p.acc<0.5?3:p.acc<0.8?4:5);
+  return plan;
+}
+function bankItem(type,r,used){
+  const wrongIds=new Set(); loadHist().forEach(a=>(a.wrong||[]).forEach(w=>wrongIds.add(w.q.id)));
+  const pool=[]; Object.values(TESTS).forEach(qs=>qs.forEach(q=>{ if(q.type===type&&!q.gen&&!used.has(q.id)) pool.push(q); }));
+  if(!pool.length) return null;
+  const pref=pool.filter(q=>wrongIds.has(q.id)); const q=pick(r,pref.length?pref:pool);
+  used.add(q.id); return JSON.parse(JSON.stringify(q));
+}
+const VI_RE=/[ăâđêôơưàáảãạằắẳẵặầấẩẫậèéẻẽẹềếểễệìíỉĩịòóỏõọồốổỗộờớởỡợùúủũụừứửữựỳýỷỹỵ]/i;
+const okEmoji=e=>typeof e==='string'&&e.length>0&&e.length<=16&&/\p{Extended_Pictographic}/u.test(e)&&!/[A-Za-z0-9]/.test(e);
+const okWord=w=>typeof w==='string'&&/^[A-Za-z][A-Za-z' -]{0,24}$/.test(w);
+const okPic=p=>p&&okEmoji(p.e)&&okWord(p.w);
+const okText=(s,lo,hi)=>typeof s==='string'&&s.length>=lo&&s.length<=hi&&!VI_RE.test(s);
+/* checks one DeepSeek item and turns it into a question; null if anything is off */
+function dsToQuestion(x,r){
+  if(!x||!DS_TYPES.includes(x.type)) return null;
+  if(!Array.isArray(x.choices)||x.choices.length!==4||!x.choices.every(okPic)) return null;
+  if(new Set(x.choices.map(c=>c.w.toLowerCase())).size!==4||new Set(x.choices.map(c=>c.e)).size!==4) return null;
+  if(!Number.isInteger(x.answer)||x.answer<0||x.answer>3) return null;
+  if(!okText(x.explain,10,400)||(x.hint&&!okText(x.hint,5,300))) return null;
+  let stem;
+  if(x.type==='Picture Analogies'){ if(!okPic(x.a)||!okPic(x.b)||!okPic(x.c)) return null; stem={kind:'analogy',items:[E(x.a.e,x.a.w),E(x.b.e,x.b.w),E(x.c.e,x.c.w)]}; }
+  else if(x.type==='Picture Classification'){ if(!Array.isArray(x.examples)||x.examples.length!==3||!x.examples.every(okPic)) return null; stem={kind:'set',items:x.examples.map(p=>E(p.e,p.w))}; }
+  else { if(!okText(x.text,8,160)) return null; stem={kind:'text',text:x.text}; }
+  const order=shuffle(r,[0,1,2,3]);
+  return {type:x.type,section:'verbal',prompt:V_PROMPT[x.type],stem,options:order.map(i=>E(x.choices[i].e,x.choices[i].w)),answer:order.indexOf(x.answer),
+    explain:x.explain,hint:x.hint||(x.type==='Picture Analogies'?HINT_PA:HINT_PC),ds:true};
+}
+async function dsCall(messages,model,waitMs){
+  const key=localStorage.getItem(DS_KEY); if(!key) throw new Error('nokey');
+  const ctl=new AbortController(); const tm=setTimeout(()=>ctl.abort(),waitMs);
+  try{
+    const res=await fetch(DS_URL,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+key},
+      body:JSON.stringify({model,messages,response_format:{type:'json_object'},max_tokens:24000,temperature:0.8}),signal:ctl.signal});
+    if(res.status===401) throw new Error('badkey');
+    if(res.status===402) throw new Error('nomoney');
+    if(!res.ok) throw new Error('http '+res.status);
+    const j=await res.json(); const txt=j&&j.choices&&j.choices[0]&&j.choices[0].message&&j.choices[0].message.content;
+    if(!txt) throw new Error('empty');
+    return JSON.parse(txt);
+  } catch(e){ if(e&&e.name==='AbortError') throw new Error('slow'); throw e; }
+  finally { clearTimeout(tm); }
+}
+function mistakeSummary(h){
+  const out=[];
+  h.slice(-6).forEach(a=>(a.wrong||[]).forEach(w=>{
+    const q=w.q, lab=o=>o.kind==='emoji'?o.w:o.kind==='num'||o.kind==='beads'||o.kind==='group'?String(o.n):'picture';
+    if(q.section==='verbal'){
+      const s=q.stem, st=s.kind==='analogy'?`${s.items[0].w} -> ${s.items[1].w} ; ${s.items[2].w} -> ?`:s.kind==='set'?s.items.map(i=>i.w).join(', '):s.text;
+      out.push({type:q.type,question:st,child_picked:lab(q.options[w.picked]),correct:lab(q.options[q.answer])});
+    } else out.push({type:q.type});
+  }));
+  return out.slice(-15);
+}
+async function askDeepSeek(plan,h,r,status){
+  const need=plan.filter(p=>DS_TYPES.includes(p.type)).map(p=>({type:p.type,count:p.type==='Sentence Completion'?Math.ceil(p.count/2)*2:p.count*2}));
+  const stats=typeStats(h).map(s=>({type:s.type,right:s.ok,tried:s.n}));
+  const sys='You write practice questions for a 7-year-old (2nd grade) who is preparing for the CogAT Level 8 gifted test. Use REAL-TEST difficulty: relations like grows into, part of, made from, worker and tool, where it lives, protects from, a faster way to do the same job; classification by one specific rule, with tempting trap answers that only fit a looser rule. Each picture is ONE common emoji (Unicode 13 or older) plus a 1-3 word English label. Every question must have exactly ONE clearly best answer that a careful adult would agree with. Simple English only. Reply with JSON only.';
+  const user={task:'Write new questions for the question types listed in "need" (do not copy the child\'s old questions, but practice the same kinds of thinking), and write a short coach note to the child.',
+    need, child_stats:stats, child_mistakes:mistakeSummary(h),
+    format:{items:[
+      {type:'Picture Analogies',a:{e:'🥚',w:'egg'},b:{e:'🐣',w:'chick'},c:{e:'🌰',w:'acorn'},choices:[{e:'🌳',w:'tree'},{e:'🐿️',w:'squirrel'},{e:'🍂',w:'leaves'},{e:'🐔',w:'hen'}],answer:0,explain:'An egg grows into a chick. An acorn grows into a tree.',hint:'Make a sentence about the first pair, then use it for the third picture.'},
+      {type:'Picture Classification',examples:[{e:'🐝',w:'bee'},{e:'🐞',w:'ladybug'},{e:'🐜',w:'ant'}],choices:[{e:'🕷️',w:'spider'},{e:'🦗',w:'cricket'},{e:'🐌',w:'snail'},{e:'🐦',w:'bird'}],answer:1,explain:'...',hint:'...'},
+      {type:'Sentence Completion',text:'Which one tells you what DAY it is?',choices:[{e:'⏰',w:'clock'},{e:'📅',w:'calendar'},{e:'🌞',w:'sun'},{e:'🗺️',w:'map'}],answer:1,explain:'...',hint:'...'}],
+      coach:'2-3 short, kind sentences to the child: which kinds of questions to slow down on and one tip. No other language than English.'},
+    rules:['answer is the index 0-3 of the correct choice','explain: 1-2 short sentences a 7-year-old can read, say why the trap answer is wrong','labels: letters only, 1-3 words','do not reuse the emoji example above as a question']};
+  status('Writing new word questions with DeepSeek… (about 30 seconds)');
+  const out=await dsCall([{role:'system',content:sys},{role:'user',content:JSON.stringify(user)}],DS_WRITER,120000);
+  const coach=okText(out&&out.coach,10,500)?out.coach:'';
+  // drop questions that copy the example in the request or any question already in the 10 tests
+  const sig=q=>{const s=q.stem; return (s.kind==='text'?[s.text]:s.items.map(i=>i.w)).join('|').toLowerCase();};
+  const seen=new Set(['egg|chick|acorn','egg|chick|chestnut','bee|ladybug|ant','which one tells you what day it is?']);
+  Object.values(TESTS).forEach(t=>t.forEach(q=>{ if(q.section==='verbal'&&!q.gen) seen.add(sig(q)); }));
+  let qs=(out&&Array.isArray(out.items)?out.items:[]).map(x=>dsToQuestion(x,r)).filter(q=>q&&!seen.has(sig(q)));
+  if(qs.length){
+    status('Double-checking every answer with a second, stronger DeepSeek… (about 3–4 minutes — good time for a snack!)');
+    const blind=qs.map((q,i)=>{const s=q.stem; return {id:i,type:q.type,question:s.kind==='analogy'?`${s.items[0].w} -> ${s.items[1].w} ; ${s.items[2].w} -> ?`:s.kind==='set'?'These go together: '+s.items.map(x=>x.w).join(', ')+'. Which one belongs with them?':s.text,choices:q.options.map(o=>o.w)};});
+    const chk=await dsCall([{role:'system',content:'You are a strict test reviewer. Solve each question yourself. Reply with JSON only.'},
+      {role:'user',content:JSON.stringify({task:'For each question give the index (0-3) of the best choice, and ambiguous=true if another choice could also be defended by a careful adult.',questions:blind,format:{answers:[{id:0,answer:2,ambiguous:false}]}})}],DS_CHECKER,300000);
+    const ans=new Map((chk&&Array.isArray(chk.answers)?chk.answers:[]).map(a=>[a.id,a]));
+    qs=qs.filter((q,i)=>{const a=ans.get(i); return a&&a.answer===q.answer&&a.ambiguous===false;});
+  }
+  return {items:qs,coach};
+}
+async function buildCustom(useDS,status){
+  const h=loadHist(), plan=planCustom(h), r=mulberry32((Date.now()%2147483647)|1);
+  let ds={items:[],coach:''}, dsErr='';
+  if(useDS){ try{ ds=await askDeepSeek(plan,h,r,status); }catch(e){ dsErr=e.message||'error'; } }
+  const used=new Set(), qs=[]; let fromDS=0;
+  for(const p of plan){
+    for(let i=0;i<p.count;i++){
+      let q=null;
+      if(GEN_BY_TYPE[p.type]) q=GEN_BY_TYPE[p.type](r,p.d);
+      else if(p.type==='Sentence Completion'&&i%2===1) q=genSpatial(r,p.d);
+      else { const k=ds.items.findIndex(x=>x.type===p.type); if(k>=0){q=ds.items.splice(k,1)[0]; fromDS++;} else q=bankItem(p.type,r,used); }
+      if(!q&&p.type==='Sentence Completion') q=genSpatial(r,p.d);
+      if(q) qs.push(q);
+    }
+  }
+  const ord={verbal:0,quant:1,figural:2};
+  qs.sort((a,b)=>ord[a.section]-ord[b.section]);
+  qs.forEach((q,i)=>{q.id=`c${Date.now()}q${i+1}`;});
+  return {qs,coach:ds.coach,plan,fromDS,dsErr};
+}
+const DS_ERR={slow:'DeepSeek took too long to answer.',nokey:'No DeepSeek key on this iPad yet.',badkey:'DeepSeek said the key is not right. Ask a grown-up to check it.',nomoney:'The DeepSeek account is out of credit.',empty:'DeepSeek sent back an empty answer.'};
+function renderCustom(){
+  const h=loadHist(); const body=$('#cusBody');
+  if(!h.length){ body.innerHTML='<p class="sub">Finish at least one test first. Then I can see which questions are tricky for you and make a test just for you.</p>'; show('custom'); return; }
+  const plan=planCustom(h), key=localStorage.getItem(DS_KEY);
+  const rows=plan.map(p=>`<div class="trow"><span class="nm">${p.type}</span><span class="pc" style="width:auto;flex:1">${p.n?`${p.ok}/${p.n} right`:'not tried yet'}</span><b>${p.count} questions</b></div>`).join('');
+  body.innerHTML=`<p class="sub">Your test will practice the kinds of questions that were trickiest for you:</p><div class="hlist">${rows}</div>
+    ${key?`<p class="sub">DeepSeek key is saved on this iPad. <button class="linkbtn" id="dsForget">Forget key</button></p>`:
+      `<div class="keybox"><b>For a grown-up:</b> paste the DeepSeek API key once. It stays only on this iPad.<input type="password" id="dsKeyIn" autocomplete="off" placeholder="sk-..."><button class="btn" id="dsSave">Save key</button></div>`}
+    <div class="homeRow"><button class="btn primary" id="dsMake" ${key?'':'disabled'}>✨ Make my test</button><button class="btn" id="offMake">Make it without DeepSeek</button></div>
+    <div class="status" id="cusStatus"></div><div id="cusReady"></div>`;
+  const st=(m,err)=>{const s=$('#cusStatus'); s.textContent=m; s.classList.toggle('err',!!err);};
+  if(key) $('#dsForget').onclick=()=>{localStorage.removeItem(DS_KEY); renderCustom();};
+  else $('#dsSave').onclick=()=>{const v=$('#dsKeyIn').value.trim(); if(v.length<10){st('That key looks too short.',true);return;} localStorage.setItem(DS_KEY,v); renderCustom();};
+  const go=async useDS=>{
+    $('#dsMake').disabled=true; $('#offMake').disabled=true; $('#cusReady').innerHTML='';
+    st(useDS?'Getting ready…':'Making your test…');
+    try{
+      const c=await buildCustom(useDS,m=>st(m));
+      S.custom=c;
+      let note='';
+      if(useDS&&c.dsErr) note=`<p class="status err">${esc(DS_ERR[c.dsErr]||'Could not reach DeepSeek ('+c.dsErr+').')} The word questions come from the practice tests instead.</p>`;
+      st(`Your test is ready: ${c.qs.length} questions${useDS&&!c.dsErr?`, ${c.fromDS} new word questions written by DeepSeek`:''}.`);
+      $('#cusReady').innerHTML=`${note}${c.coach?`<div class="coach"><b>Coach says:</b> ${esc(c.coach)}</div>`:''}<button class="btn primary" id="cusStart" style="font-size:24px;min-height:66px">Start ▶</button>`;
+      $('#cusStart').onclick=()=>startTest('custom',c.qs);
+    }catch(e){ st('Something went wrong: '+e.message,true); }
+    if($('#dsMake')) $('#dsMake').disabled=!localStorage.getItem(DS_KEY); if($('#offMake')) $('#offMake').disabled=false;
+  };
+  $('#dsMake').onclick=()=>go(true); $('#offMake').onclick=()=>go(false);
+  show('custom');
+}
+$('#cusBtn').onclick=renderCustom;
+$('#cusHome').onclick=renderHome;
+
+window.__gate={TESTS,READY_TESTS,S,startTest,renderHome,loadHist,planCustom,buildCustom,dsToQuestion,gen:{genMatrix,genFigClass,genFold,genSeries,genPuzzle,genNumAnalogy,genSpatial},mulberry32,fkey};
+renderHome();
+</script>
+</body>
+</html>
