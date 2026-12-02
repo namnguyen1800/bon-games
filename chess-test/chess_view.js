@@ -737,6 +737,8 @@
       wallKey = '';
       placeBoardCam();
       rebuildPieces();
+      // bản 11: đổi kiểu bàn / kiểu quân → dịch sẵn sân khấu "đánh trên bàn" của kiểu mới (đã dịch sẵn xong thì chạy thêm đúng bước này)
+      if (warm.steps) { warm.steps.push(warmStageStep); warm.done = false; }
     }
     function setView(v) {
       if (v === viewMode) return;
@@ -864,53 +866,12 @@
     }
 
     /* ---------- máy quay cận cảnh ---------- */
+    // bản 11: bỏ máy quay "sà xuống bàn 3D" của bản 1 (setupCut / cutPose / applyCutBlend) — trận nào cũng ở sân khấu đấu trường
     const cut = { active: false, mode: 'toward', blend: 0, views: [], shake: 0 };
-    const tmpCam = new T.PerspectiveCamera(38, 1, 0.05, 60);
     function viewerInfo(side) {   // hướng ngồi + độ xoay hình cho từng người
       const vec = new T.Vector3(0, 0, side === 'w' ? 1 : -1);
       const roll = orient === 'portrait' ? (side === 'w' ? 0 : Math.PI) : (side === 'w' ? Math.PI / 2 : -Math.PI / 2);
       return { vec, roll };
-    }
-    function cutPose(mid, dir, vi, aspect) {
-      let perp = new T.Vector3(-dir.z, 0, dir.x);
-      if (perp.dot(vi.vec) < 0) perp.negate();
-      const back = perp.multiplyScalar(2.75).add(vi.vec.clone().multiplyScalar(0.6));
-      const pos = mid.clone().add(back); pos.y += 1.55;
-      tmpCam.position.copy(pos); tmpCam.up.set(0, 1, 0); tmpCam.lookAt(mid.x, mid.y + 0.36, mid.z); tmpCam.rotateZ(vi.roll);
-      const fov = aspect >= 1 ? 36 : 36 / Math.max(0.5, aspect) * 0.62;
-      return { pos, quat: tmpCam.quaternion.clone(), fov };
-    }
-    function setupCut(mode, mid, dir, capturerSide) {
-      cut.mode = mode; cut.views = [];
-      const mk = (side, vp, overrideVec) => {
-        const vi = viewerInfo(side); if (overrideVec) vi.vec = overrideVec;
-        const asp = vp.w / vp.h;
-        const cam = new T.PerspectiveCamera(22, asp, 0.05, 80);
-        const pose = cutPose(mid, dir, vi, asp);
-        cam.position.copy(boardCam.position); cam.quaternion.copy(boardCam.quaternion);
-        cut.views.push({ cam, vp, from: { pos: boardCam.position.clone(), quat: boardCam.quaternion.clone(), fov: boardCam.fov }, to: pose });
-      };
-      if (mode === 'split') {
-        if (orient === 'portrait') { mk('w', { x: 0, y: 0, w: PX, h: PX / 2 }); mk('b', { x: 0, y: PX / 2, w: PX, h: PX / 2 }); }
-        else { mk('w', { x: 0, y: 0, w: PX / 2, h: PX }); mk('b', { x: PX / 2, y: 0, w: PX / 2, h: PX }); }
-      } else if (mode === 'side') {
-        const vi = viewerInfo('w');
-        const v = { x: 0, y: 0, w: PX, h: PX };
-        const cam = new T.PerspectiveCamera(22, 1, 0.05, 80);
-        const sideVec = orient === 'portrait' ? new T.Vector3(1, 0, 0) : new T.Vector3(0, 0, 1);
-        const pose = cutPose(mid, dir, { vec: sideVec, roll: orient === 'portrait' ? Math.PI / 2 : 0 }, 1);
-        void vi;
-        cam.position.copy(boardCam.position); cam.quaternion.copy(boardCam.quaternion);
-        cut.views.push({ cam, vp: v, from: { pos: boardCam.position.clone(), quat: boardCam.quaternion.clone(), fov: boardCam.fov }, to: pose });
-      } else mk(capturerSide, { x: 0, y: 0, w: PX, h: PX });
-    }
-    function applyCutBlend(k) {
-      for (const v of cut.views) {
-        v.cam.position.lerpVectors(v.from.pos, v.to.pos, k);
-        v.cam.quaternion.slerpQuaternions(v.from.quat, v.to.quat, k);
-        v.cam.fov = v.from.fov + (v.to.fov - v.from.fov) * k;
-        v.cam.updateProjectionMatrix();
-      }
     }
 
     /* ======================= ĐẤU TRƯỜNG — cut-screen (Nam 11-21: "khi đánh nhau thì chuyển cảnh đánh nhau,
@@ -1038,6 +999,7 @@
       moon.shadow.bias = -0.0005; moon.shadow.normalBias = 0.02; A.add(moon, moon.target); arena.moon = moon;
       const rim = new T.DirectionalLight(0xff9a50, 1.5); rim.position.set(5, 3, -5); A.add(rim);           // viền ấm phải-sau
       const rimC = new T.DirectionalLight(0x9fc0ff, 1.1); rimC.position.set(-5, 4, -6); A.add(rimC);      // viền lạnh trái-sau
+      arena.rims = [rim, rimC];          // bản 11: tắt tạm khi đánh trên bàn 3D (đèn đấu trường giả đèn bàn cờ — lit3dOn)
       // sàn cẩm thạch bóng có phản chiếu
       const floorMat = new T.MeshStandardMaterial({ color: 0x5e5e64, roughness: 0.15, metalness: 0.0, envMapIntensity: 0.55 });
       // lệch nửa ô: ô ngay trước máy quay là ô ĐEN như hình đích (đo: ô trắng ở đó sáng 172 vs đích 110)
@@ -1091,7 +1053,8 @@
         F.f1.scale.set(1.5 * k, 1.9 * k, 1); F.f2.scale.set(1.0 * k, 1.4 * k, 1); F.f3.scale.set(0.5 * k, 0.7 * k, 1);
         F.f2.position.y = 1.7 + Math.sin(t * 9 + F.ph) * 0.04;
       }
-      for (const L of arena.fireLights) L.intensity = 2.1 + Math.sin(t * 11 + L.position.x) * 0.35;   // 3,0 rọi cột đá cam rực ở hai mép
+      // 3,0 rọi cột đá cam rực ở hai mép. Bản 11: đánh trên bàn 3D → lò lửa tắt hẳn (đèn đấu trường đang giả đèn bàn cờ, lit3dOn)
+      for (const L of arena.fireLights) L.intensity = onB.lit ? 0 : 2.1 + Math.sin(t * 11 + L.position.x) * 0.35;
       stepArenaFx(dt, t);
       const p = arena.embers.geometry.attributes.position;
       for (let i = 0; i < p.count; i++) { let y = p.getY(i) + dt * (0.5 + (i % 5) * 0.12); if (y > 7) y = 0; p.setY(i, y); p.setX(i, p.getX(i) + Math.sin(t + i) * dt * 0.15); }
@@ -1102,7 +1065,8 @@
       if (arena.flashT > 0) arena.flashT -= dt;
       const fl = arena.flashT > 0 ? (Math.sin(arena.flashT * 60) > 0 ? 1 : 0.4) : 0;
       // sét giáng: chỉ loé nhẹ toàn cảnh (đo: loé mạnh làm khung sét sáng 161 vs đích 104 — hình đích giữ trời tối, chỉ tia sét sáng)
-      arena.hemi.intensity = 0.4 + fl * 0.9 + (arena.flashK || 0) * 0.45;
+      // bản 11 bàn 3D: đèn trời = đèn trời của bàn cờ, không chớp giông xa (chỉ sáng lên lúc sét giáng thật — flashK)
+      arena.hemi.intensity = onB.lit ? onB.lit.hemiI + (arena.flashK || 0) * 0.45 : 0.4 + fl * 0.9 + (arena.flashK || 0) * 0.45;
       if (arena.sky) arena.sky.material.color.setScalar(1.0 + fl * 0.6 + (arena.flashK || 0) * 0.18);   // đo: 1,0 → trời 111 vs đích 83; 0,78 → 73 (quá tối)
     }
 
@@ -1914,9 +1878,10 @@
        'overlay' (kiểu A) = chụp bàn cờ đang thấy thành 1 tấm ảnh dán kín khung sau lưng 2 chiến binh, tối dần; máy quay KHÔNG động đậy.
        'tilt'    (kiểu B) = chép bàn + quân vào đấu trường (to ×ARENA_K, ô con bị ăn nằm dưới chân nó). Máy quay đặt đúng chỗ máy quay
                   bàn cờ (khung đầu trùng khít) rồi hạ êm MỘT lần xuống ngang người, quân phẳng dựng đứng lên như sách pop-up; đánh xong
-                  nâng lại. Chỉ bàn PHẲNG (mặc định) — kiểu bàn 3D vẫn chuyển cảnh như cũ. ======================= */
-    const FIGHT_Q = (/[?&]fight=(arena|overlay|tilt|board)\b/.exec(location.search) || [])[1] || null;   // ép kiểu (quay phim / bộ thử)
-    const onB = { mode: 'arena', st: null, cards: [], back: null, backMat: null, rt: null, cam: null, from: null, to: null, shadows: [], bloomT: null, bg: null };
+                  nâng lại. Bản 11 (Nam chốt 11-30 tối): bàn 3D cũng đánh kiểu B (buildStage3D) — hết chuyển cảnh trên mọi kiểu bàn.
+       'arena' (chuyển cảnh) chỉ còn cho bộ thử (?fight=arena / setOpt) + máy không có WebGL2 (không có hậu kỳ). ======================= */
+    const FIGHT_Q = (/[?&]fight=(arena|overlay|tilt)\b/.exec(location.search) || [])[1] || null;   // ép kiểu (quay phim / bộ thử)
+    const onB = { mode: 'arena', st: null, cards: [], back: null, backMat: null, rt: null, cam: null, from: null, to: null, shadows: [], bloomT: null, bg: null, lit: null };
     const STAGE_DX = 1.12;         // tâm ô con bị ăn đặt dưới chân nó (gót sau ở +SPR_STAND, người vươn về giữa) — mốc thử, chỉnh theo ảnh
     const CARD_STAND = 0.6;        // quân phẳng dựng đứng thu còn 0,6 (để nguyên cỡ thì cao gần bằng chiến binh)
     const CARDGEO = new T.PlaneGeometry(0.94, 0.94);
@@ -1925,7 +1890,9 @@
     let shadowTex = null;
     function boardModeFor() {
       const m = FIGHT_Q || cfg.fight;
-      return (m === 'overlay' || m === 'tilt') && style === 'flat' && cfg.cutscene !== 'split' && PP.composer ? m : 'arena';
+      // bản 11: kiểu B chạy cả bàn 3D; kiểu A (tranh dán trên bàn) chỉ bàn phẳng. Chia đôi màn (⚙ đã bỏ, máy lưu tự chuyển) / máy không
+      // có WebGL2 → chuyển cảnh như cũ
+      return (m === 'tilt' || (m === 'overlay' && style === 'flat')) && cfg.cutscene !== 'split' && PP.composer ? m : 'arena';
     }
     function setDecor(on) { for (const o of arena.decor || []) o.visible = on; }
     // biến hình: tranh hiện dần (độ trong chung của 2 con) + phóng nhẹ 0,85 → 1; chiến binh 3D / hoạt hình (chưa có tranh) chỉ phóng 0 → 1
@@ -1997,12 +1964,134 @@
       }
       return { grp, cards };
     }
+    /* ---------- BÀN 3D CŨNG ĐÁNH TẠI BÀN — bản 11 (Nam chốt 11-30 tối: «mình muốn kiểu đánh ngay trên bàn kiểu chiến binh đẹp, bỏ cái
+       chuyển cảnh tới đấu trường» + popup «Đúng»: trận nào cũng đánh trên bàn bằng chiến binh tranh, cả bàn phẳng lẫn bàn 3D).
+       Như kiểu B bàn phẳng: chép bàn gỗ + tường + quân 3D vào đấu trường (×ARENA_K, ô con bị ăn dưới chân nó), máy quay đặt đúng chỗ máy
+       bàn cờ rồi hạ một lần xuống ngang người. Khác bàn phẳng: (1) quân đứng sẵn → không dựng pop-up; quân chắn trước mặt mờ đi, 2 quân
+       vai chính mờ đi lúc chiến binh hiện; (2) đồ có ÁNH SÁNG → đèn đấu trường tạm giả đúng đèn bàn cờ (lit3dOn — không thêm/bớt đèn,
+       khỏi dịch lại chương trình vẽ) + màu tô theo ACES của bàn cờ rồi trả trước phép ngược của hậu kỳ (litPatch) → khung đầu trùng bàn. */
+    // bàn cờ thật: màu → ACES của three (toneMapped) → sRGB. Hậu kỳ đấu trường: ×1,12 → ACES (Narkowicz) → gamma 2,2. Vật liệu chép trả
+    // trước ra đúng số mà hậu kỳ biến lại thành màu bàn thật (đổi sRGB → gamma 2,2 cho vùng tối khỏi sáng lên). cap: như bàn phẳng 0,85 →
+    // không chạm ngưỡng loá 1,3 (bloom) của lúc đánh trên bàn
+    // Quầng CỘNG MÀU (AdditiveBlending: quầng hồng quanh bàn Pha lê, quầng quanh quân, vỏ phát sáng rimMat): bàn thật cộng α·màu hiển
+    // thị, hậu kỳ cộng TRƯỚC rồi mới biến đổi → phần cộng phóng to ~3 lần (soi khung đầu bàn Pha lê 11-30: lệch 10,4/255, vòng hồng quanh
+    // bàn sáng gấp mấy). Bù theo nền tối: số ra = ngược_hậu_kỳ((α·màu hiển thị)^2,2) / (1,12·α) → sau khi cộng + biến đổi ≈ α·màu hiển thị
+    function litPatch(m, cap) {
+      cap = cap || 0.85;
+      const tm = m.toneMapped !== false, cs = cap.toFixed(2), add = m.blending === T.AdditiveBlending, raw = !!m.isShaderMaterial;
+      const HEAD = 'vec3 litInvAces(vec3 t){ vec3 a = 2.51 - 2.43 * t, b = 0.03 - 0.59 * t, c = -0.14 * t; return (-b + sqrt(b * b - 4.0 * a * c)) / (2.0 * a); }\n' +
+        'vec3 litTo22(vec3 x){ vec3 s = mix(x * 12.92, 1.055 * pow(max(x, vec3(1e-6)), vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), x)); return pow(s, vec3(2.2)); }\n';
+      // L = màu hiển thị đã đổi sang "tuyến tính gamma 2,2" (thứ hậu kỳ biến ngược lại được); vật liệu tự viết (rimMat) ghi số thô = hiển thị
+      const L = raw ? 'pow(clamp(gl_FragColor.rgb, 0.0, 1.0), vec3(2.2))' : 'litTo22(' + (tm ? 'toneMapping(gl_FragColor.rgb)' : 'clamp(gl_FragColor.rgb, 0.0, 1.0)') + ')';
+      const CODE = add
+        ? '{ float litA = max(gl_FragColor.a, 1e-4); gl_FragColor.rgb = litInvAces(min(pow(litA, 2.2) * ' + L + ', vec3(' + cs + '))) / (1.12 * litA); }'
+        : 'gl_FragColor.rgb = litInvAces(min(' + L + ', vec3(' + cs + '))) / 1.12;';
+      m.onBeforeCompile = sh => {
+        sh.fragmentShader = HEAD + (raw ? sh.fragmentShader.replace(/}\s*$/, CODE + '\n}') : sh.fragmentShader.replace('#include <tonemapping_fragment>', CODE));
+      };
+      m.customProgramCacheKey = () => 'litComp' + (raw ? 'r' : tm ? 't' : 'b') + (add ? 'a' : '') + cs;
+      return m;
+    }
+    const invAcesN = t => { const a = 2.51 - 2.43 * t, b = 0.03 - 0.59 * t, c = -0.14 * t; return (-b + Math.sqrt(b * b - 4 * a * c)) / (2 * a); };
+    // nền (màu xoá khung) không đi qua vật liệu nào: bàn thật hiện đúng số thô → trả trước phép ngược của hậu kỳ cho nền đấu trường
+    const compBg = c => new T.Color(...[c.r, c.g, c.b].map(v => invAcesN(Math.min(0.85, Math.pow(v, 2.2))) / 1.12));
+    function buildStage3D(A0, D0, cap, aS, gapA) {
+      const S = ARENA_K, th = cap === 'w' ? 0 : Math.PI;
+      const grp = new T.Group(); grp.scale.setScalar(S); grp.rotation.y = th;
+      const dq = D0.root.position, off = new T.Vector3(dq.x, TOP, dq.z).multiplyScalar(S).applyAxisAngle(_up, th);
+      grp.position.set(-aS * STAGE_DX - off.x, TOP - off.y, -off.z);
+      grp.updateMatrixWorld(true);
+      const aSpot = grp.worldToLocal(new T.Vector3(aS * (gapA - 0.45), TOP, 0));
+      const shared = new Map();
+      // own = bản riêng của 1 quân (mờ riêng quân đó) → luôn trong suốt (mờ được); bàn / tường dùng chung, giữ nguyên trong suốt hay không
+      const pm = (m, own) => {
+        if (!own && shared.has(m)) return shared.get(m);
+        const c = litPatch(m.clone(), 0.85); c.fog = false;
+        if (own) { c.userData.op0 = m.opacity; c.transparent = true; } else shared.set(m, c);
+        return c;
+      };
+      const copyObj = src => {
+        const o = src.isSprite ? new T.Sprite(pm(src.material)) : new T.Mesh(src.geometry, Array.isArray(src.material) ? src.material.map(x => pm(x)) : pm(src.material));
+        o.position.copy(src.position); o.quaternion.copy(src.quaternion); o.scale.copy(src.scale);
+        o.renderOrder = src.renderOrder; o.castShadow = src.castShadow; o.receiveShadow = src.receiveShadow; o.frustumCulled = false;
+        return o;
+      };
+      for (const src of [...boardGrp.children, ...wallGrp.children]) if (src.isMesh || src.isSprite) grp.add(copyObj(src));
+      const cards = [];
+      for (const m of meshes.values()) {
+        if (!m.root.visible) continue;
+        const o = m.root.clone(true), mats = [];
+        const own = mm => { const c = pm(mm, true); mats.push(c); return c; };
+        o.traverse(x => { if (!x.material) return; x.material = Array.isArray(x.material) ? x.material.map(own) : own(x.material); x.frustumCulled = false; });
+        const pos = m.root.position.clone(), w = grp.localToWorld(pos.clone());
+        const role = m === A0 ? 'a' : m === D0 ? 'd' : '';
+        // quân chắn giữa máy quay và 2 chiến binh (hoặc đứng ngang hàng, chạm kiếm) → mờ; quân phía sau đứng nguyên làm nền
+        cards.push({ c: o, mats, pos, k3d: true, role, spot: role === 'a' ? aSpot : null, back: null, s0: o.scale.x,
+          near: !role && Math.abs(w.x) < 3.6 && w.z > -1.3 && w.z < 7.5 });
+        grp.add(o);
+      }
+      // huy hiệu to (kiểu "từ trên xuống + huy hiệu"): có trong khung đầu → chép theo, mờ ngay đầu đường hạ máy
+      for (const sp of iconBadgeGrp.children) {
+        const rec = sp.userData.rec; if (!rec || !rec.root.visible) continue;
+        const c = new T.Sprite(pm(sp.material, true)); c.scale.copy(sp.scale); c.renderOrder = sp.renderOrder; c.frustumCulled = false;
+        c.position.copy(rec.root.position); c.position.y += (HEIGHT[rec.t] || 1) * 1.15 + 0.12;
+        cards.push({ c, mats: [c.material], pos: c.position.clone(), k3d: true, badge: true, role: '', spot: null, back: null, near: false });
+        grp.add(c);
+      }
+      return { grp, cards };
+    }
+    // đèn đấu trường tạm giả đèn bàn cờ: đèn trời (hemi) + đèn chính có bóng (moon ← key, đổi theo vị trí/xoay/phóng của sân khấu),
+    // tắt 2 đèn viền + 2 đèn lò lửa, phản chiếu = phòng của bàn cờ. Chỉ đổi màu / cường độ / chỗ / cỡ bóng → không dịch lại chương trình vẽ
+    function setShadowSize(L, n) { if (L.shadow.mapSize.x === n) return; L.shadow.mapSize.set(n, n); if (L.shadow.map) { L.shadow.map.dispose(); L.shadow.map = null; } }
+    function lit3dOn(grp) {
+      const a = arena, M = a.moon, sc = M.shadow.camera, kc = key.shadow.camera, S = grp.scale.x;
+      onB.lit = { hemiI: hemi.intensity, save: {
+        hemi: [a.hemi.color.clone(), a.hemi.groundColor.clone(), a.hemi.intensity], moon: [M.color.clone(), M.intensity, M.position.clone(), M.target.position.clone()],
+        sh: [sc.left, sc.right, sc.top, sc.bottom, sc.near, sc.far, M.shadow.mapSize.x, M.shadow.bias, M.shadow.normalBias],
+        rims: a.rims.map(L => L.intensity), fires: a.fireLights.map(L => L.intensity), env: a.scene.environment } };
+      a.hemi.color.copy(hemi.color); a.hemi.groundColor.copy(hemi.groundColor); a.hemi.intensity = hemi.intensity;
+      M.color.copy(key.color); M.intensity = key.intensity;
+      M.target.position.copy(grp.localToWorld(key.target.position.clone()));
+      M.position.copy(grp.localToWorld(key.position.clone()));
+      Object.assign(sc, { left: kc.left * S, right: kc.right * S, top: kc.top * S, bottom: kc.bottom * S, near: kc.near * S, far: kc.far * S }); sc.updateProjectionMatrix();
+      setShadowSize(M, key.shadow.mapSize.x); M.shadow.bias = key.shadow.bias; M.shadow.normalBias = key.shadow.normalBias * S;
+      for (const L of a.rims) L.intensity = 0;
+      for (const L of a.fireLights) L.intensity = 0;
+      a.scene.environment = scene.environment;
+    }
+    function lit3dOff() {
+      const a = arena, M = a.moon, sc = M.shadow.camera, s = onB.lit.save;
+      a.hemi.color.copy(s.hemi[0]); a.hemi.groundColor.copy(s.hemi[1]); a.hemi.intensity = s.hemi[2];
+      M.color.copy(s.moon[0]); M.intensity = s.moon[1]; M.position.copy(s.moon[2]); M.target.position.copy(s.moon[3]);
+      [sc.left, sc.right, sc.top, sc.bottom, sc.near, sc.far] = s.sh; sc.updateProjectionMatrix();
+      setShadowSize(M, s.sh[6]); M.shadow.bias = s.sh[7]; M.shadow.normalBias = s.sh[8];
+      a.rims.forEach((L, i) => { L.intensity = s.rims[i]; });
+      a.fireLights.forEach((L, i) => { L.intensity = s.fires[i]; });
+      a.scene.environment = s.env;
+      onB.lit = null;
+    }
     // 11-29 (Nam: "ko bị đổi chỗ, bên nào thì phải đúng chỗ bên đó"): tấm con tấn công TRƯỢT từ ô của nó tới chỗ đánh trong 60% đầu
     // đường hạ máy (bản trước: mờ tại ô rồi chiến binh hiện chỗ khác → nhìn như nhảy chỗ); lúc về (out) trượt từ chỗ đánh về ô cuối (d.back).
     // 2 tấm vai chính mờ đi đúng lúc chiến binh hiện (k 0,45 → 0,85)
     const smooth = t => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
     function stageK(k, out) {                // 0 = quân nằm phẳng y như bàn thật · 1 = dựng đứng (pop-up)
       for (const d of onB.cards) {
+        if (d.k3d) {                          // bản 11 quân 3D: đứng sẵn → chỉ trượt (con tấn công) + mờ (quân chắn, 2 vai chính, huy hiệu)
+          const base = out && d.back ? d.back : d.pos;
+          const p = d.spot ? base.clone().lerp(d.spot, smooth(k / 0.6)) : base;
+          d.c.position.copy(p);
+          // quân nền thu còn CARD_STAND như tấm quân bàn phẳng (soi khung quay 11-30: quân hoạt hình cỡ thật cao ngang ngực chiến binh,
+          // đầu to bằng thân người → rối, giành mắt với 2 chiến binh); khung đầu (k = 0) vẫn đúng cỡ thật
+          if (!d.role && !d.badge) d.c.scale.setScalar(d.s0 * (1 + (CARD_STAND - 1) * smooth((k - 0.2) / 0.7)));
+          let op = 1;
+          if (d.near) op = 1 - Math.min(1, k * 1.6);
+          if (d.badge) op = 1 - Math.min(1, k * 4);
+          if (d.role) op = d.dead ? 0 : 1 - smooth((k - 0.45) / 0.4);
+          // vỏ phát sáng quân pha lê (rimMat) là ShaderMaterial tự viết: không đọc opacity → mờ bằng hệ số k của nó
+          for (const mt of d.mats) { if (mt.uniforms && mt.uniforms.k) mt.uniforms.k.value = op; else mt.opacity = op * (mt.userData.op0 === undefined ? 1 : mt.userData.op0); }
+          d.c.visible = op > 0.01;
+          continue;
+        }
         d.c.quaternion.slerpQuaternions(d.qL, d.qS, k);
         const s = 1 + (CARD_STAND - 1) * k;
         d.c.scale.setScalar(s);
@@ -2062,10 +2151,12 @@
         sfx('whoosh', 0.5);
         await tween(0.5, k => { mat.color.setScalar(1 - 0.6 * k); growF(A, EASE.back(k)); growF(D, EASE.back(k)); glowK(k); }, EASE.lin);
       } else {
-        const st = buildStage(A0, D0, cap, aS, gapA);
+        const flat = style === 'flat';           // bản 11: bàn 3D chép bàn gỗ + quân 3D, đèn đấu trường giả đèn bàn cờ
+        const st = (flat ? buildStage : buildStage3D)(A0, D0, cap, aS, gapA);
         onB.st = st.grp; onB.cards = st.cards;
-        onB.bg = arena.scene.background; arena.scene.background = new T.Color(0x1d1a17);
+        onB.bg = arena.scene.background; arena.scene.background = flat ? new T.Color(0x1d1a17) : compBg(scene.background);
         arena.scene.add(st.grp);
+        if (!flat) lit3dOn(st.grp);
         boardCam.updateMatrixWorld();
         const M = st.grp.matrixWorld.clone().multiply(boardCam.matrixWorld), p0 = new T.Vector3(), q0 = new T.Quaternion(), s0 = new T.Vector3();
         M.decompose(p0, q0, s0);
@@ -2104,10 +2195,11 @@
       if (onB.cam && onB.cam.parent) onB.cam.parent.remove(onB.cam);
       for (const s of onB.shadows) { if (s.parent) s.parent.remove(s); s.geometry.dispose(); s.material.dispose(); }
       if (onB.bg) arena.scene.background = onB.bg;
+      if (onB.lit) lit3dOff();                // bản 11: trả đèn / phản chiếu đấu trường về y như trước trận bàn 3D
       setDecor(true);
       PP.final.uniforms.uVig.value = 1; sprUni.uAlpha.value = 1;
       if (onB.bloomT !== null) PP.bloom.threshold = onB.bloomT;
-      Object.assign(onB, { mode: 'arena', st: null, cards: [], back: null, backMat: null, cam: null, from: null, to: null, shadows: [], bg: null });
+      Object.assign(onB, { mode: 'arena', st: null, cards: [], back: null, backMat: null, cam: null, from: null, to: null, shadows: [], bg: null, lit: null });
     }
 
     /* ---------- DỊCH SẴN đấu trường lúc bàn cờ đứng yên (bản 4, đo 11-22) ----------
@@ -2121,6 +2213,24 @@
     // sau cú chạm → cú chạm ăn quân tới trễ 1,9 giây; chạm bỏ qua trận rồi trang còn bận 0,5–1,7 giây)
     const WARM_QUIET = 1.5;
     addEventListener('pointerdown', () => { warm.quietT = performance.now(); }, true);
+    // 11-30 kiểu B "đánh trên bàn" (Nam chọn): bàn + quân chép vào đấu trường (bù màu trần 0,85), bóng chân, đốm sáng biến hình.
+    // Đo 11-29 (tools/probe_compile.py) khi CHƯA có bước này: trận trên bàn ĐẦU TIÊN dịch thêm 3–5 chương trình giữa trận → khựng.
+    // Bản 11: bàn 3D cũng đánh trên bàn → bước này chép ĐÚNG kiểu bàn / kiểu quân đang dùng (đọc lúc chạy); đổi kiểu quân sau khi đã
+    // dịch sẵn → setStyle xếp thêm bước này (sân khấu kiểu mới dịch lúc bàn đứng yên, trận đầu kiểu mới khỏi khựng)
+    function warmStageStep() {
+      if (meshes.size < 2) return [];
+      const ms = [...meshes.values()], flat = style === 'flat';
+      const st = (flat ? buildStage : buildStage3D)(ms[0], ms[1], 'w', -1, SPR_STAND);
+      const sh = new T.Mesh(new T.PlaneGeometry(1.5, 0.6), shadowMat()); sh.rotation.x = -Math.PI / 2; sh.position.set(0, 0.01, 0.5);
+      const gm = glowMat(0xfff1c4); gm.opacity = 1;
+      const gl = new T.Sprite(gm); gl.position.set(0, 1, 0.5);
+      const out = [st.grp, sh, gl];
+      if (!flat) {     // huy hiệu to chỉ có ở kiểu nhìn "từ trên xuống + huy hiệu" → dịch sẵn 1 tấm cùng loại vật liệu cho mọi kiểu nhìn
+        const bm = litPatch(new T.SpriteMaterial({ map: TEX.glow, transparent: true, depthTest: false, depthWrite: false }), 0.85); bm.fog = false;
+        const bs = new T.Sprite(bm); bs.position.set(0.4, 1.2, 0.5); out.push(bs);
+      }
+      return out;
+    }
     function warmSteps() {
       const S = [];
       S.push(() => []);                                   // cảnh trống: sàn gương, phông, lò lửa, tàn lửa, tia lửa, đèn
@@ -2150,16 +2260,7 @@
           return out;
         });
       }
-      // 11-30 kiểu B "đánh trên bàn" (Nam chọn): bàn + quân chép vào đấu trường (bù màu trần 0,85), bóng chân, đốm sáng biến hình.
-      // Đo 11-29 (tools/probe_compile.py) khi CHƯA có bước này: trận trên bàn ĐẦU TIÊN dịch thêm 3–5 chương trình giữa trận → khựng
-      S.push(() => {
-        if (style !== 'flat' || meshes.size < 2) return [];
-        const ms = [...meshes.values()], st = buildStage(ms[0], ms[1], 'w', -1, SPR_STAND);
-        const sh = new T.Mesh(new T.PlaneGeometry(1.5, 0.6), shadowMat()); sh.rotation.x = -Math.PI / 2; sh.position.set(0, 0.01, 0.5);
-        const gm = glowMat(0xfff1c4); gm.opacity = 1;
-        const gl = new T.Sprite(gm); gl.position.set(0, 1, 0.5);
-        return [st.grp, sh, gl];
-      });
+      S.push(warmStageStep);
       S.push(() => {                                      // vệt lửa theo lưỡi kiếm · sét · tia điện quấn lưỡi
         // mẫu 2: đọc sẵn độ trong của tranh "thủ thế" (chém làm đôi cắt tấm này) → nhát chém đầu tiên khỏi khựng ~50 ms lúc đọc ảnh
         for (const id in sprTex) if (/\/stance$/.test(id)) sprAlphaSpan(sprTex[id], [0, 0], [0, 0], 1, 1);
@@ -2170,7 +2271,9 @@
         g.setIndex([0, 1, 2, 1, 3, 2]);
         const tr = new T.Mesh(g, trailMat); tr.frustumCulled = false;
         const rib = (mat, y) => { const m = new T.Mesh(ribbonGeo([{ pts: [new T.Vector3(-0.4, y, 0), new T.Vector3(0, y + 0.1, 0), new T.Vector3(0.4, y, 0)], w0: 4, w1: 1 }]), mat); m.frustumCulled = false; return m; };
-        return [tr, rib(boltMat, 1.4), rib(arcMat, 1.0)];
+        // bản 11: ống sét của quân hoạt hình (Hậu ⚙ 3D, bolt()) — cùng vật liệu dùng chung với trận thật
+        const tube = col => { const m = new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3([new T.Vector3(-0.3, 1, 0.4), new T.Vector3(0, 1.2, 0.4), new T.Vector3(0.3, 1, 0.4)]), 8, 0.04, 6, false), tubeBoltMat(col)); m.frustumCulled = false; return m; };
+        return [tr, rib(boltMat, 1.4), rib(arcMat, 1.0), tube(0x8fe8ff), tube(0xffa3c8)];
       });
       S.push(() => {                                      // lửa bám lưỡi · vòng sóng · vệt tia lửa · xúc xắc hai màu
         const fl = new T.Sprite(new T.SpriteMaterial({ map: TEX.glow, color: 0xff7a1a, transparent: true, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false }));
@@ -2498,12 +2601,16 @@
       const pNow = A.root.position.clone();
       await Promise.all([tween(0.16, k => { A.root.position.lerpVectors(pNow, p0, k); A.root.position.y = TOP; }), lean(A, 0, 0.16), armSwing(A, -0.35, 0.16), opt.block ? Promise.all([lean(D, 0, 0.16), shield(D, false, 0.16)]) : Promise.resolve()]);
     }
+    // 11-30 (bản 11): vật liệu sét DÙNG CHUNG, tạo 1 lần, bước dịch sẵn vẽ trước (warmSteps). Bản cũ tạo vật liệu mới mỗi lần phóng →
+    // lần đầu Hậu hoạt hình (⚙ nhân vật 3D) phóng sét, máy dịch chương trình vẽ giữa trận (đo 11-30: trên bàn 1 + đấu trường 1 → khựng)
+    const tubeBoltMats = {};
+    const tubeBoltMat = col => tubeBoltMats[col] || (tubeBoltMats[col] = new T.MeshBasicMaterial({ color: new T.Color(col).multiplyScalar(2), toneMapped: false, transparent: true, blending: T.AdditiveBlending, depthWrite: false }));
     async function bolt(A, D) {
       const BK = A.k || 1;
       const a = A.root.position.clone(); a.y = (HEIGHT[A.t] || 1) * 0.85 * BK;
       const d = D.root.position.clone(); d.y = 0.5 * BK;
       const col = A.c === 'w' ? 0x8fe8ff : 0xffa3c8;
-      const mat = new T.MeshBasicMaterial({ color: new T.Color(col).multiplyScalar(2), toneMapped: false, transparent: true, blending: T.AdditiveBlending, depthWrite: false });
+      const mat = tubeBoltMat(col);
       let tube = null;
       sfx('zap', 0.9);
       for (let i = 0; i < 4; i++) {
@@ -2704,37 +2811,25 @@
       const A0 = meshes.get(b.a), D0 = meshes.get(b.d);
       if (!A0 || !D0) return;
       A0.busy = D0.busy = true;
-      // cut-screen sang đấu trường riêng (mặc định, Nam 11-21) — hoặc kiểu cũ: sà máy quay xuống ngay trên bàn
-      const inArena = cfg.fight !== 'board' || style === 'flat';
-      let A = A0, D = D0, stage, pd, mid, dir;
-      const pa = A0.root.position.clone();
-      if (inArena) {
-        buildArena();
-        const bm = boardModeFor();               // mẫu 11-29: 'arena' chuyển cảnh như cũ · 'overlay' / 'tilt' đánh ngay trên bàn
-        if (bm === 'overlay') await overlayPre(A0, D0);
-        else if (bm === 'arena') await veilTo(1, 0.22);
-        const gap = arenaGap(A0.t, D0.t, A0.c, D0.c);
-        // 11-29: đánh trên bàn → con tấn công đứng ĐÚNG phía nó tới (sideOf); chuyển cảnh (cảnh riêng) giữ con tấn công bên trái như cũ
-        const aS = bm === 'arena' ? -1 : sideOf(A0, D0, A0.c);
-        A = fighterFrom(A0, aS * gap); D = fighterFrom(D0, -aS * gap);
-        enterArena(A0.c);
-        stage = A.root.position.clone(); pd = D.root.position.clone();
-        dir = pd.clone().sub(stage).setY(0).normalize(); mid = stage.clone().lerp(pd, 0.5);
-        if (bm === 'arena') await veilTo(0, 0.3);
-        else await boardIn(bm, A0, D0, A, D, A0.c, aS, gap);
-        sfx('whoosh', 0.5);
-        await Promise.all([lean(A, -0.16, 0.22), lean(D, -0.16, 0.22)]);
-        await Promise.all([lean(A, 0, 0.18), lean(D, 0, 0.18)]);
-      } else {
-        cut.active = true;
-        pd = D.root.position.clone();
-        dir = pd.clone().sub(pa).setY(0).normalize();
-        stage = pd.clone().addScaledVector(dir, -0.7); stage.y = TOP;
-        mid = stage.clone().lerp(pd, 0.5);
-        setupCut(cfg.cutscene, mid, dir, A.c);
-        const yawA = yawTo(stage, pd), yawD = yawTo(pd, stage);
-        await Promise.all([tween(0.6, k => applyCutBlend(k)), slide(A, stage, 0.55, 0.2), turnTo(A, yawA, 0.5), turnTo(D, yawD, 0.5)]);
-      }
+      // 11-21 cut-screen sang đấu trường riêng → 11-29/30 đánh ngay trên bàn (bàn phẳng; bản 11 cả bàn 3D). Kiểu bản 1 "máy quay sà xuống
+      // bàn 3D, quân hoạt hình tự đánh" BỎ ở bản 11 (Nam 11-30 tối: «muốn kiểu đánh ngay trên bàn kiểu chiến binh đẹp») → trận nào cũng
+      // dựng 2 chiến binh trong sân khấu đấu trường
+      buildArena();
+      const bm = boardModeFor();               // 'tilt' đánh ngay trên bàn (mặc định) · 'overlay' kiểu A · 'arena' chuyển cảnh (bộ thử / dự phòng)
+      if (bm === 'overlay') await overlayPre(A0, D0);
+      else if (bm === 'arena') await veilTo(1, 0.22);
+      const gap = arenaGap(A0.t, D0.t, A0.c, D0.c);
+      // 11-29: đánh trên bàn → con tấn công đứng ĐÚNG phía nó tới (sideOf); chuyển cảnh (cảnh riêng) giữ con tấn công bên trái như cũ
+      const aS = bm === 'arena' ? -1 : sideOf(A0, D0, A0.c);
+      const A = fighterFrom(A0, aS * gap), D = fighterFrom(D0, -aS * gap);
+      enterArena(A0.c);
+      const stage = A.root.position.clone(), pd = D.root.position.clone();
+      const dir = pd.clone().sub(stage).setY(0).normalize(), mid = stage.clone().lerp(pd, 0.5);
+      if (bm === 'arena') await veilTo(0, 0.3);
+      else await boardIn(bm, A0, D0, A, D, A0.c, aS, gap);
+      sfx('whoosh', 0.5);
+      await Promise.all([lean(A, -0.16, 0.22), lean(D, -0.16, 0.22)]);
+      await Promise.all([lean(A, 0, 0.18), lean(D, 0, 0.18)]);
       const K = A.k || 1;
       // mẫu 2: bộ đếm kiểu đánh đặt lại mỗi trận + thứ tự 4 kiểu BỐC NGẪU NHIÊN mỗi trận (Nam 11-23 "Thứ tự đòn ngẫu nhiên" — bản đầu
       // trận nào cũng chém ngang → nhảy → chém thẳng → đâm). ?order=fixed giữ thứ tự cũ (bộ thử / quay phim so sánh)
@@ -2789,47 +2884,32 @@
       if (dieEv) await die(dieEv.id === A.id ? A : D, (dieEv.id === A.id ? D : A).root.position.clone(), cfg.death);
       else if (hitEv) await hurt(hitEv.id === A.id ? A : D);
       else if (bounceEv) { sfx('punch', 0.8); await lean(A, -0.5, 0.15); await lean(A, 0, 0.2); }
-      if (inArena) {                 // về lại bàn cờ: con chết biến mất, con thắng vào ô
-        await wait(0.35);
-        if (onB.mode !== 'arena') {          // mẫu đánh trên bàn: không màn loé — thu chiến binh lại (kiểu B: máy quay nâng lên) rồi về bàn thật
-          const wasOverlay = onB.mode === 'overlay';
-          const mvO = follow.find(e => e.type === 'move' && e.id === A0.id), aAlive = !(dieEv && dieEv.id === A0.id);
-          await boardOut(A, D, dieEv ? (dieEv.id === A0.id ? 'a' : 'd') : null, aAlive && mvO ? sqV(mvO.to) : null);
-          exitArena();
-          if (dieEv) (dieEv.id === A0.id ? A0 : D0).root.visible = false;
-          if (mvO && aAlive) {             // con tấn công thắng hiện NGAY ở ô vừa ăn (bản 1: quân hiện lại ô cũ rồi mới trượt sang → có lúc mất quân)
-            A0.root.position.copy(sqV(mvO.to));
-            if (wasOverlay) {              // kiểu A: chiến binh thu lại thành quân, loé nhẹ; kiểu B: tấm quân đã trượt tới ô đó lúc máy nâng
-              const gl = glowAt(fxGrp, A0.root.position.clone().setY(0.3), A0.c === 'w' ? 0xfff1c4 : 0xffa070);
-              await tween(0.3, k => { A0.root.scale.setScalar(1.35 - 0.35 * k); gl.scale.setScalar(1.6 - 1.2 * k); gl.material.opacity = 0.8 * (1 - k); }, EASE.out);
-              fxGrp.remove(gl);
-            }
-            A0.busy = D0.busy = false; speed = 1; return;
+      // về lại bàn cờ: con chết biến mất, con thắng vào ô
+      await wait(0.35);
+      if (onB.mode !== 'arena') {          // đánh trên bàn: không màn loé — thu chiến binh lại (kiểu B: máy quay nâng lên) rồi về bàn thật
+        const wasOverlay = onB.mode === 'overlay';
+        const mvO = follow.find(e => e.type === 'move' && e.id === A0.id), aAlive = !(dieEv && dieEv.id === A0.id);
+        await boardOut(A, D, dieEv ? (dieEv.id === A0.id ? 'a' : 'd') : null, aAlive && mvO ? sqV(mvO.to) : null);
+        exitArena();
+        if (dieEv) (dieEv.id === A0.id ? A0 : D0).root.visible = false;
+        if (mvO && aAlive) {             // con tấn công thắng hiện NGAY ở ô vừa ăn (bản 1: quân hiện lại ô cũ rồi mới trượt sang → có lúc mất quân)
+          A0.root.position.copy(sqV(mvO.to));
+          if (wasOverlay) {              // kiểu A: chiến binh thu lại thành quân, loé nhẹ; kiểu B: tấm quân đã trượt tới ô đó lúc máy nâng
+            const gl = glowAt(fxGrp, A0.root.position.clone().setY(0.3), A0.c === 'w' ? 0xfff1c4 : 0xffa070);
+            await tween(0.3, k => { A0.root.scale.setScalar(1.35 - 0.35 * k); gl.scale.setScalar(1.6 - 1.2 * k); gl.material.opacity = 0.8 * (1 - k); }, EASE.out);
+            fxGrp.remove(gl);
           }
-        } else {
-          await veilTo(1, 0.2);
-          exitArena();
-          if (dieEv) (dieEv.id === A0.id ? A0 : D0).root.visible = false;
-          await veilTo(0, 0.3);
+          A0.busy = D0.busy = false; speed = 1; return;
         }
-        const mvA = follow.find(e => e.type === 'move' && e.id === A0.id);
-        if (!(dieEv && dieEv.id === A0.id) && mvA) await slide(A0, sqV(mvA.to), 0.35, 0.15);
-        A0.busy = D0.busy = false;
-        speed = 1;
-        return;
+      } else {
+        await veilTo(1, 0.2);
+        exitArena();
+        if (dieEv) (dieEv.id === A0.id ? A0 : D0).root.visible = false;
+        await veilTo(0, 0.3);
       }
-      // con tấn công vào ô hoặc về chỗ cũ
-      const mv = follow.find(e => e.type === 'move' && e.id === A.id);
-      const aliveA = !(dieEv && dieEv.id === A.id);
-      if (aliveA) {
-        if (mv) await slide(A, sqV(mv.to), 0.35, 0.15);
-        else await slide(A, pa, 0.4, 0.2);
-        await turnTo(A, facing(A.c), 0.2);
-      }
-      if (D.root.visible) await turnTo(D, facing(D.c), 0.2);
-      await tween(0.5, k => applyCutBlend(1 - k));
-      cut.active = false; cut.views = [];
-      A.busy = D.busy = false;
+      const mvA = follow.find(e => e.type === 'move' && e.id === A0.id);
+      if (!(dieEv && dieEv.id === A0.id) && mvA) await slide(A0, sqV(mvA.to), 0.35, 0.15);
+      A0.busy = D0.busy = false;
       speed = 1;
     }
 
