@@ -2795,11 +2795,13 @@
     // 11-25 Nam chọn (popup "Đòn kết Tốt"): Tốt cầm giáo thắng → mỗi trận BỐC NGẪU NHIÊN đâm xuyên hoặc chém làm đôi; Vua, Mã giữ chém đôi
     // 11-25 22:44 Nam chọn (popup "Đòn kết Xe", trang XE_DON_KET.html): Xe cũng bốc ngẫu nhiên — thúc búa vào ngực hoặc quét búa làm đôi
     // 11-30 Nam chọn (popup "Đòn kết Hậu", trang HAU_DON_KET.html): Hậu cũng bốc ngẫu nhiên — đâm mũi giáo xuyên hoặc quét lưỡi trăng làm đôi
+    // 12-01 Nam chọn (popup "Đòn kết Tượng", trang TUONG_DON_KET.html): Tượng cũng bốc ngẫu nhiên — thúc quả cầu vào ngực (cùn) hoặc quét gậy làm đôi
     const FIN_Q = (/[?&]fin=(stab|split)\b/.exec(location.search) || [])[1] || null;
-    const finFor = w => FIN_Q || (w.t === 'p' || w.t === 'r' || w.t === 'q' ? (Math.random() < 0.5 ? 'stab' : 'split') : 'split');
+    const finFor = w => FIN_Q || (w.t === 'p' || w.t === 'r' || w.t === 'q' || w.t === 'b' ? (Math.random() < 0.5 ? 'stab' : 'split') : 'split');
     // 11-25 khuya (bản 9): vũ khí CÙN (búa Xe) — đòn kết 'stab' = THÚC búa: đầu búa dừng ở mặt ngực và vẽ TRÊN người thua. Đường giáo/kiếm
     // (người thua vẽ đè lên vũ khí + mũi vào quá ngực 16 cm cho "lút vào người") làm đầu búa BIẾN MẤT trong ngực (soi khung quay 11-25)
-    const BLUNT = { r: true };
+    // 12-01 (bản 12): QUẢ CẦU trên gậy ngắn của Tượng (chiến pháp sư trùm mũ) cũng là vũ khí cùn → thúc cầu dừng ở mặt ngực như búa Xe
+    const BLUNT = { r: true, b: true };
     function exchangesFor(at, dt) {
       if (cfg.battleLen === 'short') return 1;
       let n = { p: 1, n: 2, b: 2, r: 2, q: 3, k: 3 }[dt] || 1;
@@ -3039,7 +3041,7 @@
       debug: {
         meshes, scene, renderer: R, boardCam, cut, tweens, arena, wallGrp, iconBadgeGrp, warm,
         onB, PP, sprUni,           // mẫu đánh trên bàn 11-29 (tools/test_tren_ban.py)
-        finFor,                    // 11-25 luật đòn kết theo con thắng — bộ thử lấy mẫu: Tốt, Xe, Hậu bốc ngẫu nhiên đâm(thúc)/chém đôi, Vua/Mã chém đôi
+        finFor,                    // 11-25 luật đòn kết theo con thắng — bộ thử lấy mẫu: Tốt, Xe, Hậu, Tượng bốc ngẫu nhiên đâm(thúc)/chém đôi, Vua/Mã chém đôi
         // bộ thử chụp ảnh: dựng 2 chiến binh đứng yên trong đấu trường (không diễn trận) — tools/look_knights.py
         showArena(ta, td, ca, cb) { buildArena(); for (const f of arena.fighters.slice()) arena.scene.remove(f.root); arena.fighters = []; ca = ca || 'w'; cb = cb || 'b'; const gap = arenaGap(ta, td, ca, cb); const A = fighterFrom({ t: ta, c: ca, id: -11 }, -gap), D = fighterFrom({ t: td, c: cb, id: -12 }, gap); enterArena(ca); return { A, D }; },
         // chiến binh tranh (11-23): đặt ngay một dáng · đọc dáng/lật/vị trí · bật sổ ghi đổi dáng (bộ thử) · chỉnh mức bù màu (đo ảnh)
