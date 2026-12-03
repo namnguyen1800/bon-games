@@ -32,6 +32,13 @@ html,body{margin:0;height:100%;background:#06070b;overflow:hidden;touch-action:n
 .lbl{font-size:10.5px;color:#8b8fa8;margin:1px 2px -3px;font-weight:600;letter-spacing:.5px}
 .big{height:60px;border-radius:16px;border:none;font-size:22px;font-weight:700;color:#08130c;background:linear-gradient(#7dffa8,#33c46a);box-shadow:0 0 18px #33c46a66}
 .big.edit{background:linear-gradient(#ffe08a,#e0a92e);color:#2a1d00;box-shadow:0 0 18px #e0a92e55}
+.g2 .big{font-size:18px;padding:0}
+.big.test{background:linear-gradient(#9fd8ff,#3d8bfd);color:#041226;box-shadow:0 0 18px #3d8bfd66}
+.big.stop{background:linear-gradient(#ff9aa5,#e0364a);color:#2a0006;box-shadow:0 0 18px #e0364a66}
+.tools{gap:4px}
+.tools .tb{height:44px}
+.tools .tb .ic{font-size:18px}
+.tools .wide{grid-column:1/-1}
 .light{height:56px;border-radius:16px;border:2px solid #b8941f;background:#3a2f0c;color:#ffe9a8;font-size:15px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:6px}
 .light.off{border-color:#3a3f5c;background:#0b0c14;color:#9aa0c0}
 .light .ic{font-size:24px}
@@ -106,10 +113,11 @@ html,body{margin:0;height:100%;background:#06070b;overflow:hidden;touch-action:n
   </div>
   <div id="panel">
     <div class="sec" id="pDraw">
-      <div class="g2">
+      <div class="g2 tools">
         <button class="tb on" data-tool="wall"><span class="ic">✏️</span>Wall</button>
         <button class="tb" data-tool="erase"><span class="ic">🧽</span>Erase</button>
         <button class="tb" data-tool="start"><span class="ic">🚪</span>Start</button>
+        <button class="tb" data-tool="test"><span class="ic">🧪</span>Test</button>
         <button class="tb" data-tool="exit"><span class="ic">🏁</span>Exit</button>
         <button class="tb" data-tool="key"><span class="ic">🔑</span>Key</button>
         <button class="tb" data-tool="door"><span class="ic">🔒</span>Door</button>
@@ -117,10 +125,13 @@ html,body{margin:0;height:100%;background:#06070b;overflow:hidden;touch-action:n
         <button class="tb" data-tool="snake"><span class="ic">🐍</span>Snake</button>
         <button class="tb" data-tool="baby"><span class="ic">🧸</span>Baby</button>
         <button class="tb" data-tool="move"><span class="ic">✋</span>Move</button>
-        <button class="tb" id="undo"><span class="ic">↶</span>Undo</button>
         <button class="tb" id="seeAll"><span class="ic">🗺️</span>See all</button>
+        <button class="tb row wide" id="undo"><span class="ic">↶</span>Undo</button>
       </div>
-      <button class="tb row" id="doneBtn"><span class="ic">✅</span>Done drawing<span class="badge hide" id="pendN">0</span></button>
+      <div class="g2">
+        <button class="tb row" id="doneBtn"><span class="ic">✅</span>Done<span class="badge hide" id="pendN">0</span></button>
+        <button class="tb row" id="clearBtn"><span class="ic">🗑</span>Clear</button>
+      </div>
       <div class="lbl">NUMBER</div>
       <div class="g4" id="nums"></div>
       <div class="lbl">CHASER SPEED</div>
@@ -128,10 +139,10 @@ html,body{margin:0;height:100%;background:#06070b;overflow:hidden;touch-action:n
         <button class="sp" data-sp="slow">Slow</button><button class="sp" data-sp="normal">Normal</button><button class="sp" data-sp="fast">Fast</button>
       </div>
       <button class="light" id="lightDraw"><span class="ic">💡</span><span>Light ON</span></button>
-      <button class="big" id="playBtn">▶ Play</button>
+      <div class="g2"><button class="big" id="playBtn">▶ Play</button><button class="big test" id="testBtn">▶ Test</button></div>
       <div class="g2">
         <button class="tb row" id="biggerBtn"><span class="ic">↔️</span>Bigger</button>
-        <button class="tb row" id="clearBtn"><span class="ic">🗑</span>Clear</button>
+        <button class="tb row" id="smallerBtn"><span class="ic"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" style="vertical-align:middle"><rect x="1" y="1" width="22" height="22" rx="5" fill="#3d8bfd"/><path d="M3 12h7 M6.5 8l4 4-4 4 M21 12h-7 M17.5 8l-4 4 4 4" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Smaller</button>
       </div>
       <div class="g2">
         <button class="tb row" id="saveBtn"><span class="ic">💾</span>Save</button>
@@ -144,6 +155,7 @@ html,body{margin:0;height:100%;background:#06070b;overflow:hidden;touch-action:n
       <div class="lbl">KEYS</div>
       <div class="inv" id="inv">none yet</div>
       <button class="tb row" id="restartBtn"><span class="ic">↺</span>Restart</button>
+      <button class="light" id="enemyBtn"><span class="ic">🐍</span><span>Enemies ON</span></button>
     </div>
   </div>
 </div>
@@ -157,6 +169,7 @@ html,body{margin:0;height:100%;background:#06070b;overflow:hidden;touch-action:n
 // ====================== hằng số ======================
 let W = 2000, H = 1400;              // cỡ mê cung (to hơn màn hình, màn trượt theo); nút Bigger nới thêm
 const MAXW = 3000, MAXH = 2100;
+const SIZES = [[1000, 700], [1500, 1050], [2000, 1400], [3000, 2100]];   // nấc cỡ mê cung: ↔️ Bigger lên 1 nấc, Smaller xuống 1 nấc (Nam 11-25: nhỏ lại thì CẮT phần ngoài, Undo lấy lại)
 const HT = 6;                        // nửa bề dày tường
 const PR = 18;                       // bán kính em bé
 const SR = 14;                       // bán kính đầu rắn
@@ -169,15 +182,15 @@ const FRIENDS = ['froggy', 'babyfrog', 'chicken', 'pillow'];
 const FNAME = { froggy: 'Froggy', babyfrog: 'Baby Froggy', chicken: 'Chicken Banana', pillow: 'Gối chút chút' };
 const STORE = 'bon_maze_mau_v2';      // "màn đang vẽ" (tự lưu như cũ)
 const LV_KEY = 'bon_maze_levels_v1';  // danh sách màn đã bấm Save (khoá MỚI)
-const TRIAL = false;                  // bản thử: bật dòng số ở góc màn. Đẩy vào Maze thật thì đổi thành false
+const TRIAL = false;                   // bản thử: bật dòng số ở góc màn. Đẩy vào Maze thật thì đổi thành false
 const DEBUG_STRIP = TRIAL || /[?&]debug\b/.test(location.search);
-const ITEM_TOOLS = ['start', 'exit', 'key', 'portal', 'snake', 'baby'];   // công cụ "chạm để đặt"; chạm vào món cùng loại thì nhấc lên dời
+const ITEM_TOOLS = ['start', 'test', 'exit', 'key', 'portal', 'snake', 'baby'];   // công cụ "chạm để đặt"; chạm vào món cùng loại thì nhấc lên dời. 'test' = em bé mờ chỗ bắt đầu CHẠY THỬ (Nam 12-02) — chỉ có 1, 🚪 Start thật không đổi
 const DX =[1, -1, 0, 0, 1, 1, -1, -1], DY = [0, 0, 1, -1, 1, -1, 1, -1];
 
 const $ = id => document.getElementById(id);
 const cv = $('cv'), ctx = cv.getContext('2d'), stage = $('stage');
 let dpr = 1, cssW = 0, cssH = 0;
-const cam = { x: 0, y: 0, z: 1, fit: false };
+const cam = { x: 0, y: 0, z: 1, fit: false, k: 1 };   // k = độ zoom 2 ngón so với nấc thường (giữ lại khi xoay màn)
 
 // ====================== dữ liệu ======================
 let maze = null;
@@ -473,6 +486,9 @@ function rebuildBg() {
 // phóng theo DIỆN TÍCH màn (không theo cạnh hẹp) → em bé to đều cả iPad ngang lẫn dọc
 function baseZoom() { return Math.max(0.8, Math.min(1.6, Math.sqrt(cssW * cssH) / Math.sqrt(820 * 620))); }
 function fitZoom() { return Math.min(cssW / W, cssH / H) * 0.97; }
+// zoom 2 ngón lúc vẽ (Nam 11-25): xa nhất = thấy trọn mê cung, gần nhất = gấp 3 nấc thường
+function minZoom() { return Math.min(fitZoom(), baseZoom()); }
+function maxZoom() { return baseZoom() * 3; }
 function clampCam() {
   const vw = cssW / cam.z, vh = cssH / cam.z;
   cam.x = vw >= W ? -(vw - W) / 2 : Math.max(0, Math.min(W - vw, cam.x));
@@ -510,7 +526,7 @@ function resize() {
   const r = stage.getBoundingClientRect(); cssW = r.width; cssH = r.height;
   dpr = Math.min(2, window.devicePixelRatio || 1);
   cv.width = Math.round(cssW * dpr); cv.height = Math.round(cssH * dpr);
-  cam.z = cam.fit ? fitZoom() : baseZoom(); clampCam();
+  cam.z = cam.fit ? fitZoom() : Math.max(minZoom(), Math.min(maxZoom(), baseZoom() * cam.k)); clampCam();
   dk.width = Math.ceil(cssW / 2); dk.height = Math.ceil(cssH / 2);
   bgDirty = true;
 }
@@ -529,19 +545,23 @@ function refreshPanel() {
   const pn = maze.pending.length; $('pendN').textContent = pn; $('pendN').classList.toggle('hide', !pn); $('doneBtn').classList.toggle('glow', pn > 0);
   $('seeAll').classList.toggle('on', cam.fit);
   $('biggerBtn').style.opacity = (W >= MAXW && H >= MAXH) ? 0.4 : 1;
+  $('smallerBtn').style.opacity = W <= SIZES[0][0] ? 0.4 : 1;
   lightBtn($('lightDraw'), maze.light === 'on'); lightBtn($('lightPlay'), game.light === 'on');
+  // Test mode: nút ✏️ Edit thành ⏹ Stop, hiện nút bật/tắt enemy (chơi thật thì ẩn)
+  const eb = $('editBtn'); eb.textContent = game.test ? '⏹ Stop' : '✏️ Edit'; eb.classList.toggle('stop', !!game.test); eb.classList.toggle('edit', !game.test);
+  const en = $('enemyBtn'); en.classList.toggle('hide', !game.test); en.classList.toggle('off', !game.enemies); en.lastElementChild.textContent = game.enemies ? 'Enemies ON' : 'Enemies OFF';
   setHint();
 }
 const HINTS = {
   wall: 'Draw your walls, then tap ✅ Done', erase: 'Rub over a wall or a thing to erase it',
-  start: 'Tap where the baby starts', exit: 'Tap where the way out is', key: 'Tap to put a key (pick a number)',
+  start: 'Tap where the baby starts', test: 'Tap where to test from, then ▶ Test', exit: 'Tap where the way out is', key: 'Tap to put a key (pick a number)',
   door: 'Draw a short line across a path for a door', portal: 'Tap two portals with the same number',
-  snake: 'Tap to add a snake 🐍', baby: 'Tap to add a baby chaser 🧸', move: 'Slide to look around the maze',
+  snake: 'Tap to add a snake 🐍', baby: 'Tap to add a baby chaser 🧸', move: 'Slide to look around · pinch 2 fingers to zoom',
 };
 let hintOverride = null, hintT = 0;
 function setHint(msg, secs) {
   if (msg) { hintOverride = msg; hintT = performance.now() + (secs || 2500); }
-  const h = (hintOverride && performance.now() < hintT) ? hintOverride : (mode === 'draw' ? HINTS[tool] + (ITEM_TOOLS.includes(tool) ? ' · drag one to move it' : '') : (mode === 'play' ? 'Slide your finger anywhere to move' : ''));
+  const h = (hintOverride && performance.now() < hintT) ? hintOverride : (mode === 'draw' ? HINTS[tool] + (ITEM_TOOLS.includes(tool) ? ' · drag one to move it' : '') : (mode === 'play' ? (game.test ? '🧪 TEST · slide your finger to move · ⏹ Stop to go back' : 'Slide your finger anywhere to move') : ''));
   if ($('hint').textContent !== h) $('hint').textContent = h;
 }
 document.querySelectorAll('[data-tool]').forEach(b => b.addEventListener('click', () => { tool = b.dataset.tool; refreshPanel(); }));
@@ -549,11 +569,37 @@ nums.addEventListener('click', e => { const b = e.target.closest('.num'); if (b)
 $('speeds').addEventListener('click', e => { const b = e.target.closest('.sp'); if (b) { maze.speed = b.dataset.sp; save(); refreshPanel(); } });
 $('undo').addEventListener('click', () => { if (!undoStack.length) return; maze = JSON.parse(undoStack.pop()); const mt = undoMeta.pop(); curLevelId = mt.lv; savedSig = mt.sig; setWorld(maze.w, maze.h); clampCam(); save(); refreshPanel(); });   // Undo trả cả "đang gắn với màn Save nào" — không thì Save sẽ đè nhầm màn khác
 $('doneBtn').addEventListener('click', () => { const n = commitPending(); setHint(n ? 'Walls made straight! ✨' : 'Draw some walls first ✏️'); });
-$('seeAll').addEventListener('click', () => { cam.fit = !cam.fit; const cx = cam.x + cssW / cam.z / 2, cy = cam.y + cssH / cam.z / 2; cam.z = cam.fit ? fitZoom() : baseZoom(); centerOn(cx, cy); bgDirty = true; refreshPanel(); });
+$('seeAll').addEventListener('click', () => { cam.fit = !cam.fit; cam.k = 1; const cx = cam.x + cssW / cam.z / 2, cy = cam.y + cssH / cam.z / 2; cam.z = cam.fit ? fitZoom() : baseZoom(); centerOn(cx, cy); bgDirty = true; refreshPanel(); });
 $('biggerBtn').addEventListener('click', () => {
   if (W >= MAXW && H >= MAXH) { setHint('This is the biggest maze!'); return; }
-  pushUndo(); maze.w = Math.min(MAXW, Math.round(W * 1.5)); maze.h = Math.min(MAXH, Math.round(H * 1.5)); setWorld(maze.w, maze.h);
+  const nx = SIZES.find(s => s[0] > W) || SIZES[SIZES.length - 1];
+  pushUndo(); maze.w = Math.max(nx[0], W); maze.h = Math.max(nx[1], H); setWorld(maze.w, maze.h);
   if (cam.fit) cam.z = fitZoom(); clampCam(); save(); refreshPanel(); setHint('Bigger maze! Use ✋ Move to look around');
+});
+// cắt 1 đoạn thẳng vào khung [0,w]×[0,h] (Liang–Barsky); nằm ngoài hẳn → null
+function clipSeg(ax, ay, bx, by, w, h) {
+  const dx = bx - ax, dy = by - ay, P = [-dx, dx, -dy, dy], Q = [ax, w - ax, ay, h - ay]; let t0 = 0, t1 = 1;
+  for (let i = 0; i < 4; i++) {
+    if (P[i] === 0) { if (Q[i] < 0) return null; continue; }
+    const r = Q[i] / P[i];
+    if (P[i] < 0) { if (r > t1) return null; if (r > t0) t0 = r; } else { if (r < t0) return null; if (r < t1) t1 = r; }
+  }
+  return { ax: Math.round(ax + t0 * dx), ay: Math.round(ay + t0 * dy), bx: Math.round(ax + t1 * dx), by: Math.round(ay + t1 * dy) };
+}
+$('smallerBtn').addEventListener('click', () => {
+  const dn = [...SIZES].reverse().find(s => s[0] < W);
+  if (!dn) { setHint('This is the smallest maze!'); return; }
+  if (maze.pending.length) commitPending();            // còn nét chưa Done → nắn trước rồi mới cắt
+  pushUndo();
+  const [nw, nh] = dn; let cut = 0;
+  maze.walls = maze.walls.map(s => { const c = clipSeg(s.ax, s.ay, s.bx, s.by, nw, nh); if (c && Math.hypot(c.bx - c.ax, c.by - c.ay) >= 8) return { ...s, ...c }; cut++; return null; }).filter(Boolean);
+  maze.items = maze.items.map(it => {
+    if (it.t === 'door') { const c = clipSeg(it.x, it.y, it.x2, it.y2, nw, nh); if (c && Math.hypot(c.bx - c.ax, c.by - c.ay) >= 20) return { ...it, x: c.ax, y: c.ay, x2: c.bx, y2: c.by }; cut++; return null; }
+    if (it.x <= nw && it.y <= nh) return it; cut++; return null;
+  }).filter(Boolean);
+  maze.w = nw; maze.h = nh; setWorld(nw, nh);
+  if (cam.fit) cam.z = fitZoom(); clampCam(); save(); refreshPanel();
+  setHint(cut ? 'Smaller maze! (' + cut + ' cut off · ↶ Undo brings them back)' : 'Smaller maze!', 3500);
 });
 $('clearBtn').addEventListener('click', () => { if (!maze.walls.length && !maze.items.length && !maze.pending.length) return; pushUndo(); const l = maze.light; maze = emptyMaze(); maze.light = l; curLevelId = null; savedSig = ''; setWorld(maze.w, maze.h); clampCam(); save(); refreshPanel(); setHint('All clear! (Undo brings it back)'); });
 $('lightDraw').addEventListener('click', () => { maze.light = maze.light === 'on' ? 'off' : 'on'; save(); refreshPanel(); });
@@ -564,8 +610,10 @@ function tryPlay() {
   showPick();
 }
 $('playBtn').addEventListener('click', tryPlay);
-$('editBtn').addEventListener('click', () => toDraw());
-$('restartBtn').addEventListener('click', () => startPlay(game.friend));
+$('testBtn').addEventListener('click', tryTest);
+$('editBtn').addEventListener('click', () => toDraw());   // lúc Test nút này là ⏹ Stop
+$('restartBtn').addEventListener('click', () => startPlay(game.friend, game.from, game.test));
+$('enemyBtn').addEventListener('click', () => { game.enemies = !game.enemies; play('lock', 0.4, 1.6); refreshPanel(); setHint(game.enemies ? 'Enemies ON 🐍' : 'Enemies stand still'); });
 $('again').addEventListener('click', () => { $('end').classList.add('hide'); startPlay(game.friend); });
 $('toEdit').addEventListener('click', () => { $('end').classList.add('hide'); toDraw(); });
 $('toLib').addEventListener('click', () => { $('end').classList.add('hide'); showLib(); });
@@ -602,14 +650,14 @@ function placeAt(p) {
   clampW(p); const t = tool;
   if (!ITEM_TOOLS.includes(t)) return;
   pushUndo();
-  if (t === 'start' || t === 'exit') maze.items = maze.items.filter(i => i.t !== t);
+  if (t === 'start' || t === 'exit' || t === 'test') maze.items = maze.items.filter(i => i.t !== t);
   const it = { t, x: Math.round(p.x), y: Math.round(p.y) };
   if (t === 'key' || t === 'portal') it.n = num;
   maze.items.push(it); save(); play('snap', 0.5);
   if (t === 'portal') { const cnt = maze.items.filter(i => i.t === 'portal' && i.n === num).length; setHint(cnt % 2 ? 'Now tap the other portal ' + num : 'Portal ' + num + ' connected! ✨'); }
 }
 // ----- chạm vào món ĐÃ đặt (cùng loại với công cụ đang chọn) rồi kéo = dời nó (Nam 11-24: "place xong move it around") -----
-const GRAB_R = { start: 30, exit: 30, key: 28, portal: 34, baby: 30, snake: 24 };
+const GRAB_R = { start: 30, test: 30, exit: 30, key: 28, portal: 34, baby: 30, snake: 24 };
 function grabItem(p) {
   let bi = -1, bd = 1e9;
   maze.items.forEach((it, i) => {
@@ -639,15 +687,16 @@ function finishStroke() {
 }
 
 // ====================== CHƠI ======================
-const game = { friend: 'froggy', light: 'off' };
+const game = { friend: 'froggy', light: 'off', test: false, enemies: true, from: null };   // test = đang chạy thử từ màn vẽ; enemies = nút bật/tắt enemy lúc Test (giữ qua các lần thử trong phiên)
 let P = null, chasers = [], grid = null, links = null, fieldP = null, fieldT = 0, openDoors = new Set(), keys = new Set(), fx = [];
 let joy = null, keysDown = {}, heartT = 0, hissT = 0, lastT = 0, dark = { blackout: 0, nextBlack: 0 };
 function rebuildPlayGrid() { grid = buildGrid(barsOf(maze, openDoors)); links = portalLinks(maze, grid); fieldT = 0; }
 function syncLoops() { if (mode !== 'play' || game.over) return; loopOn('amb', game.light === 'on' ? 0.35 : 0.55); if (game.light === 'off' && set.dark !== 'A') loopOn('wind', 0.22); else loopOff('wind'); }
-function startPlay(friendId) {
+function startPlay(friendId, from, test) {
   game.friend = friendId; mode = 'play'; game.over = false; game.light = maze.light || 'off';
-  cam.fit = false; cam.z = baseZoom();
-  const st = maze.items.find(i => i.t === 'start');
+  game.test = !!test; game.from = from || null; hintT = 0;   // bỏ dòng nhắc cũ của màn vẽ (vd. "Put an Exit first!" lúc vào Test — ảnh chụp 12-02 bắt)
+  cam.fit = false; cam.k = 1; cam.z = baseZoom();
+  const st = from || maze.items.find(i => i.t === 'start');
   P = { x: st.x, y: st.y, vx: 0, vy: 0, face: 1, moving: 0, stepT: 0, lock: -1, scared: 0 };
   centerOn(P.x, P.y); bgDirty = true;
   openDoors = new Set(); keys = new Set(); fx = []; ghosts = [];
@@ -657,7 +706,15 @@ function startPlay(friendId) {
   dark.nextBlack = performance.now() + 5000 + Math.random() * 3000; dark.blackout = 0; heartT = 0; hissT = 0;
   refreshInv(); refreshPanel(); unlock(); syncLoops();
 }
-function toDraw() { mode = 'draw'; allLoopsOff(); joy = null; $('end').classList.add('hide'); refreshPanel(); }
+function toDraw() { mode = 'draw'; game.test = false; allLoopsOff(); joy = null; $('end').classList.add('hide'); refreshPanel(); }
+// ----- 🧪 Test mode (Nam 12-02): chạy thử ngay từ màn vẽ, từ chỗ em bé TEST; KHÔNG cần Exit / đường ra; 🚪 Start thật không đổi -----
+function tryTest() {
+  if (maze.pending.length) commitPending();
+  const tm = maze.items.find(i => i.t === 'test') || maze.items.find(i => i.t === 'start');   // chưa đặt em bé TEST thì thử từ 🚪 Start
+  if (!tm) { tool = 'test'; refreshPanel(); setHint('Tap where to test from first 🧪', 3000); flashWhy = performance.now(); return; }
+  startPlay(game.friend, { x: tm.x, y: tm.y }, true);   // em vừa chơi gần nhất, khỏi màn chọn em
+}
+function stopTest(msg) { toDraw(); if (msg) setHint(msg, 2500); }
 function refreshInv() {
   const inv = $('inv'); inv.innerHTML = '';
   if (!keys.size) { inv.textContent = 'none yet'; return; }
@@ -678,6 +735,7 @@ function endGame(win) {
   if (game.over) return; game.over = true; joy = null; allLoopsOff();
   if (win) { play('win', 0.9); for (let i = 0; i < 60; i++) fx.push({ x: P.x, y: P.y, vx: (Math.random() - .5) * 260, vy: (Math.random() - .8) * 260, t: 0, life: 1.4, c: ['#ffd24d', '#7dffa8', '#4da3ff', '#ff8ad8'][i % 4] }); }
   else scream(game.friend, 1);   // bị bắt → em đang chơi hét (thay tiếng thua, Nam dặn 11-17)
+  if (game.test) { setTimeout(() => { if (mode === 'play' && game.over && game.test) stopTest(win ? 'Test: found the way out! 🌟' : 'Test: caught! ' + (game.caughtBy === 'snake' ? '🐍' : '🧸')); }, 700); return; }   // Test: không thẻ thắng/thua, về màn vẽ (chờ 0,7s cho nghe tiếng hét / thấy pháo)
   setTimeout(() => { if (mode !== 'play' || !game.over) return; $('endMsg').textContent = win ? 'You found the way out! 🌟' : (game.caughtBy === 'snake' ? 'The snake got you! 🐍' : 'Caught! Try again!'); $('end').classList.remove('hide'); }, win ? 1100 : 900);
 }
 function inputVec() {
@@ -720,7 +778,7 @@ function updatePlay(dt, now) {
   fieldT -= dt; if (fieldT <= 0) { fieldP = field(grid, [seedCell(grid, P.x, P.y)], set.snakePortal ? flip(links) : null); fieldT = 0.2; }
   let nearest = 1e9; const spd = SPEEDS[maze.speed] || 110;
   for (const c of chasers) {
-    if (TEST.freeze) break;
+    if (TEST.freeze || (game.test && !game.enemies)) break;   // Test + Enemies OFF: enemy đứng yên, không bắt
     const r = c.kind === 'snake' ? SR : PR, v = spd * (c.kind === 'baby' ? 0.92 : 1);
     const cc = cellOf(c.x, c.y);
     const cur = grid[cc] ? fieldP[cc] : -1; let best = -1, bv = cur >= 0 ? cur : 1e9;
@@ -893,10 +951,19 @@ function drawMarkerBaby(g, it) {
   g.strokeStyle = '#ff6070'; g.setLineDash([4, 4]); g.lineWidth = 2; g.stroke(); g.setLineDash([]);
   g.font = '22px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('🧸', 0, 1); g.restore();
 }
+// em bé TEST (chỉ hiện ở màn vẽ): em vừa chơi, mờ, vòng nét đứt xanh dương + chữ TEST — khác hẳn 🚪 START (vòng trắng-xanh nhạt, không có em)
+function drawMarkerTest(g, it, t) {
+  g.save(); g.translate(it.x, it.y);
+  g.fillStyle = 'rgba(61,139,253,.22)'; g.beginPath(); g.arc(0, 0, 27, 0, 7); g.fill();
+  g.strokeStyle = '#6fb0ff'; g.lineWidth = 2.5; g.setLineDash([6, 4]); g.lineDashOffset = t * 14; g.stroke(); g.setLineDash([]);
+  g.save(); g.globalAlpha = 0.8; drawFriendAt(g, game.friend, 'idle', PR * 0.82, 0); g.restore();
+  g.font = '700 12px Fredoka,sans-serif'; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = '#06070b'; g.strokeText('🧪 TEST', 0, 44); g.fillStyle = '#9fd0ff'; g.fillText('🧪 TEST', 0, 44);
+  g.restore();
+}
 // bóng mờ của món sắp đặt (đang kéo ngón trước khi nhấc tay) — dùng lại đúng hàm vẽ của món thật
 function drawGhost(g, tl, p, tm) {
   const it = { t: tl, x: p.x, y: p.y, n: num };
-  if (tl === 'start') drawStart(g, it, tm); else if (tl === 'exit') drawExit(g, it, tm); else if (tl === 'key') drawKey(g, it, tm);
+  if (tl === 'test') drawMarkerTest(g, it, tm); else if (tl === 'start') drawStart(g, it, tm); else if (tl === 'exit') drawExit(g, it, tm); else if (tl === 'key') drawKey(g, it, tm);
   else if (tl === 'portal') drawPortal(g, it, -1, tm); else if (tl === 'snake') drawMarkerSnake(g, it, tm); else if (tl === 'baby') drawMarkerBaby(g, it);
 }
 function drawChaserBaby(g, c) {
@@ -989,6 +1056,7 @@ function render(now) {
     maze.items.forEach(it => {
       if (it.t === 'snake') drawMarkerSnake(ctx, it, t);
       if (it.t === 'baby') drawMarkerBaby(ctx, it);
+      if (it.t === 'test') drawMarkerTest(ctx, it, t);
     });
     if (drag && drag.moved && maze.items[drag.i]) { const it = maze.items[drag.i]; ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.setLineDash([6, 5]); ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(it.x, it.y, 36, 0, 7); ctx.stroke(); ctx.restore(); }   // vòng nét đứt quanh món đang được nhấc
     if (tapStart && ptrCur && ITEM_TOOLS.includes(tool) && Math.hypot(ptrCur.x - tapStart.x, ptrCur.y - tapStart.y) > 8) { ctx.save(); ctx.globalAlpha = 0.6; drawGhost(ctx, tool, ptrCur, t); ctx.restore(); }
@@ -1009,7 +1077,7 @@ function render(now) {
 }
 
 // ====================== nhập: 1 ngón vẽ/điều khiển, 2 ngón kéo bản đồ ======================
-const ptrs = new Map();
+const ptrs = new Map(); let pinched = false;
 function screenPt(e) { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
 cv.addEventListener('pointerdown', e => {
   try { cv.setPointerCapture(e.pointerId); } catch (er) {}
@@ -1036,7 +1104,16 @@ cv.addEventListener('pointerdown', e => {
 cv.addEventListener('pointermove', e => {
   if (!ptrs.has(e.pointerId)) return;
   const prev = ptrs.get(e.pointerId), s = screenPt(e); ptrs.set(e.pointerId, s);
-  if (ptrs.size === 2 && mode === 'draw') { cam.x -= (s.x - prev.x) / 2 / cam.z; cam.y -= (s.y - prev.y) / 2 / cam.z; clampCam(); return; }
+  if (ptrs.size === 2 && mode === 'draw') {   // 2 ngón: kéo = trượt bản đồ, chụm/banh = thu nhỏ/phóng to (Nam 11-25); điểm giữa 2 ngón đứng yên dưới tay
+    const o = [...ptrs].find(([id]) => id !== e.pointerId)[1];
+    const d0 = Math.hypot(prev.x - o.x, prev.y - o.y), d1 = Math.hypot(s.x - o.x, s.y - o.y);
+    const m0x = (prev.x + o.x) / 2, m0y = (prev.y + o.y) / 2, m1x = (s.x + o.x) / 2, m1y = (s.y + o.y) / 2;
+    const wx = m0x / cam.z + cam.x, wy = m0y / cam.z + cam.y;
+    const z = d0 > 10 ? Math.max(minZoom(), Math.min(maxZoom(), cam.z * d1 / d0)) : cam.z;
+    cam.z = z; cam.x = wx - m1x / z; cam.y = wy - m1y / z; clampCam();
+    cam.k = z / baseZoom(); cam.fit = false; pinched = true;   // nền vẽ lại 1 lần khi nhấc ngón, không vẽ lại mỗi lần ngón nhích (nặng)
+    return;
+  }
   const p = toWorld(e);
   dbgPoint(e, p);
   if (mode === 'draw') {
@@ -1049,7 +1126,7 @@ cv.addEventListener('pointermove', e => {
 });
 function up(e) {
   if (!ptrs.has(e.pointerId)) return; const wasMulti = ptrs.size > 1; ptrs.delete(e.pointerId);
-  if (wasMulti) return;
+  if (wasMulti) { if (pinched) { pinched = false; bgDirty = true; refreshPanel(); } return; }
   const p = toWorld(e);
   if (mode === 'draw') {
     if (drag) endDrag();
@@ -1075,7 +1152,7 @@ function saveLevel() {
   const s = lvRead(), snap = cleanCopy(maze); let l = curLevelId != null ? s.items.find(x => x.id === curLevelId) : null;
   if (l) { l.maze = snap; l.at = Date.now(); } else { l = { id: s.next, at: Date.now(), maze: snap }; s.items.push(l); s.next++; }
   if (!lvWrite(s)) { setHint('Could not save — no room left 😕', 4000); return false; }
-  curLevelId = l.id; savedSig = sigOf(maze); save(); play('snap', 0.8); refreshPanel(); setHint('Saved! ✅ Maze ' + l.id, 3000);
+  curLevelId = l.id; savedSig = sigOf(maze); save(); play('snap', 0.8); refreshPanel(); setHint('Saved! ✅ Maze ' + (s.items.indexOf(l) + 1), 3000);
   return true;
 }
 function drawThumb(cvs, m) {   // hình nhỏ của mê cung: tường + chấm màu cho từng món (không dùng hàm vẽ nặng)
@@ -1086,6 +1163,7 @@ function drawThumb(cvs, m) {   // hình nhỏ của mê cung: tường + chấm 
   g.strokeStyle = '#8d96ad'; g.lineWidth = 2.6 * u; g.strokeRect(0, 0, m.w, m.h);
   g.beginPath(); for (const s of m.walls) { g.moveTo(s.ax, s.ay); g.lineTo(s.bx, s.by); } g.stroke();
   for (const it of m.items) {
+    if (it.t === 'test') continue;   // em bé TEST chỉ là chỗ thử, không vẽ vào hình nhỏ
     const c = COLORS[it.n] || '#fff';
     if (it.t === 'door') { g.strokeStyle = c; g.lineWidth = 4 * u; g.beginPath(); g.moveTo(it.x, it.y); g.lineTo(it.x2, it.y2); g.stroke(); continue; }
     g.beginPath(); g.arc(it.x, it.y, (it.t === 'portal' ? 6 : 5) * u, 0, 7);
@@ -1103,11 +1181,11 @@ function askBox(msg, btns) {   // hộp hỏi nhỏ: mỗi nút = [chữ, kiểu
 function showLib() {
   const s = lvRead(), grid = $('lvGrid'); grid.innerHTML = '';
   if (!s.items.length) { const d = document.createElement('div'); d.className = 'lvEmpty'; d.textContent = 'No saved mazes yet. Draw one, then tap 💾 Save!'; grid.appendChild(d); }
-  s.items.forEach(l => {
-    const card = document.createElement('div'); card.className = 'lv' + (l.id === curLevelId ? ' cur' : ''); card.dataset.id = l.id;
-    const pb = document.createElement('button'); pb.className = 'lvPlay'; pb.setAttribute('aria-label', 'Play Maze ' + l.id);
+  s.items.forEach((l, idx) => {   // số hiện ra = THỨ TỰ trong danh sách (Nam 12-02: xoá Maze 1 thì Maze 2 thành Maze 1); l.id vẫn là mã riêng không đổi, chỉ để máy nhận màn
+    const card = document.createElement('div'); card.className = 'lv' + (l.id === curLevelId ? ' cur' : ''); card.dataset.id = l.id; card.dataset.pos = idx + 1;
+    const pb = document.createElement('button'); pb.className = 'lvPlay'; pb.setAttribute('aria-label', 'Play Maze ' + (idx + 1));
     const c = document.createElement('canvas'); c.width = 320; c.height = 224; drawThumb(c, l.maze); pb.appendChild(c);
-    const nm = document.createElement('div'); nm.className = 'nm'; nm.textContent = 'Maze ' + l.id;
+    const nm = document.createElement('div'); nm.className = 'nm'; nm.textContent = 'Maze ' + (idx + 1);
     const acts = document.createElement('div'); acts.className = 'acts';
     [['edit', '✏️'], ['del', '🗑']].forEach(([a, ic]) => { const b = document.createElement('button'); b.dataset.act = a; b.textContent = ic; b.setAttribute('aria-label', a === 'edit' ? 'Edit' : 'Delete'); acts.appendChild(b); });
     card.append(pb, nm, acts); grid.appendChild(card);
@@ -1116,11 +1194,11 @@ function showLib() {
 }
 const hideLib = () => $('lib').classList.add('hide');
 function openLevel(id, thenPlay) {
-  const l = lvRead().items.find(x => x.id === id); if (!l) return;
+  const all = lvRead().items, l = all.find(x => x.id === id); if (!l) return; const pos = all.indexOf(l) + 1;
   pushUndo(); maze = cleanCopy(l.maze); maze.pending = maze.pending || []; setWorld(maze.w, maze.h);   // pushUndo trước → Undo trả lại bản đang vẽ
-  curLevelId = id; savedSig = sigOf(maze); cam.fit = false; cam.z = baseZoom(); clampCam();
+  curLevelId = id; savedSig = sigOf(maze); cam.fit = false; cam.k = 1; cam.z = baseZoom(); clampCam();
   const st = maze.items.find(i => i.t === 'start'); centerOn(st ? st.x : W / 2, st ? st.y : H / 2);
-  save(); toDraw(); setHint('Opened Maze ' + id + ' (Undo brings your last drawing back)', 3500);
+  save(); toDraw(); setHint('Opened Maze ' + pos + ' (Undo brings your last drawing back)', 3500);
   if (thenPlay) tryPlay();
 }
 function requestOpen(id, thenPlay) {   // đang vẽ dở chưa Save thì hỏi trước khi thay bằng màn khác
@@ -1139,7 +1217,7 @@ $('lvGrid').addEventListener('click', e => {
   const b = e.target.closest('button'), card = b && b.closest('.lv'); if (!card) return; const id = +card.dataset.id;
   if (b.classList.contains('lvPlay')) { hideLib(); requestOpen(id, true); }
   else if (b.dataset.act === 'edit') { hideLib(); requestOpen(id, false); }
-  else if (b.dataset.act === 'del') askBox('Delete Maze ' + id + '?', [['Keep it', 'b1', () => {}], ['🗑 Delete', 'b2', () => delLevel(id)]]);
+  else if (b.dataset.act === 'del') askBox('Delete Maze ' + card.dataset.pos + '?', [['Keep it', 'b1', () => {}], ['🗑 Delete', 'b2', () => delLevel(id)]]);
 });
 
 // ====================== 🏠 về trang chủ ======================
@@ -1180,6 +1258,8 @@ window.__mz = {
   lookAt(x, y) { centerOn(x, y); },
   worldToClient(x, y) { const r = cv.getBoundingClientRect(); return { x: r.left + (x - cam.x) * cam.z, y: r.top + (y - cam.y) * cam.z }; },
   hint: () => $('hint').textContent,
+  // thêm 12-02 (Test mode) — cho máy tự kiểm
+  get game() { return { test: game.test, enemies: game.enemies, from: game.from, friend: game.friend }; }, tryTest,
 };
 // hàm chung các game Bon đều có — home/check_site.py dùng để bấm 🏠 bằng chuột thật
 window.__g = { homeBtnRect: () => { const b = $('homeBtn'); if (b.classList.contains('hide')) return null; const r = b.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; } };
