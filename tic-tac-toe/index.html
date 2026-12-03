@@ -312,6 +312,7 @@
     DPR = Math.min(2, window.devicePixelRatio || 1); W = innerWidth; H = innerHeight - Math.round($('stage').offsetTop); // trừ phần thanh giờ/pin (0 trên máy tính)
     cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
     PH = Math.max(92, Math.min(124, Math.min(W, H) * 0.13));
+    S.seat = W > H ? 'lr' : 'tb'; // Nam 12-02: 2 người luôn ngồi ở 2 đầu HẸP, nhìn nhau theo chiều dài màn hình (iPad xoay kiểu nào cũng vậy)
     const side = S.mode !== 'cpu' && S.seat === 'lr';
     for (const p of [1, 2]) {
       const el = $('pan' + p), a = seatOf(p); let len, dx = 0, dy = 0;
@@ -664,7 +665,7 @@
     const p = G.turn, line = []; for (let j = 0; j < k; j++) { const i = (r0 + d[0] * j) * n + (c0 + d[1] * j); G.cells[i] = p; G.born[i] = now() - 1; line.push(i); }
     finish(p, line);
   }
-  window.__ttt = { S, get G() { return G; }, place, showGame, showStart, newGame, layout, FX, demoWin, cpuPick: () => cpuPick(), score, sprites: () => ({ frog: frogReady, ...friendReady, ...Object.fromEntries(Object.keys(WOOD_SRC).map(k => ['wood_' + k, woodReady(k)])) }) };
+  window.__ttt = { S, get G() { return G; }, get box() { return { BX, BY, BS, W, H }; }, place, showGame, showStart, newGame, layout, FX, demoWin, cpuPick: () => cpuPick(), score, sprites: () => ({ frog: frogReady, ...friendReady, ...Object.fromEntries(Object.keys(WOOD_SRC).map(k => ['wood_' + k, woodReady(k)])) }) };
 
   addEventListener('resize', () => { layout(); if (G) updatePanels(); drawPreviews(); thumbs.forEach(t => t.drawn = false); });
   layout(); syncStart(); requestAnimationFrame(frame);
