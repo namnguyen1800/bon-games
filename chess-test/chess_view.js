@@ -766,6 +766,10 @@
         let o;
         if (mv.kind === 'capture') o = new T.Mesh(new T.RingGeometry(0.4, 0.47, 40), new T.MeshBasicMaterial({ color: 0xff5a4a, transparent: true, opacity: 0.85, depthWrite: false }));
         else if (mv.kind === 'swap') o = new T.Mesh(new T.RingGeometry(0.36, 0.44, 6), new T.MeshBasicMaterial({ color: 0x7fb6ff, transparent: true, opacity: 0.9, depthWrite: false }));
+        else if (mv.kind === 'blocked') {          // bản 13: nước ăn bị KHIÊN chặn — vòng đỏ đứt nét, quân vẫn thấy rõ
+          o = new T.Group();
+          for (let i = 0; i < 10; i++) o.add(new T.Mesh(new T.RingGeometry(0.41, 0.47, 6, 1, i * Math.PI / 5, Math.PI / 9), new T.MeshBasicMaterial({ color: 0xff2a2a, transparent: true, opacity: 0.9, depthWrite: false })));
+        }
         else o = new T.Mesh(new T.CircleGeometry(0.14, 28), new T.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.85, depthWrite: false }));
         o.rotation.x = -Math.PI / 2; o.position.copy(sqV(mv.to, TOP + 0.006)); markGrp.add(o);
       }
@@ -797,14 +801,23 @@
     function refreshBadges(S) {
       while (badgeGrp.children.length) badgeGrp.remove(badgeGrp.children[0]);
       if (!badgesOn || !S) return;
+      const flat = style === 'flat';
       for (let s = 0; s < 64; s++) {
         const p = S.board[s];
         if (!p || !p.cards || !p.cards.length) continue;
-        const em = p.cards.map(c => c.emoji || '✨').slice(0, 3);
+        const em = p.cards.filter(c => !c.sub).map(c => c.emoji || '✨').slice(0, 3);   // bản 13: thẻ tự tạo nhiều luật = 1 huy hiệu (luật phụ đánh dấu sub)
         em.forEach((e, i) => {
-          const sp = new T.Sprite(new T.SpriteMaterial({ map: badgeTex(e), transparent: true, depthWrite: false, depthTest: false }));
-          sp.scale.set(0.36, 0.36, 1);
-          sp.position.copy(sqV(s, (HEIGHT[p.t] || 1) + 0.25)); sp.position.x += (i - (em.length - 1) / 2) * 0.34;
+          const sp = new T.Sprite(new T.SpriteMaterial({ map: badgeTex(e), transparent: true, depthWrite: false, depthTest: false, rotation: flat ? badgeRot(p.c) : 0 }));
+          if (flat) {
+            // bản 13 (12-03): bàn PHẲNG nhìn thẳng xuống — trước đây huy hiệu nằm GIỮA ô, bị hình quân (renderOrder 2) vẽ đè mất.
+            // Giờ: GÓC TRÊN-PHẢI ô theo người giữ quân (Trắng nhìn về −z, tay phải +x), vẽ SAU hình quân, xoay quay về chủ quân.
+            const sgn = p.c === 'w' ? 1 : -1;
+            sp.scale.set(0.36, 0.36, 1); sp.renderOrder = 6;
+            sp.position.copy(sqV(s, TOP + 0.08)); sp.position.x += sgn * 0.31; sp.position.z += sgn * (-0.31 + i * 0.31);
+          } else {
+            sp.scale.set(0.36, 0.36, 1);
+            sp.position.copy(sqV(s, (HEIGHT[p.t] || 1) + 0.25)); sp.position.x += (i - (em.length - 1) / 2) * 0.34;
+          }
           sp.userData.pid = p.id; badgeGrp.add(sp);
         });
       }
@@ -3032,7 +3045,7 @@
       get marks() { return JSON.parse(JSON.stringify(marks)); }, get speed() { return speed; },
       setCfg(c) { if (c.view) setView(c.view); const rest = Object.assign({}, c); delete rest.view; Object.assign(cfg, rest); },
       get cfg() { return Object.assign({ view: viewMode }, cfg); },
-      setOrientation(o) { if (o !== orient) { orient = o; placeBoardCam(); refreshIconBadges(); } }, get orientation() { return orient; },
+      setOrientation(o) { if (o !== orient) { orient = o; placeBoardCam(); refreshIconBadges(); refreshBadges(lastState); } }, get orientation() { return orient; },
       get iconsLoaded() { return ICON._ok || 0; }, get inArena() { return !!cut.arena; },
       fastForward() { if (playing) speed = 4; }, skip, get skipping() { return skipping; }, get playing() { return playing; },
       setBadges(on) { badgesOn = on; refreshBadges(lastState); },

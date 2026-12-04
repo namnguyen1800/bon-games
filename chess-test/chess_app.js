@@ -80,7 +80,8 @@
   const panelOf = c => (c === 'w' ? pW : pB);
   let view = null, orient = 'portrait';
   function layout() {
-    const vw = window.innerWidth, vh = window.innerHeight, minP = 150;
+    // bản 13: bảng chứa thêm khay thẻ (thẻ «Nhỏ» cao 140) → bảng tối thiểu 236 (trước 150). iPad dọc 820×1180: bàn 812 → 708.
+    const vw = window.innerWidth, vh = window.innerHeight, minP = 236;
     orient = vw >= vh * 1.05 ? 'landscape' : 'portrait';
     if (orient === 'portrait') {
       const bs = Math.floor(Math.min(vw - 8, vh - 2 * minP)), ph = Math.floor((vh - bs) / 2);
@@ -101,6 +102,7 @@
     }
     const g = $('#gear'), wl = parseFloat(wrap.style.left), wt = parseFloat(wrap.style.top);
     Object.assign(g.style, { left: (wl + 4) + 'px', top: (wt + 4) + 'px', right: 'auto', bottom: 'auto' });
+    Object.assign($('#cardPop').style, { left: wrap.style.left, top: wrap.style.top, width: wrap.style.width, height: wrap.style.height });
     if (view) view.setOrientation(orient);
   }
 
@@ -133,7 +135,7 @@
   function newGame() {
     S = applyLayout(C.newGame());
     C.setupCards(S, diceBadges(), {}, diceGameCards());
-    sel = -1; pendingPromo = null; mode = 'play';
+    sel = -1; pendingPromo = null; mode = 'play'; selCard = null; reviveId = null; hideCardPop();
     view.sync(S);
     view.setMarks({ sel: -1, moves: [], last: null, check: -1, chosen: [] });
     hideDice(); refresh();
@@ -150,6 +152,163 @@
     view.sync(S);
   }
   const SYM = { w: { p: '♙', n: '♘', b: '♗', r: '♖', q: '♕', k: '♔' }, b: { p: '♟', n: '♞', b: '♝', r: '♜', q: '♛', k: '♚' } };
+
+  /* ---------- bản 13 (12-03): khay 4 thẻ ⭐ — theo mẫu THE_LUAT_MAU.html Nam «ok» (chữ trên thẻ · thẻ Nhỏ · thẻ bật 2 bản · 1,5 giây).
+     Luật là LÕI THẬT (chess_core.js): shield · movesPerTurn · swap ownAny · revive ownTwoRows (thẻ NGƯỜI CHƠI). 1 thẻ quân = 1 quân
+     (gắn quân khác = dời thẻ), thẻ gắn thêm vào CUỐI p.cards (giữ 🎲 nếu có). Chỉ người đang tới lượt gắn được.
+     Ảnh thẻ (12-03 khuya): ChatGPT vẽ lại cả 4 thẻ trong 1 tấm 2×2 (codex station, bản a) → tools/cut_cards4.py cắt ra 492×750 WebP nền trong. */
+  const TCARD = {
+    shield: { name: 'IRON SHIELD', img: 'assets/cards/iron_shield.webp', card: { kind: 'shield', emoji: '🛡️' }, line: 'Shield! Can’t be captured' },
+    double: { name: 'DOUBLE MOVE', img: 'assets/cards/double_move.webp', card: { kind: 'movesPerTurn', n: 2, emoji: '👣' }, line: 'Move again — or End turn' },
+    swap: { name: 'ROYAL SWAP', img: 'assets/cards/royal_swap.webp', card: { kind: 'swap', partner: 'ownAny', emoji: '🔄' }, line: 'Swapped places!' },
+    revive: { name: 'RISE AGAIN', img: 'assets/cards/rise_again.webp', player: true, card: { kind: 'revive', place: 'ownTwoRows' }, line: 'Back to life!' },
+  };
+  const TORDER = ['shield', 'double', 'swap', 'revive'];
+  const POP_MS = 1500;
+  let selCard = null, reviveId = null, popTimer = null;
+  const popLog = [];                                   // bộ thử đọc: mỗi lần thẻ bật { key, c }
+  const cardPopEl = $('#cardPop');
+  const pieceSym = p => (p.t === 'x' ? ((p.def && p.def.emoji) || '⭐') : SYM[p.c][p.t]);
+  /* bản 13 (12-03): mã khay = khoá TCARD ('shield'…). Mỗi thẻ lõi gắn lên quân mang src = mã khay → biết thẻ nào đang trên quân nào.
+     12-03 tối: Nam BỎ phần tự tạo thẻ trong game («khi nào muốn tạo thẻ, tôi vô claude tạo») → thẻ mới = Claude thêm 1 mục vào TCARD + TORDER.
+     Bản có hộp tự tạo cất ở .dream-loop/backup/*_v13b_backup.*. */
+  const esc = s => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
+  const defOf = key => TCARD[key] || null;
+  const coresOf = key => { const d = defOf(key); return d ? [Object.assign({}, d.card, { src: key })] : []; };
+  const faceHTML = key => { const d = defOf(key); return '<img alt="' + esc(d.name) + '" src="' + d.img + '">'; };
+  function holderSq(c, key) {                          // ô của quân Đang giữ thẻ key của người c (-1 = chưa gắn)
+    const d = defOf(key); if (!d || d.player) return -1;
+    for (let s = 0; s < 64; s++) { const p = S.board[s]; if (p && p.c === c && (p.cards || []).some(x => x.src === key)) return s; }
+    return -1;
+  }
+  const reviveOn = (c, key) => ((S.players[c] && S.players[c].cards) || []).some(x => x.kind === 'revive' && (!key || (x.src || 'revive') === key));
+  const toastT = {};
+  function ctoast(c, text) {
+    const t = $('.ctoast', panelOf(c)); t.textContent = text; t.classList.add('on');
+    clearTimeout(toastT[c]); toastT[c] = setTimeout(() => t.classList.remove('on'), 1400);
+  }
+  function shake(el) { el.classList.remove('tshake'); void el.offsetWidth; el.classList.add('tshake'); }
+  function buildTray(c) {                              // khay = vùng cuộn ngang chứa các thẻ TORDER (thẻ Claude thêm sau này vẫn vừa: cuộn ngang)
+    const P = panelOf(c), tray = $('.tray', P);
+    tray.innerHTML = '';
+    const sc = document.createElement('div'); sc.className = 'tscroll'; tray.appendChild(sc);
+    for (const key of TORDER) {
+      const d = document.createElement('div');
+      d.className = 'tcard'; d.dataset.key = key;
+      d.innerHTML = faceHTML(key);
+      d.addEventListener('click', ev => { ev.stopPropagation(); tapCard(c, key); });
+      sc.appendChild(d);
+    }
+  }
+  function renderTrays() {
+    for (const c of ['w', 'b']) {
+      const P = panelOf(c), mine = S.turn === c && !S.result;
+      if (!$('.tray .tcard', P)) buildTray(c);
+      for (const key of TORDER) {
+        const el = $('.tray .tcard[data-key="' + key + '"]', P), D = defOf(key);
+        if (!el || !D) continue;
+        el.classList.toggle('sel', !!selCard && selCard.c === c && selCard.key === key);
+        let chip = '';
+        if (D.player) {
+          const on = reviveOn(c, key), go = on && S.grave[c].length && mine && !S.pending;
+          el.classList.toggle('off', !on);
+          if (on) chip = '<div class="chip' + (go ? ' go' : '') + '">' + (go ? 'Tap to revive' : 'ON') + '</div>';
+        } else {
+          const hs = holderSq(c, key);
+          if (hs >= 0) chip = '<div class="chip">' + pieceSym(S.board[hs]) + ' ' + C.sqName(hs) + '</div>';
+        }
+        const old = $('.chip', el); if (old) old.remove();
+        if (chip) el.insertAdjacentHTML('beforeend', chip);
+      }
+      const pk = $('.rvpick', P), rv = mode === 'revive' && !!selCard && selCard.c === c;
+      P.classList.toggle('reviving', rv);
+      if (rv) {
+        pk.classList.remove('hidden');
+        pk.innerHTML = reviveId == null
+          ? '<span class="t">Revive which?</span>' + S.grave[c].map(d => '<button data-id="' + d.id + '">' + pieceSym(d) + '</button>').join('') + '<button class="x">✕</button>'
+          : '<span class="t">Tap a glowing square</span><button class="x">✕</button>';
+        for (const b of $$('button', pk)) b.addEventListener('click', ev => { ev.stopPropagation(); pickDead(b.classList.contains('x') ? null : +b.dataset.id); });
+      } else { pk.classList.add('hidden'); pk.innerHTML = ''; }
+    }
+  }
+  function endCardMode() {
+    mode = 'play'; selCard = null; reviveId = null;
+    view.setMarks({ chosen: [], sel: -1, moves: [] });
+    if (S.pending) { sel = C.findSq(S, S.pending.id); markMoves(sel); }
+    renderTrays();
+  }
+  function tapCard(c, key) {
+    if (!view || !S || busy || view.playing || mode === 'select' || mode === 'setup' || pendingPromo) return;
+    hideCardPop();
+    if (S.result) return;
+    if (c !== S.turn) { ctoast(c, 'Wait for your turn'); shake(panelOf(c)); return; }
+    sel = -1; reviveId = null;
+    if (!defOf(key)) return;
+    if (defOf(key).player) {
+      if (mode === 'revive') { endCardMode(); return; }
+      if (reviveOn(c, key) && S.grave[c].length && !S.pending) {
+        mode = 'revive'; selCard = { c, key }; view.setMarks({ sel: -1, moves: [], chosen: [] }); sfx('select', 0.5); renderTrays(); return;
+      }
+      toggleRevive(c, key); return;
+    }
+    if (selCard && selCard.c === c && selCard.key === key) { endCardMode(); return; }
+    selCard = { c, key }; mode = 'cards';
+    const own = []; for (let s = 0; s < 64; s++) { const p = S.board[s]; if (p && p.c === c) own.push(s); }
+    view.setMarks({ sel: -1, moves: [], chosen: own });
+    sfx('select', 0.5); renderTrays(); ctoast(c, 'Now tap one of your pieces');
+  }
+  function stripCard(s, key) {                         // gỡ mọi thẻ lõi của thẻ khay key khỏi quân ở ô s (thẻ mạng → trả về 1 mạng)
+    const p = S.board[s], had = (p.cards || []).some(x => x.src === key && x.kind === 'lives');
+    S.board[s] = Object.assign({}, p, { cards: (p.cards || []).filter(x => x.src !== key) }, had ? { lives: 1, maxLives: 1 } : {});
+  }
+  function attachCard(c, key, sq) {
+    const D = defOf(key), old = holderSq(c, key), cores = coresOf(key), lv = cores.find(x => x.kind === 'lives');
+    if (old === sq) { stripCard(sq, key); ctoast(c, D.name + ' removed'); }
+    else {
+      if (old >= 0) stripCard(old, key);
+      S.board[sq] = Object.assign({}, S.board[sq], { cards: (S.board[sq].cards || []).concat(cores) }, lv ? { lives: lv.n, maxLives: lv.n } : {});
+      ctoast(c, D.name + ' → ' + C.sqName(sq));
+    }
+    sfx('select', 0.6);
+    view.sync(S);                                      // vẽ lại huy hiệu trên đầu quân
+    endCardMode();
+  }
+  function toggleRevive(c, key) {                      // thẻ người chơi: bật / tắt. Chỉ MỘT thẻ hồi sinh bật một lúc (lõi đọc thẻ hồi sinh đầu tiên)
+    const cards = (S.players[c] && S.players[c].cards) || [], on = reviveOn(c, key), rest = cards.filter(x => x.kind !== 'revive');
+    S.players[c] = Object.assign({}, S.players[c], { cards: on ? rest : rest.concat(coresOf(key)) });
+    ctoast(c, defOf(key).name + (on ? ' is OFF' : ' is ON')); sfx('select', 0.6); renderTrays();
+  }
+  function pickDead(id) {
+    if (id == null) { endCardMode(); return; }
+    reviveId = id;
+    view.setMarks({ sel: -1, chosen: [], moves: legalNow().filter(m => m.k === 'rv' && m.id === id).map(m => ({ to: m.to, kind: 'move' })) });
+    renderTrays();
+  }
+  /* nước ăn bị KHIÊN chặn: so nước đi thật với nước đi khi tạm tháo khiên của bên kia (cùng lõi luật) */
+  function blockedByShield(s0) {
+    const p = S.board[s0]; if (!p) return [];
+    const T = JSON.parse(JSON.stringify(S));
+    for (let q = 0; q < 64; q++) { const o = T.board[q]; if (o && o.c !== p.c) { o.cards = (o.cards || []).filter(x => x.kind !== 'shield'); o.shieldT = 0; } }
+    const real = new Set(legalNow().filter(m => m.from === s0).map(m => m.to));
+    return C.legalMoves(T).filter(m => m.k === 'mv' && m.from === s0 && !real.has(m.to) && S.board[m.to] && S.board[m.to].c !== p.c && C.shielded(S.board[m.to])).map(m => m.to);
+  }
+  /* thẻ bật giữa bàn: 2 bản quay về 2 người (dọc: trên xoay 180° · ngang: mỗi bản xoay về phía một người), 1,5 giây, chạm để tắt sớm */
+  function showCardPop(c, key) {
+    const D = defOf(key), r = wrap.getBoundingClientRect(), land = orient === 'landscape';
+    if (!D) return;
+    clearTimeout(popTimer);
+    const copy = rot => '<div class="copy" style="transform:rotate(' + rot + 'deg)">' + faceHTML(key) + '<div class="line">' + esc(D.line) + '</div></div>';
+    cardPopEl.innerHTML = land ? copy(90) + copy(-90) : copy(180) + copy(0);
+    cardPopEl.style.flexDirection = land ? 'row' : 'column';
+    const h = land ? Math.min((r.width - 90) / 2, r.height * 0.95 / 0.66) : (r.height - 110) / 2;
+    cardPopEl.style.setProperty('--popH', Math.max(100, Math.round(h)) + 'px');
+    cardPopEl.classList.remove('hidden');
+    popLog.push({ key, c });
+    sfx('magic', 0.5);
+    popTimer = setTimeout(hideCardPop, POP_MS);
+  }
+  function hideCardPop() { clearTimeout(popTimer); cardPopEl.classList.add('hidden'); cardPopEl.innerHTML = ''; }
+  cardPopEl.addEventListener('pointerdown', ev => { ev.stopPropagation(); hideCardPop(); });
   function refresh() {
     for (const c of ['w', 'b']) {
       const P = panelOf(c), st = $('.status', P), over = S.result;
@@ -171,6 +330,7 @@
       const opp = c === 'w' ? 'b' : 'w';
       $('.caps', P).textContent = S.grave[opp].map(p => (p.t === 'x' ? ((p.def && p.def.emoji) || '⭐') : SYM[opp][p.t])).join('');
     }
+    renderTrays();
   }
   function hideDice() { for (const P of [pW, pB]) { const d = $('.dice', P); d.textContent = ''; d.classList.remove('win'); } }
   function showDice(side, value, tag) {
@@ -186,6 +346,7 @@
       const kind = m.k === 'sw' ? 'swap' : (S.board[m.to] || m.ep ? 'capture' : 'move');
       if (!uniq.has(m.to)) uniq.set(m.to, { to: m.to, kind });
     }
+    for (const q of blockedByShield(sq)) if (!uniq.has(q)) uniq.set(q, { to: q, kind: 'blocked' });   // bản 13: vòng đỏ «khiên chặn»
     view.setMarks({ sel: sq, moves: Array.from(uniq.values()) });
   }
   async function doMove(m) {
@@ -202,7 +363,31 @@
     busy = false;
     refresh();
     if (S.pending) { sel = C.findSq(S, S.pending.id); markMoves(sel); }
+    // bản 13: thẻ bật khi luật của thẻ vừa chạy (sau khi cảnh đi / đánh xong) — mọi thẻ trong TCARD
+    const pk = popFor(before, R, m);
+    if (pk) showCardPop(pk.c, pk.key);
     setTimeout(() => { if (!busy) hideDice(); }, 2600);
+  }
+  /* thẻ nào vừa chạy luật trong nước này → { c, key } (null = không thẻ nào). Thứ tự: KHI…THÌ… vừa bật → đổi chỗ → hồi sinh → mất 1 mạng → được đi tiếp.
+     Thẻ lõi không có src (vd bộ thử nạp thẳng thẻ) → coi là thẻ ⭐ cùng loại như trước bản 13. */
+  const FALLBACK = { swap: 'swap', revive: 'revive', movesPerTurn: 'double' };
+  function popFor(before, R, m) {
+    const byId = (st, id) => { const s = C.findSq(st, id); return s >= 0 ? st.board[s] : null; };
+    const keyOf = (p, kind) => { const x = p && C.cardOf(p, kind); const k = x ? (x.src || FALLBACK[kind]) : null; return k && defOf(k) ? k : null; };
+    for (const e of R.ev) if (e.type === 'trigger') {
+      const p = byId(before, e.id) || byId(R.S, e.id);
+      const t = p && (p.cards || []).find(x => x.kind === 'trigger' && x.when === e.when && x.src && defOf(x.src));
+      if (t) return { c: p.c, key: t.src };
+    }
+    if (m.k === 'sw') { const k = keyOf(before.board[m.from], 'swap'); if (k) return { c: before.turn, key: k }; }
+    if (m.k === 'rv') {
+      const x = ((before.players[before.turn] || {}).cards || []).find(y => y.kind === 'revive'), k = x ? (x.src || 'revive') : null;
+      if (k && defOf(k)) return { c: before.turn, key: k };
+    }
+    const hit = R.ev.find(e => e.type === 'hit');
+    if (hit) { const p = byId(before, hit.id), k = keyOf(p, 'lives'); if (k) return { c: p.c, key: k }; }
+    if (R.S.pending && !before.pending) { const k = keyOf(byId(R.S, R.S.pending.id), 'movesPerTurn'); if (k) return { c: before.turn, key: k }; }
+    return null;
   }
   function refreshDuring() { for (const P of [pW, pB]) { P.classList.remove('turn', 'check'); $('.status', P).textContent = '⚔️'; } }
 
@@ -237,12 +422,29 @@
     const sq = view.pick(e.clientX, e.clientY);
     if (mode === 'select') { toggleDicePiece(sq); return; }
     if (mode === 'setup') { setupTap(sq); return; }
+    // bản 13: đang gắn thẻ → chạm quân MÌNH để gắn / gỡ / dời; đang hồi sinh → chạm ô sáng để đặt quân
+    if (mode === 'cards') {
+      const p = sq >= 0 ? S.board[sq] : null;
+      if (p && selCard && p.c === selCard.c) attachCard(selCard.c, selCard.key, sq);
+      else if (selCard) ctoast(selCard.c, 'Tap one of YOUR pieces');
+      return;
+    }
+    if (mode === 'revive') {
+      const m = reviveId != null ? legalNow().find(x => x.k === 'rv' && x.id === reviveId && x.to === sq) : null;
+      if (m) { mode = 'play'; selCard = null; reviveId = null; doMove(m); return; }
+      endCardMode(); return;
+    }
     if (S.result || sq < 0 || pendingPromo) return;
     if (sel >= 0) {
       const ms = movesFrom(sel).filter(m => m.to === sq);
       if (ms.length) {
         if (ms.length > 1 && ms.every(m => m.promo)) { pendingPromo = ms; refresh(); showPromo(ms); return; }
         doMove(ms.find(m => m.castle) || ms[0]);
+        return;
+      }
+      if (blockedByShield(sel).indexOf(sq) >= 0) {        // bản 13: nước ăn bị khiên chặn → thẻ khiên của bên kia bật lên
+        const d = S.board[sq], sh = C.cardOf(d, 'shield'), sk = sh ? (sh.src || 'shield') : null;
+        if (sk && defOf(sk)) showCardPop(d.c, sk); else ctoast(S.turn, 'Shielded!');
         return;
       }
     }
@@ -418,13 +620,13 @@
     view.demo(ta, td, set.demoMode, { dice: showDice }).then(() => setTimeout(hideDice, 1500));
   });
   function startSelect() {
-    mode = 'select';
-    for (const P of [pW, pB]) $('.selrow', P).classList.remove('hidden');
+    mode = 'select'; selCard = null; reviveId = null;
+    for (const P of [pW, pB]) { $('.selrow', P).classList.remove('hidden'); P.classList.add('selecting'); }   // bản 13: ẩn khay thẻ lúc chọn quân cho 🎲
     paintChosen();
   }
   function endSelect() {
     mode = 'play'; set.dice = 'select'; save();
-    for (const P of [pW, pB]) $('.selrow', P).classList.add('hidden');
+    for (const P of [pW, pB]) { $('.selrow', P).classList.add('hidden'); P.classList.remove('selecting'); }
     view.setMarks({ chosen: [] });
     applyDiceToCurrent(); refresh();
   }
@@ -455,6 +657,10 @@
     setOpt(k, v) { set[k] = v; save(); if (k === 'style' || k === 'board') applyLook(); else if (k === 'dice') applyDiceToCurrent(); else view.setCfg({ [k]: v }); },
     get mode() { return mode; },
     newGame, demo: (ta, td, m) => view.demo(ta, td, m, { dice: showDice }),
+    // bản 13: thẻ luật
+    cardPopLog: popLog, get selCard() { return selCard; }, tapCard, pickDead,
+    holder: (c, key) => { const s = holderSq(c, key); return s >= 0 ? C.sqName(s) : null; }, reviveOn: (c, key) => reviveOn(c, key),
+    blocked: n => blockedByShield(C.sqIdx(n)).map(C.sqName), get cardPopOn() { return !cardPopEl.classList.contains('hidden'); },
     load(fen, cards, players, game) { S = C.fromFEN(fen); S.customDefs = set.customs.map(C.normDef); C.setupCards(S, cards || diceBadges(), players || {}, game || diceGameCards()); view.sync(S); refresh(); }
   };
 

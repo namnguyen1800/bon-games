@@ -36,7 +36,7 @@
   .promo .btn { font-size:38px; min-width:70px; padding:0 8px; }
   @keyframes pulse { 0%,100% { opacity:1 } 50% { opacity:.55 } }
   #gear { position:fixed; z-index:20; width:46px; height:46px; border-radius:14px; font-size:26px; padding:0; opacity:.9; background:linear-gradient(#ffd77a,#e0a83a); color:#2a1c08; border:2px solid #ffe2a0; box-shadow:0 4px 14px rgba(0,0,0,.5); cursor:pointer; }
-  #ver { position:fixed; left:8px; bottom:6px; z-index:20; font-size:12px; color:rgba(255,255,255,.45); pointer-events:none; }
+  #ver { position:fixed; right:10px; bottom:6px; z-index:20;   /* bản 13: dời sang phải — bên trái giờ là khay thẻ */ font-size:12px; color:rgba(255,255,255,.45); pointer-events:none; }
   #sheet { position:fixed; inset:0; z-index:30; background:rgba(0,0,0,.55); display:flex; align-items:center; justify-content:center; }
   #sheet .card { width:min(560px,94vw); max-height:92vh; overflow:auto; background:#201a16; border:2px solid var(--line); border-radius:22px; padding:18px 18px 22px; box-shadow:0 20px 60px rgba(0,0,0,.6); }
   #sheet h2 { margin:0 0 4px; font-size:22px; color:var(--gold); }
@@ -79,16 +79,55 @@
   #promoList .pl-opt .ic { font-size:66px; line-height:1; }
   #promoList .pl-opt .ic img { width:72px; height:72px; display:block; }
   #promoList .pl-opt .nm { font-size:17px; font-weight:800; }
+  /* ---------- bản 13 (12-03): khay thẻ luật — theo mẫu THE_LUAT_MAU.html Nam «ok»: «chữ trên thẻ» · thẻ «Nhỏ» · thẻ bật 2 bản · 1,5 giây ---------- */
+  :root { --cardH:140px; }
+  .row.tray { gap:10px; align-items:flex-end; min-height:calc(var(--cardH) + 12px); padding-top:10px; }
+  .tcard { position:relative; flex:none; height:var(--cardH); width:calc(var(--cardH) * 198 / 302); cursor:pointer; transition:transform .18s ease; }
+  .tcard img { width:100%; height:100%; display:block; border-radius:8px; box-shadow:0 5px 14px rgba(0,0,0,.6); pointer-events:none; }
+  .tcard.sel { transform:translateY(-10px) scale(1.05); z-index:2; }
+  .tcard.sel img { box-shadow:0 0 0 3px var(--gold), 0 0 26px rgba(255,207,106,.85); }
+  .tcard.off img { filter:saturate(.55) brightness(.75); }
+  .tcard .chip { position:absolute; left:50%; bottom:-9px; transform:translateX(-50%); white-space:nowrap; background:#10233a; border:2px solid var(--gold); color:#fff;
+                 font-size:14px; font-weight:800; border-radius:11px; padding:1px 8px; box-shadow:0 3px 8px rgba(0,0,0,.6); }
+  .tcard .chip.go { animation:cglow 1s ease-in-out infinite; }
+  @keyframes cglow { 0%,100% { box-shadow:0 0 0 0 rgba(255,207,106,0) } 50% { box-shadow:0 0 14px 4px rgba(255,207,106,.85) } }
+  .row.rvpick { gap:10px; padding:8px 10px; border-radius:14px; background:rgba(98,220,255,.08); border:2px solid #62dcff; }
+  .row.rvpick .t { font-size:18px; font-weight:800; color:#62dcff; }
+  .row.rvpick button { width:54px; height:54px; border-radius:12px; border:2px solid var(--line); background:#eeeed2; cursor:pointer; padding:3px; font-size:34px; line-height:1; }
+  .row.rvpick button img { width:100%; height:100%; display:block; }
+  .row.rvpick button.x { background:rgba(255,255,255,.08); color:var(--txt); font-size:24px; font-weight:800; }
+  .panel.setup .row.tray, .panel.setup .row.rvpick, .panel.selecting .row.tray, .panel.selecting .row.rvpick { display:none; }
+  .panel.setup .caps, .panel.setup .flag { display:none; }   /* trước bản 13 hai thứ này nằm ở dòng r2 (ẩn lúc dựng ván) — giữ nguyên hành vi */
+  .ctoast { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); background:rgba(16,12,9,.96); border:2px solid var(--gold); color:#fff; font-size:20px; font-weight:800;
+            padding:9px 16px; border-radius:14px; white-space:nowrap; z-index:6; opacity:0; transition:opacity .2s; pointer-events:none; box-shadow:0 8px 24px rgba(0,0,0,.6); }
+  .ctoast.on { opacity:1; }
+  .tshake { animation:tshake .35s; }
+  @keyframes tshake { 0%,100% { translate:0 } 25% { translate:-7px 0 } 75% { translate:7px 0 } }
+  #cardPop { position:fixed; z-index:24; display:flex; align-items:center; justify-content:center; flex-direction:column; gap:8px; background:rgba(6,5,4,.45); cursor:pointer; border-radius:10px; }
+  #cardPop .copy { display:flex; flex-direction:column; align-items:center; gap:6px; animation:cpop .22s ease-out; }
+  #cardPop .copy.flip { transform:rotate(180deg); }
+  #cardPop .copy img { height:var(--popH); border-radius:12px; box-shadow:0 0 0 3px var(--gold), 0 0 40px rgba(255,207,106,.8), 0 14px 40px rgba(0,0,0,.7); }
+  #cardPop .copy .line { background:rgba(16,12,9,.92); border:2px solid var(--gold); color:#fff; font-size:21px; font-weight:800; padding:5px 14px; border-radius:12px; white-space:nowrap; }
+  @keyframes cpop { from { opacity:0; scale:.6 } to { opacity:1; scale:1 } }
+  /* khay = vùng cuộn ngang .tscroll (thẻ Claude thêm sau này vẫn vừa: cuộn ngang). Đệm .tscroll: thẻ nhấc lên + chip thò xuống không bị cắt; lề âm giữ chỗ chiếm như cũ.
+     12-03 tối: Nam bỏ phần tự tạo thẻ trong game → bỏ nút New card + hộp tự tạo + mặt thẻ CSS. */
+  .row.tray { padding:0; min-height:0; align-items:center; }
+  .tscroll { flex:1; min-width:0; display:flex; gap:10px; align-items:flex-end; overflow-x:auto; overflow-y:hidden; padding:14px 2px 11px; margin:-4px -2px -11px;
+             min-height:calc(var(--cardH) + 25px); touch-action:pan-x; scrollbar-width:none; }
+  .tscroll::-webkit-scrollbar { display:none; }
+  .panel.reviving .row.tray { display:none; }   /* đang chọn quân hồi sinh: tạm ẩn khay cho hàng chọn quân đủ chỗ (ảnh 12-03: khay + hàng chọn lố 9 px, bị cắt mép) */
 </style>
 </head>
 <body>
 <div id="loading">Loading Bon's Chess…</div>
 <div class="panel" id="pB" data-side="b"><div class="frame"></div><div class="pin">
-  <div class="row"><div class="who"><span class="pc">♚</span> Black</div><div class="status">Waiting…</div><div class="dice"></div></div>
-  <div class="row r2"><div class="caps"></div><div style="flex:1"></div>
+  <div class="row"><div class="who"><span class="pc">♚</span> Black</div><div class="status">Waiting…</div><div class="dice"></div><div class="caps"></div>
     <button class="btn endturn hidden">End turn ✓</button>
     <button class="btn newg gold hidden">New game</button>
     <button class="btn flag">🏳</button></div>
+  <div class="row r2 tray"></div>
+  <div class="row rvpick hidden"></div>
+  <div class="ctoast"></div>
   <div class="row promo hidden"><button class="btn" data-p="q">♛</button><button class="btn" data-p="r">♜</button><button class="btn" data-p="b">♝</button><button class="btn" data-p="n">♞</button></div>
   <div class="row flagmenu hidden"><button class="btn red resign">Resign</button><button class="btn offer">Offer draw</button><button class="btn close">✕</button></div>
   <div class="row selrow hidden"><span class="who">🎲 Tap pieces for the dice card</span><button class="btn gold seldone">Done</button></div>
@@ -96,12 +135,15 @@
   <div class="row drawask hidden"><span class="who">Draw?</span><button class="btn gold yes">✓ Yes</button><button class="btn no">✗ No</button></div>
 </div></div>
 <div id="boardWrap"><div id="board3d"></div></div>
+<div id="cardPop" class="hidden"></div>
 <div class="panel" id="pW" data-side="w"><div class="frame"></div><div class="pin">
-  <div class="row"><div class="who"><span class="pc">♔</span> White</div><div class="status">Your turn</div><div class="dice"></div></div>
-  <div class="row r2"><div class="caps"></div><div style="flex:1"></div>
+  <div class="row"><div class="who"><span class="pc">♔</span> White</div><div class="status">Your turn</div><div class="dice"></div><div class="caps"></div>
     <button class="btn endturn hidden">End turn ✓</button>
     <button class="btn newg gold hidden">New game</button>
     <button class="btn flag">🏳</button></div>
+  <div class="row r2 tray"></div>
+  <div class="row rvpick hidden"></div>
+  <div class="ctoast"></div>
   <div class="row promo hidden"><button class="btn" data-p="q">♕</button><button class="btn" data-p="r">♖</button><button class="btn" data-p="b">♗</button><button class="btn" data-p="n">♘</button></div>
   <div class="row flagmenu hidden"><button class="btn red resign">Resign</button><button class="btn offer">Offer draw</button><button class="btn close">✕</button></div>
   <div class="row selrow hidden"><span class="who">🎲 Tap pieces for the dice card</span><button class="btn gold seldone">Done</button></div>
@@ -110,7 +152,7 @@
 </div></div>
 
 <button id="gear" title="Settings (sample only)">⚙</button>
-<div id="ver">Bản 12 · mẫu</div>
+<div id="ver">Bản 13 · mẫu</div>
 <div id="promoList" class="hidden"><div class="pl-card"><div class="pl-title">Your pawn made it! Pick a piece</div><div class="pl-opts"></div></div></div>
 
 <div id="sheet" class="hidden"><div class="card">

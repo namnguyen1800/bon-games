@@ -388,7 +388,7 @@
           const p = g[bi], q = freeSquare(N, ctx.c, p);
           if (q >= 0) {
             g.splice(bi, 1);
-            B[q] = Object.assign({}, p, { moved: true, lives: p.maxLives || 1, frozen: 0, shieldT: 0 });
+            B[q] = Object.assign({}, p, { moved: true, cards: [], lives: 1, maxLives: 1, frozen: 0, shieldT: 0 });   // 12-03: sống lại KHÔNG mang thẻ cũ
             ev.push({ type: 'revive', id: p.id, t: p.t, c: ctx.c, to: q, auto: true });
           }
         }
@@ -432,7 +432,7 @@
       const gi = N.grave[c].findIndex(p => p.id === m.id);
       const p = N.grave[c][gi];
       N.grave[c].splice(gi, 1);
-      B[m.to] = Object.assign({}, p, { moved: true, lives: p.maxLives || 1, frozen: 0, shieldT: 0 });
+      B[m.to] = Object.assign({}, p, { moved: true, cards: [], lives: 1, maxLives: 1, frozen: 0, shieldT: 0 });   // 12-03: sống lại KHÔNG mang thẻ cũ (thẻ RISE AGAIN)
       ev.push({ type: 'revive', id: p.id, t: p.t, c, to: m.to });
     } else if (m.k === 'sw') {
       const a = B[m.from], b = B[m.to];
