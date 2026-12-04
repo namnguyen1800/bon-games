@@ -154,33 +154,33 @@
 </div></div>
 
 <button id="gear" title="Settings (sample only)">⚙</button>
-<div id="ver">Bản 13b · mẫu</div>
+<div id="ver">v13c · sample</div>
 <div id="promoList" class="hidden"><div class="pl-card"><div class="pl-title">Your pawn made it! Pick a piece</div><div class="pl-opts"></div></div></div>
 
 <div id="sheet" class="hidden"><div class="card">
-  <h2>⚙ Chỉnh mẫu (chỉ có trong mẫu)</h2>
-  <div class="note">Anh bấm thử từng kiểu rồi chọn. Game thật sẽ không có nút ⚙ này.</div>
-  <div class="grp">🎮 Mode game</div>
-  <div class="opts" data-k="ability"><button class="opt" data-v="off">Thường — không ability</button><button class="opt" data-v="on">Ability — có thẻ luật</button></div>
-  <div class="grp">Bàn cờ lúc chơi</div>
-  <div class="opts" data-k="board"><button class="opt" data-v="flat">Phẳng kiểu chess.com (ý anh gửi)</button><button class="opt" data-v="tiltTurn">3D nghiêng — xoay về người tới lượt (quân Chiến binh)</button></div>
-  <div class="grp">Nhân vật lúc đánh nhau (Vua, Mã — cả 2 màu)</div>
-  <div class="opts" data-k="art"><button class="opt" data-v="paint">Tranh ChatGPT vẽ (bản 5, mới)</button><button class="opt" data-v="3d">3D nặn bằng code (bản 4)</button></div>
-  <div class="grp">Kiểu chết</div>
-  <div class="opts" data-k="death"><button class="opt" data-v="shatter">Vỡ tan từng mảnh</button><button class="opt" data-v="topple">Ngã ra, sao quay, hoá khói</button><button class="opt" data-v="bow">Cúi chào rồi bay về hộp</button></div>
-  <div class="grp">Cảnh đánh nhau</div>
-  <div class="opts" data-k="battleLen"><button class="opt" data-v="long">Dài (đỡ qua lại vài hiệp)</button><button class="opt" data-v="short">Ngắn (một hiệp)</button></div>
-  <div class="grp">Cận cảnh</div>
-  <div class="opts" data-k="cutscene"><button class="opt" data-v="toward">Quay về người vừa ăn quân</button><button class="opt" data-v="side">Nhìn ngang</button></div>
-  <div class="grp">🎲 Thẻ xúc xắc (lúc thêm thẻ hỏi All / Select)</div>
-  <div class="opts" data-k="dice"><button class="opt" data-v="off">Không dùng</button><button class="opt" data-v="all">All — mọi trận</button><button class="opt" data-v="select">Select — chọn con…</button></div>
-  <div class="grp">Âm thanh</div>
-  <div class="opts" data-k="sound"><button class="opt" data-v="on">Bật</button><button class="opt" data-v="off">Tắt</button></div>
-  <div class="grp">⚔️ Xem thử một trận (sample only)</div>
-  <div class="opts" data-k="demo"><button class="opt" data-v="k-n">Vua đánh Mã (tranh ChatGPT)</button><button class="opt" data-v="n-k">Mã trắng đánh Vua đen (máy đổi màu)</button><button class="opt" data-v="p-n">Tốt đánh Mã (tranh ChatGPT)</button><button class="opt" data-v="r-n">Xe đánh Mã (tranh ChatGPT)</button><button class="opt" data-v="q-n">Hậu đánh Mã (tranh ChatGPT)</button><button class="opt" data-v="b-n">Tượng đánh Mã (tranh ChatGPT)</button><button class="opt" data-v="p-q">Tốt đánh Hậu</button><button class="opt" data-v="n-r">Mã đánh Xe</button><button class="opt" data-v="q-b">Hậu đánh Tượng</button><button class="opt" data-v="k-p">Vua đánh Tốt</button></div>
-  <div class="opts" data-k="demoMode" style="margin-top:8px"><button class="opt" data-v="show">Thẻ diễn</button><button class="opt" data-v="dice">Thẻ xúc xắc</button></div>
-  <div class="acts"><button class="btn gold" id="sDemo">⚔️ Try a battle (sample only)</button><button class="btn" id="sNew">New game</button><button class="btn" id="sClose">Đóng</button></div>
-  <div class="grp">🧱 Tường + quân Bon tự chế (ý anh trong Notion)</div>
+  <h2>⚙ Settings (sample only)</h2>
+  <div class="note">Try each style, then pick one. The real game won't have this ⚙ button.</div>
+  <div class="grp">🎮 Game mode</div>
+  <div class="opts" data-k="ability"><button class="opt" data-v="off">Normal — no abilities</button><button class="opt" data-v="on">Abilities — with cards</button></div>
+  <div class="grp">Board</div>
+  <div class="opts" data-k="board"><button class="opt" data-v="flat">Flat — like chess.com</button><button class="opt" data-v="tiltTurn">3D tilted — turns to each player (warrior pieces)</button></div>
+  <div class="grp">Fighters</div>
+  <div class="opts" data-k="art"><button class="opt" data-v="paint">Drawn by ChatGPT</button><button class="opt" data-v="3d">3D made with code</button></div>
+  <div class="grp">When a piece loses</div>
+  <div class="opts" data-k="death"><button class="opt" data-v="shatter">Breaks into pieces</button><button class="opt" data-v="topple">Falls over, sees stars, turns to smoke</button><button class="opt" data-v="bow">Bows, then flies back to the box</button></div>
+  <div class="grp">Battle length</div>
+  <div class="opts" data-k="battleLen"><button class="opt" data-v="long">Long — blocks back and forth</button><button class="opt" data-v="short">Short — one round</button></div>
+  <div class="grp">Close-up</div>
+  <div class="opts" data-k="cutscene"><button class="opt" data-v="toward">Faces the player who captured</button><button class="opt" data-v="side">Side view</button></div>
+  <div class="grp">🎲 Dice card</div>
+  <div class="opts" data-k="dice"><button class="opt" data-v="off">Off</button><button class="opt" data-v="all">All — every battle</button><button class="opt" data-v="select">Select — pick pieces…</button></div>
+  <div class="grp">Sound</div>
+  <div class="opts" data-k="sound"><button class="opt" data-v="on">On</button><button class="opt" data-v="off">Off</button></div>
+  <div class="grp">⚔️ Watch a battle (sample only)</div>
+  <div class="opts" data-k="demo"><button class="opt" data-v="k-n">King vs Knight</button><button class="opt" data-v="n-k">Knight vs King</button><button class="opt" data-v="p-n">Pawn vs Knight</button><button class="opt" data-v="r-n">Rook vs Knight</button><button class="opt" data-v="q-n">Queen vs Knight</button><button class="opt" data-v="b-n">Bishop vs Knight</button><button class="opt" data-v="p-q">Pawn vs Queen</button><button class="opt" data-v="n-r">Knight vs Rook</button><button class="opt" data-v="q-b">Queen vs Bishop</button><button class="opt" data-v="k-p">King vs Pawn</button></div>
+  <div class="opts" data-k="demoMode" style="margin-top:8px"><button class="opt" data-v="show">No dice</button><button class="opt" data-v="dice">With dice</button></div>
+  <div class="acts"><button class="btn gold" id="sDemo">⚔️ Try a battle (sample only)</button><button class="btn" id="sNew">New game</button><button class="btn" id="sClose">Close</button></div>
+  <div class="grp">🧱 Walls + your own pieces</div>
   <div class="acts" style="margin-top:6px"><button class="btn gold" id="sSetup">🧱 Set up board (sample only)</button><button class="btn" id="sMake">⭐ Make a piece</button></div>
 </div></div>
 
@@ -219,8 +219,8 @@
 if (/[?&]stress\b/.test(location.search) && window.CHESS_SPR) {
   const S = CHESS_SPR.sets, v = document.getElementById('ver');
   for (const [to, from] of [['q', 'k'], ['r', 'n'], ['b', 'p']]) for (const c of ['w', 'b']) if (!S[to + '_' + c]) S[to + '_' + c] = Object.assign({}, S[from + '_' + c]);
-  v.textContent += ' · thử 12 bộ tranh…';
-  const t = setInterval(() => { if (window.__chess && __chess.view && __chess.view.warmed) { v.textContent = v.textContent.replace('…', ' ✓ đã nạp xong'); clearInterval(t); } }, 500);
+  v.textContent += ' · testing 12 art sets…';
+  const t = setInterval(() => { if (window.__chess && __chess.view && __chess.view.warmed) { v.textContent = v.textContent.replace('…', ' ✓ all loaded'); clearInterval(t); } }, 500);
 }</script>
 <script src="chess_view.js"></script>
 <script src="chess_app.js"></script>

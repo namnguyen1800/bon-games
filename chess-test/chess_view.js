@@ -2345,7 +2345,7 @@
           warm.n++;
         }
       } catch (e) {
-        warm.done = true; console.error('dịch sẵn đấu trường hỏng:', e);   // trận thật vẫn tự dịch như cũ; bộ thử bắt lỗi này
+        warm.done = true; console.error('arena warm-up failed:', e);   // trận thật vẫn tự dịch như cũ; bộ thử bắt lỗi này
       }
       for (const x of hid) x.visible = true;
       for (const o of objs) if (o.parent) o.parent.remove(o);

@@ -671,7 +671,7 @@
     get view() { return view; }, get S() { return S; }, get busy() { return busy || (view && view.playing); },
     move(a, b, promo) {
       const m = legalNow().find(x => (x.k === 'mv' || x.k === 'sw') && x.from === C.sqIdx(a) && x.to === C.sqIdx(b) && (!promo || x.promo === promo));
-      if (!m) return Promise.reject(new Error('không có nước ' + a + b));
+      if (!m) return Promise.reject(new Error('no such move ' + a + b));
       return doMove(m);
     },
     endTurn() { return doMove({ k: 'end' }); },
@@ -697,9 +697,9 @@
     window.addEventListener('pointerdown', e => { if (e.target !== view.canvas && view && view.playing) view.skip(); });
     newGame();
     $('#loading').classList.add('hidden');
-    if (/[?&]fps\b/.test(location.search)) setInterval(() => { $('#ver').textContent = 'Bản 5 · mẫu · ' + Math.round(view.fps) + ' fps'; }, 1000);
+    if (/[?&]fps\b/.test(location.search)) { const ver = $('#ver').textContent; setInterval(() => { $('#ver').textContent = ver + ' · ' + Math.round(view.fps) + ' fps'; }, 1000); }
     window.__chess.ready = true;
   }
   Object.defineProperty(window.__chess, 'soundsReady', { get: () => Object.keys(SND.buf).length });
-  try { boot(); } catch (e) { $('#loading').textContent = 'Lỗi: ' + e.message; throw e; }
+  try { boot(); } catch (e) { $('#loading').textContent = 'Error: ' + e.message; throw e; }
 }());
