@@ -10,7 +10,7 @@
      style: kiểu quân khi bàn 3D. fight: 'tilt' (đánh ngay trên bàn cờ — Nam chọn kiểu B 11-29; từ bản 11 là kiểu DUY NHẤT trong ⚙, cả bàn
      phẳng lẫn bàn 3D) — 'arena' (chuyển cảnh) chỉ còn cho bộ thử (?fight= / setOpt) + đường dự phòng máy không có WebGL2.
      customs + layout: quân Bon tự chế + bàn đã xếp (tường…). */
-  const DEF = { board: 'flat', style: 'warriors', fight: 'tilt', art: 'paint', death: 'topple', battleLen: 'long', cutscene: 'toward', dice: 'off', diceIds: [], sound: 'on', demo: 'k-n', demoMode: 'show',
+  const DEF = { board: 'flat', style: 'warriors', fight: 'tilt', art: 'paint', death: 'topple', battleLen: 'long', cutscene: 'toward', dice: 'off', diceIds: [], sound: 'on', demo: 'k-n', demoMode: 'show', ability: 'off',
     customs: [], layout: { walls: [], pieces: [], removed: [] } };
   const set = Object.assign({}, DEF);
   try { Object.assign(set, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { /* chỗ lưu bị chặn → dùng mặc định */ }
@@ -81,7 +81,8 @@
   let view = null, orient = 'portrait';
   function layout() {
     // bản 13: bảng chứa thêm khay thẻ (thẻ «Nhỏ» cao 140) → bảng tối thiểu 236 (trước 150). iPad dọc 820×1180: bàn 812 → 708.
-    const vw = window.innerWidth, vh = window.innerHeight, minP = 236;
+    // Mode game «Thường» (không ability): không có khay thẻ → bảng tối thiểu về 150 như trước bản 13 (bàn iPad dọc 708 → 812).
+    const vw = window.innerWidth, vh = window.innerHeight, minP = set.ability === 'on' ? 236 : 150;
     orient = vw >= vh * 1.05 ? 'landscape' : 'portrait';
     if (orient === 'portrait') {
       const bs = Math.floor(Math.min(vw - 8, vh - 2 * minP)), ph = Math.floor((vh - bs) / 2);
@@ -237,7 +238,26 @@
     if (S.pending) { sel = C.findSq(S, S.pending.id); markMoves(sel); }
     renderTrays();
   }
+  /* 12-03 khuya — Nam: «default là không có ability, khi nào bật thì lúc đó mới có, kiểu trong setting, chọn mode game» → ⚙ «🎮 Mode game».
+     Thường (mặc định) = không khay, không huy hiệu, không luật thẻ: gỡ mọi thẻ khay đang gắn + RISE AGAIN; đang dở lượt đi 2 lần thì hết lượt.
+     Ability = khay thẻ như bản 13. 🎲 thẻ xúc xắc là hàng ⚙ riêng, không đụng. */
+  function applyAbility() {
+    const on = set.ability === 'on';
+    document.body.classList.toggle('noab', !on);
+    layout();
+    if (!S) return;
+    if (!on) {
+      hideCardPop();
+      if (mode === 'cards' || mode === 'revive') endCardMode();
+      for (const key of TORDER) for (let s = 0; s < 64; s++) { const p = S.board[s]; if (p && (p.cards || []).some(x => x.src === key)) stripCard(s, key); }
+      for (const c of ['w', 'b']) if (S.players[c]) S.players[c] = Object.assign({}, S.players[c], { cards: (S.players[c].cards || []).filter(x => !TCARD[x.src]) });
+      view.sync(S);
+      if (S.pending && !busy) doMove({ k: 'end' });      // đang dở lượt DOUBLE MOVE → hết lượt
+    }
+    renderTrays();
+  }
   function tapCard(c, key) {
+    if (set.ability !== 'on') return;
     if (!view || !S || busy || view.playing || mode === 'select' || mode === 'setup' || pendingPromo) return;
     hideCardPop();
     if (S.result) return;
@@ -488,6 +508,7 @@
       if (k === 'style' || k === 'board') applyLook();
       else if (k === 'death' || k === 'battleLen' || k === 'cutscene' || k === 'fight' || k === 'art') view.setCfg({ [k]: v });
       else if (k === 'dice') applyDiceToCurrent();
+      else if (k === 'ability') applyAbility();
     });
   }
   $('#sSetup').addEventListener('click', () => { sheet.classList.add('hidden'); startSetup(); });
@@ -654,7 +675,7 @@
       return doMove(m);
     },
     endTurn() { return doMove({ k: 'end' }); },
-    setOpt(k, v) { set[k] = v; save(); if (k === 'style' || k === 'board') applyLook(); else if (k === 'dice') applyDiceToCurrent(); else view.setCfg({ [k]: v }); },
+    setOpt(k, v) { set[k] = v; save(); if (k === 'style' || k === 'board') applyLook(); else if (k === 'dice') applyDiceToCurrent(); else if (k === 'ability') applyAbility(); else view.setCfg({ [k]: v }); },
     get mode() { return mode; },
     newGame, demo: (ta, td, m) => view.demo(ta, td, m, { dice: showDice }),
     // bản 13: thẻ luật
@@ -668,7 +689,7 @@
     view = window.ChessView.create($('#board3d'), { sfx });
     view.setCfg({ death: set.death, battleLen: set.battleLen, cutscene: set.cutscene, fight: set.fight, art: set.art });
     applyLook();
-    layout();
+    applyAbility();                                      // đặt lớp «noab» + layout theo mode game (S chưa có → chưa gỡ gì)
     window.addEventListener('resize', layout);
     view.canvas.addEventListener('pointerdown', onTap);
     /* chạm NGOÀI bàn (bảng hai đầu…) lúc đang đánh → bỏ qua. Cú chạm trên bàn đã do onTap lo — trước đây cú chạm

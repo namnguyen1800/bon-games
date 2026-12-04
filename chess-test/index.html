@@ -109,6 +109,8 @@
   #cardPop .copy img { height:var(--popH); border-radius:12px; box-shadow:0 0 0 3px var(--gold), 0 0 40px rgba(255,207,106,.8), 0 14px 40px rgba(0,0,0,.7); }
   #cardPop .copy .line { background:rgba(16,12,9,.92); border:2px solid var(--gold); color:#fff; font-size:21px; font-weight:800; padding:5px 14px; border-radius:12px; white-space:nowrap; }
   @keyframes cpop { from { opacity:0; scale:.6 } to { opacity:1; scale:1 } }
+  /* 12-03 khuya — ⚙ «🎮 Mode game» (Nam: «default là không có ability … kiểu trong setting, chọn mode game»): Off = ẩn khay thẻ 2 đầu; bảng thấp lại, bàn to như trước bản 13 */
+  body.noab .row.tray, body.noab .row.rvpick { display:none; }
   /* khay = vùng cuộn ngang .tscroll (thẻ Claude thêm sau này vẫn vừa: cuộn ngang). Đệm .tscroll: thẻ nhấc lên + chip thò xuống không bị cắt; lề âm giữ chỗ chiếm như cũ.
      12-03 tối: Nam bỏ phần tự tạo thẻ trong game → bỏ nút New card + hộp tự tạo + mặt thẻ CSS. */
   .row.tray { padding:0; min-height:0; align-items:center; }
@@ -152,12 +154,14 @@
 </div></div>
 
 <button id="gear" title="Settings (sample only)">⚙</button>
-<div id="ver">Bản 13 · mẫu</div>
+<div id="ver">Bản 13b · mẫu</div>
 <div id="promoList" class="hidden"><div class="pl-card"><div class="pl-title">Your pawn made it! Pick a piece</div><div class="pl-opts"></div></div></div>
 
 <div id="sheet" class="hidden"><div class="card">
   <h2>⚙ Chỉnh mẫu (chỉ có trong mẫu)</h2>
   <div class="note">Anh bấm thử từng kiểu rồi chọn. Game thật sẽ không có nút ⚙ này.</div>
+  <div class="grp">🎮 Mode game</div>
+  <div class="opts" data-k="ability"><button class="opt" data-v="off">Thường — không ability</button><button class="opt" data-v="on">Ability — có thẻ luật</button></div>
   <div class="grp">Bàn cờ lúc chơi</div>
   <div class="opts" data-k="board"><button class="opt" data-v="flat">Phẳng kiểu chess.com (ý anh gửi)</button><button class="opt" data-v="tiltTurn">3D nghiêng — xoay về người tới lượt (quân Chiến binh)</button></div>
   <div class="grp">Nhân vật lúc đánh nhau (Vua, Mã — cả 2 màu)</div>
