@@ -10,14 +10,12 @@
      style: kiểu quân khi bàn 3D. fight: 'tilt' (đánh ngay trên bàn cờ — Nam chọn kiểu B 11-29; từ bản 11 là kiểu DUY NHẤT trong ⚙, cả bàn
      phẳng lẫn bàn 3D) — 'arena' (chuyển cảnh) chỉ còn cho bộ thử (?fight= / setOpt) + đường dự phòng máy không có WebGL2.
      customs + layout: quân Bon tự chế + bàn đã xếp (tường…). */
-  const DEF = { board: 'flat', style: 'warriors', fight: 'tilt', art: 'paint', death: 'topple', battleLen: 'long', cutscene: 'toward', dice: 'off', diceIds: [], sound: 'on', demo: 'k-n', demoMode: 'show', ability: 'off',
+  const DEF = { board: 'flat', style: 'warriors', fight: 'tilt', art: 'paint', death: 'topple', battleLen: 'long', cutscene: 'toward', dice: 'off', diceIds: [], sound: 'on', ability: 'off',
     customs: [], layout: { walls: [], pieces: [], removed: [] } };
   const set = Object.assign({}, DEF);
   try { Object.assign(set, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { /* chỗ lưu bị chặn → dùng mặc định */ }
   if (!set.layout || !Array.isArray(set.layout.walls)) set.layout = { walls: [], pieces: [], removed: [] };
   if (!Array.isArray(set.customs)) set.customs = [];
-  // 11-22: thêm cặp "Vua đánh Mã" (2 loại đã có giáp mới) — máy nào còn lưu mặc định cũ "Tốt đánh Hậu" thì chuyển 1 lần
-  if (!set.knDemo) { if (set.demo === 'p-q') set.demo = 'k-n'; set.knDemo = 1; }
   // 11-30: Nam chọn kiểu B "đánh ngay trên bàn" thay chuyển cảnh. 11-30 tối (bản 11) Nam chốt: «mình muốn kiểu đánh ngay trên bàn kiểu
   // chiến binh đẹp, bỏ cái chuyển cảnh tới đấu trường» → ⚙ bỏ hàng «Lúc ăn quân» (chuyển cảnh + bàn 3D sà xuống bản 1) và nút «Chia đôi
   // màn» («Không cần, 1 màn là được»). Máy còn lưu kiểu cũ — kể cả tự chọn lại chuyển cảnh sau lần chuyển cờ tbB — về mặc định.
@@ -634,12 +632,7 @@
     if (mode === 'setup') { rebuildSetup(); paintSetup(); }
   });
   maker.addEventListener('pointerdown', ev => ev.stopPropagation());
-  $('#sDemo').addEventListener('click', () => {
-    sheet.classList.add('hidden');
-    const [ta, td] = set.demo.split('-');
-    hideDice();
-    view.demo(ta, td, set.demoMode, { dice: showDice }).then(() => setTimeout(hideDice, 1500));
-  });
+  // 12-04 (bản 13d): Nam bỏ phần «Watch a battle / Try a battle» khỏi ⚙ → bỏ nút + 2 cài đặt demo/demoMode. Bộ thử xem trận gọi __chess.demo.
   function startSelect() {
     mode = 'select'; selCard = null; reviveId = null;
     for (const P of [pW, pB]) { $('.selrow', P).classList.remove('hidden'); P.classList.add('selecting'); }   // bản 13: ẩn khay thẻ lúc chọn quân cho 🎲
