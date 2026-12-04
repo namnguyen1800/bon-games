@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#14110f">
+<title>Bon's Chess</title>
+<style>
+  :root { --bg:#14110f; --panel:rgba(32,26,22,.92); --line:rgba(255,214,140,.22); --gold:#ffcf6a; --txt:#f5eee4; --sub:#bba98f; --w:#9fdcff; --b:#ff9f9f; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { margin:0; height:100%; background:var(--bg); color:var(--txt); font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif; overflow:hidden; touch-action:none; user-select:none; -webkit-user-select:none; }
+  #boardWrap { position:absolute; }
+  #board3d { position:absolute; inset:0; }
+  canvas.chess3d { width:100%; height:100%; display:block; border-radius:10px; }
+  .panel { position:absolute; overflow:hidden; }
+  .pin { position:absolute; left:50%; top:50%; display:flex; flex-direction:column; justify-content:center; gap:6px; padding:10px 18px; }
+  .row { display:flex; align-items:center; gap:12px; min-height:46px; }
+  .who { font-size:20px; color:var(--sub); font-weight:700; letter-spacing:.5px; white-space:nowrap; }
+  .who .pc { font-size:30px; vertical-align:-4px; }
+  .status { font-size:30px; font-weight:800; white-space:nowrap; flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; }
+  .panel.turn .status { color:var(--gold); text-shadow:0 0 14px rgba(255,207,106,.75); }
+  .panel.check .status { color:#ff6b6b; text-shadow:0 0 14px rgba(255,80,80,.8); animation:pulse .7s ease-in-out infinite; }
+  .panel.won .status { color:#fff; text-shadow:0 0 12px var(--gold),0 0 26px var(--gold); animation:pulse .7s ease-in-out infinite; }
+  .frame { position:absolute; inset:6px; border-radius:18px; border:2px solid var(--line); background:var(--panel); transition:border-color .3s, box-shadow .3s; pointer-events:none; }
+  .panel.turn .frame { border-color:var(--gold); box-shadow:0 0 26px rgba(255,207,106,.35) inset; }
+  .caps { font-size:26px; letter-spacing:-2px; min-height:30px; color:var(--txt); white-space:nowrap; overflow:hidden; }
+  .dice { font-size:30px; font-weight:800; color:var(--gold); min-width:84px; text-align:center; }
+  .dice.win { animation:pulse .5s ease-in-out infinite; color:#fff; text-shadow:0 0 12px var(--gold); }
+  .btn { font:inherit; font-size:22px; font-weight:800; color:var(--txt); background:rgba(255,255,255,.08); border:2px solid var(--line); border-radius:16px; min-height:58px; min-width:64px; padding:0 18px; cursor:pointer; }
+  .btn:active { transform:scale(.96); }
+  .btn.gold { background:linear-gradient(#ffd77a,#e0a83a); color:#2a1c08; border-color:#ffe2a0; }
+  .btn.red { background:rgba(255,80,80,.18); border-color:rgba(255,120,120,.6); }
+  .hidden { display:none !important; }
+  .promo .btn { font-size:38px; min-width:70px; padding:0 8px; }
+  @keyframes pulse { 0%,100% { opacity:1 } 50% { opacity:.55 } }
+  #gear, #homeBtn { position:fixed; z-index:20; width:46px; height:46px; border-radius:14px; font-size:26px; padding:0; opacity:.9; background:linear-gradient(#ffd77a,#e0a83a); color:#2a1c08; border:2px solid #ffe2a0; box-shadow:0 4px 14px rgba(0,0,0,.5); cursor:pointer; }
+  #ver { position:fixed; right:10px; bottom:6px; z-index:20;   /* bản 13: dời sang phải — bên trái giờ là khay thẻ */ font-size:12px; color:rgba(255,255,255,.45); pointer-events:none; }
+  #sheet { position:fixed; inset:0; z-index:30; background:rgba(0,0,0,.55); display:flex; align-items:center; justify-content:center; }
+  #sheet .card { width:min(560px,94vw); max-height:92vh; overflow:auto; background:#201a16; border:2px solid var(--line); border-radius:22px; padding:18px 18px 22px; box-shadow:0 20px 60px rgba(0,0,0,.6); }
+  #sheet h2 { margin:0 0 4px; font-size:22px; color:var(--gold); }
+  #sheet .note { font-size:14px; color:var(--sub); margin-bottom:12px; }
+  #sheet .grp { margin:14px 0 6px; font-size:15px; color:var(--sub); font-weight:700; }
+  #sheet .opts { display:flex; flex-wrap:wrap; gap:8px; }
+  #sheet .opt { font:inherit; font-size:16px; font-weight:700; color:var(--txt); background:rgba(255,255,255,.06); border:2px solid var(--line); border-radius:12px; padding:10px 12px; cursor:pointer; }
+  #sheet .opt.on { border-color:var(--gold); background:rgba(255,207,106,.18); color:#fff; }
+  #sheet .acts { display:flex; flex-wrap:wrap; gap:10px; margin-top:18px; }
+  .banner { position:fixed; left:50%; top:50%; transform:translate(-50%,-50%); z-index:15; background:rgba(20,16,12,.92); border:2px solid var(--gold); border-radius:18px; padding:14px 18px; display:flex; gap:12px; align-items:center; font-size:20px; font-weight:800; }
+  #loading { position:fixed; inset:0; z-index:40; background:var(--bg); display:flex; align-items:center; justify-content:center; font-size:22px; color:var(--sub); }
+  #maker { position:fixed; inset:0; z-index:32; background:rgba(0,0,0,.6); display:flex; align-items:center; justify-content:center; }
+  #maker .card { width:min(620px,96vw); max-height:94vh; overflow:auto; background:#201a16; border:2px solid var(--line); border-radius:22px; padding:16px 18px 20px; }
+  #maker h2 { margin:0 0 4px; font-size:22px; color:var(--gold); }
+  #maker .note { font-size:14px; color:var(--sub); margin-bottom:10px; }
+  #maker .grp { margin:8px 0 6px; font-size:15px; color:var(--sub); font-weight:700; }
+  .mk-top { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  #mkName { font:inherit; font-size:18px; font-weight:700; width:150px; padding:8px 10px; border-radius:12px; border:2px solid var(--line); background:rgba(255,255,255,.07); color:var(--txt); }
+  .mk-emojis { display:flex; gap:6px; flex-wrap:wrap; }
+  .mk-emojis button { font-size:26px; width:46px; height:46px; border-radius:12px; border:2px solid var(--line); background:rgba(255,255,255,.06); cursor:pointer; padding:0; }
+  .mk-emojis button.on { border-color:var(--gold); background:rgba(255,207,106,.2); }
+  .mk-grids { display:flex; gap:18px; flex-wrap:wrap; justify-content:center; }
+  .grid5 { display:grid; grid-template-columns:repeat(5, 50px); grid-template-rows:repeat(5, 50px); gap:4px; }
+  .grid5 button { font:inherit; font-size:22px; font-weight:800; border-radius:10px; border:2px solid rgba(255,255,255,.12); background:rgba(255,255,255,.05); color:var(--txt); cursor:pointer; padding:0; }
+  .grid5 button.ctr { background:#7a0f18; border-color:#ffcf6a; font-size:26px; cursor:default; }
+  .grid5[data-g=move] button.s1, .grid5[data-g=move] button.s2 { background:rgba(70,200,90,.35); border-color:#7fe08a; }
+  .grid5[data-g=attack] button.s1, .grid5[data-g=attack] button.s2 { background:rgba(230,60,60,.35); border-color:#ff7b7b; }
+  #maker .opts { display:flex; flex-wrap:wrap; gap:8px; }
+  #maker .opt { font:inherit; font-size:15px; font-weight:700; color:var(--txt); background:rgba(255,255,255,.06); border:2px solid var(--line); border-radius:12px; padding:9px 11px; cursor:pointer; }
+  #maker .acts { display:flex; flex-wrap:wrap; gap:10px; margin-top:16px; }
+  .panel.setup .row.r2 { display:none; }
+  .setuprow .btn { font-size:18px; min-height:52px; padding:0 12px; }
+  .setuprow .btn.on { border-color:var(--gold); background:rgba(255,207,106,.22); }
+  #promoList { position:fixed; z-index:25; display:flex; align-items:center; justify-content:center; background:rgba(0,0,0,.35); border-radius:10px; }
+  #promoList .pl-card { background:rgba(26,21,17,.97); border:3px solid var(--gold); border-radius:22px; padding:14px 16px 18px; box-shadow:0 18px 50px rgba(0,0,0,.6); max-width:94%; }
+  #promoList .pl-title { font-size:22px; font-weight:800; color:var(--gold); text-align:center; margin-bottom:12px; }
+  #promoList .pl-opts { display:flex; gap:10px; flex-wrap:wrap; justify-content:center; }
+  #promoList .pl-opt { width:112px; height:126px; border-radius:16px; border:2px solid var(--line); background:rgba(255,255,255,.08); color:var(--txt); font:inherit; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; cursor:pointer; }
+  #promoList .pl-opt:active { transform:scale(.95); border-color:var(--gold); }
+  #promoList .pl-opt .ic { font-size:66px; line-height:1; }
+  #promoList .pl-opt .ic img { width:72px; height:72px; display:block; }
+  #promoList .pl-opt .nm { font-size:17px; font-weight:800; }
+  /* ---------- bản 13 (12-03): khay thẻ luật — theo mẫu THE_LUAT_MAU.html Nam «ok»: «chữ trên thẻ» · thẻ «Nhỏ» · thẻ bật 2 bản · 1,5 giây ---------- */
+  :root { --cardH:140px; }
+  .row.tray { gap:10px; align-items:flex-end; min-height:calc(var(--cardH) + 12px); padding-top:10px; }
+  .tcard { position:relative; flex:none; height:var(--cardH); width:calc(var(--cardH) * 198 / 302); cursor:pointer; transition:transform .18s ease; }
+  .tcard img { width:100%; height:100%; display:block; border-radius:8px; box-shadow:0 5px 14px rgba(0,0,0,.6); pointer-events:none; }
+  .tcard.sel { transform:translateY(-10px) scale(1.05); z-index:2; }
+  .tcard.sel img { box-shadow:0 0 0 3px var(--gold), 0 0 26px rgba(255,207,106,.85); }
+  .tcard.off img { filter:saturate(.55) brightness(.75); }
+  .tcard .chip { position:absolute; left:50%; bottom:-9px; transform:translateX(-50%); white-space:nowrap; background:#10233a; border:2px solid var(--gold); color:#fff;
+                 font-size:14px; font-weight:800; border-radius:11px; padding:1px 8px; box-shadow:0 3px 8px rgba(0,0,0,.6); }
+  .tcard .chip.go { animation:cglow 1s ease-in-out infinite; }
+  @keyframes cglow { 0%,100% { box-shadow:0 0 0 0 rgba(255,207,106,0) } 50% { box-shadow:0 0 14px 4px rgba(255,207,106,.85) } }
+  .row.rvpick { gap:10px; padding:8px 10px; border-radius:14px; background:rgba(98,220,255,.08); border:2px solid #62dcff; }
+  .row.rvpick .t { font-size:18px; font-weight:800; color:#62dcff; }
+  .row.rvpick button { width:54px; height:54px; border-radius:12px; border:2px solid var(--line); background:#eeeed2; cursor:pointer; padding:3px; font-size:34px; line-height:1; }
+  .row.rvpick button img { width:100%; height:100%; display:block; }
+  .row.rvpick button.x { background:rgba(255,255,255,.08); color:var(--txt); font-size:24px; font-weight:800; }
+  .panel.setup .row.tray, .panel.setup .row.rvpick, .panel.selecting .row.tray, .panel.selecting .row.rvpick { display:none; }
+  .panel.setup .caps, .panel.setup .flag { display:none; }   /* trước bản 13 hai thứ này nằm ở dòng r2 (ẩn lúc dựng ván) — giữ nguyên hành vi */
+  .ctoast { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); background:rgba(16,12,9,.96); border:2px solid var(--gold); color:#fff; font-size:20px; font-weight:800;
+            padding:9px 16px; border-radius:14px; white-space:nowrap; z-index:6; opacity:0; transition:opacity .2s; pointer-events:none; box-shadow:0 8px 24px rgba(0,0,0,.6); }
+  .ctoast.on { opacity:1; }
+  .tshake { animation:tshake .35s; }
+  @keyframes tshake { 0%,100% { translate:0 } 25% { translate:-7px 0 } 75% { translate:7px 0 } }
+  #cardPop { position:fixed; z-index:24; display:flex; align-items:center; justify-content:center; flex-direction:column; gap:8px; background:rgba(6,5,4,.45); cursor:pointer; border-radius:10px; }
+  #cardPop .copy { display:flex; flex-direction:column; align-items:center; gap:6px; animation:cpop .22s ease-out; }
+  #cardPop .copy.flip { transform:rotate(180deg); }
+  #cardPop .copy img { height:var(--popH); border-radius:12px; box-shadow:0 0 0 3px var(--gold), 0 0 40px rgba(255,207,106,.8), 0 14px 40px rgba(0,0,0,.7); }
+  #cardPop .copy .line { background:rgba(16,12,9,.92); border:2px solid var(--gold); color:#fff; font-size:21px; font-weight:800; padding:5px 14px; border-radius:12px; white-space:nowrap; }
+  @keyframes cpop { from { opacity:0; scale:.6 } to { opacity:1; scale:1 } }
+  /* 12-03 khuya — ⚙ «🎮 Mode game» (Nam: «default là không có ability … kiểu trong setting, chọn mode game»): Off = ẩn khay thẻ 2 đầu; bảng thấp lại, bàn to như trước bản 13 */
+  body.noab .row.tray, body.noab .row.rvpick { display:none; }
+  /* khay = vùng cuộn ngang .tscroll (thẻ Claude thêm sau này vẫn vừa: cuộn ngang). Đệm .tscroll: thẻ nhấc lên + chip thò xuống không bị cắt; lề âm giữ chỗ chiếm như cũ.
+     12-03 tối: Nam bỏ phần tự tạo thẻ trong game → bỏ nút New card + hộp tự tạo + mặt thẻ CSS. */
+  .row.tray { padding:0; min-height:0; align-items:center; }
+  .tscroll { flex:1; min-width:0; display:flex; gap:10px; align-items:flex-end; overflow-x:auto; overflow-y:hidden; padding:14px 2px 11px; margin:-4px -2px -11px;
+             min-height:calc(var(--cardH) + 25px); touch-action:pan-x; scrollbar-width:none; }
+  .tscroll::-webkit-scrollbar { display:none; }
+  .panel.reviving .row.tray { display:none; }   /* đang chọn quân hồi sinh: tạm ẩn khay cho hàng chọn quân đủ chỗ (ảnh 12-03: khay + hàng chọn lố 9 px, bị cắt mép) */
+  /* 12-04 (bản 13f, chính thức trong Bon game): 🏠 cùng kiểu ⚙, ở góc trên-PHẢI khung bàn (chess_app.js layout) · giữa ván chạm 🏠 → hỏi lại,
+     2 bản quay về 2 người như #cardPop (mỗi bản đặt giữa nửa bàn phía người đó) */
+  #leavePop { position:fixed; z-index:26; background:rgba(6,5,4,.55); border-radius:10px; }
+  #leavePop .lcopy { position:absolute; display:flex; flex-direction:column; align-items:center; gap:12px; padding:16px 20px; white-space:nowrap;
+                     background:rgba(26,21,17,.97); border:3px solid var(--gold); border-radius:20px; box-shadow:0 18px 50px rgba(0,0,0,.6); }
+  #leavePop .q { font-size:24px; font-weight:800; color:var(--gold); }
+  #leavePop .acts { display:flex; gap:12px; }
+</style>
+<link rel="manifest" href="../manifest.json">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Bon's Games">
+<meta name="theme-color" content="#70c5ce">
+<meta name="robots" content="noindex, nofollow">
+<script>
+/* 11-23: mở từ icon ngoài màn hình chính (standalone) thì thanh giờ/pin của iPad đè lên hàng nút trên cùng
+   -> --ti = bề cao thanh đó (tối thiểu 24px, vì có máy báo env() = 0); __topInset() = cùng số đó tính ra px cho game vẽ bằng canvas.
+   Mở trong Safari / trên máy tính thì không cộng thêm gì. Chỉ có trong bản đưa lên mạng, file gốc chạy trên máy không bị đụng. */
+(function () {
+  var st = navigator.standalone === true || (window.matchMedia && (matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches));
+  var ti = st ? 'max(env(safe-area-inset-top), 24px)' : 'env(safe-area-inset-top)';
+  document.documentElement.style.setProperty('--ti', ti);
+  window.__topInset = function () {
+    var d = document.createElement('div');
+    d.style.cssText = 'position:fixed;left:0;top:0;width:1px;visibility:hidden;pointer-events:none;height:' + ti;
+    (document.body || document.documentElement).appendChild(d);
+    var v = d.getBoundingClientRect().height || 0; d.parentNode.removeChild(d); return v;
+  };
+})();
+</script>
+</head>
+<body>
+<div id="loading">Loading Bon's Chess…</div>
+<div class="panel" id="pB" data-side="b"><div class="frame"></div><div class="pin">
+  <div class="row"><div class="who"><span class="pc">♚</span> Black</div><div class="status">Waiting…</div><div class="dice"></div><div class="caps"></div>
+    <button class="btn endturn hidden">End turn ✓</button>
+    <button class="btn newg gold hidden">New game</button>
+    <button class="btn flag">🏳</button></div>
+  <div class="row r2 tray"></div>
+  <div class="row rvpick hidden"></div>
+  <div class="ctoast"></div>
+  <div class="row promo hidden"><button class="btn" data-p="q">♛</button><button class="btn" data-p="r">♜</button><button class="btn" data-p="b">♝</button><button class="btn" data-p="n">♞</button></div>
+  <div class="row flagmenu hidden"><button class="btn red resign">Resign</button><button class="btn offer">Offer draw</button><button class="btn close">✕</button></div>
+  <div class="row selrow hidden"><span class="who">🎲 Tap pieces for the dice card</span><button class="btn gold seldone">Done</button></div>
+  <div class="row setuprow hidden"><button class="btn tool" data-tool="wall">🧱 Wall</button><button class="btn tool" data-tool="piece">⭐ Piece</button><button class="btn team">⬜ White</button><button class="btn tool" data-tool="erase">🗑️ Erase</button><button class="btn make">+ Make</button><button class="btn gold done">✓ Done</button></div>
+  <div class="row drawask hidden"><span class="who">Draw?</span><button class="btn gold yes">✓ Yes</button><button class="btn no">✗ No</button></div>
+</div></div>
+<div id="boardWrap"><div id="board3d"></div></div>
+<div id="cardPop" class="hidden"></div>
+<div class="panel" id="pW" data-side="w"><div class="frame"></div><div class="pin">
+  <div class="row"><div class="who"><span class="pc">♔</span> White</div><div class="status">Your turn</div><div class="dice"></div><div class="caps"></div>
+    <button class="btn endturn hidden">End turn ✓</button>
+    <button class="btn newg gold hidden">New game</button>
+    <button class="btn flag">🏳</button></div>
+  <div class="row r2 tray"></div>
+  <div class="row rvpick hidden"></div>
+  <div class="ctoast"></div>
+  <div class="row promo hidden"><button class="btn" data-p="q">♕</button><button class="btn" data-p="r">♖</button><button class="btn" data-p="b">♗</button><button class="btn" data-p="n">♘</button></div>
+  <div class="row flagmenu hidden"><button class="btn red resign">Resign</button><button class="btn offer">Offer draw</button><button class="btn close">✕</button></div>
+  <div class="row selrow hidden"><span class="who">🎲 Tap pieces for the dice card</span><button class="btn gold seldone">Done</button></div>
+  <div class="row setuprow hidden"><button class="btn tool" data-tool="wall">🧱 Wall</button><button class="btn tool" data-tool="piece">⭐ Piece</button><button class="btn team">⬜ White</button><button class="btn tool" data-tool="erase">🗑️ Erase</button><button class="btn make">+ Make</button><button class="btn gold done">✓ Done</button></div>
+  <div class="row drawask hidden"><span class="who">Draw?</span><button class="btn gold yes">✓ Yes</button><button class="btn no">✗ No</button></div>
+</div></div>
+
+<button id="gear" title="Settings">⚙</button>
+<button id="homeBtn" class="hidden" title="Bon's Games" aria-label="Bon's Games">🏠</button>
+<div id="ver">v13f</div>
+<div id="leavePop" class="hidden"></div>
+<div id="promoList" class="hidden"><div class="pl-card"><div class="pl-title">Your pawn made it! Pick a piece</div><div class="pl-opts"></div></div></div>
+
+<div id="sheet" class="hidden"><div class="card">
+  <h2>⚙ Settings</h2>
+  <div class="note">Your choices are saved automatically.</div>
+  <div class="grp">🎮 Game mode</div>
+  <div class="opts" data-k="ability"><button class="opt" data-v="off">Normal — no abilities</button><button class="opt" data-v="on">Abilities — with cards</button></div>
+  <div class="grp">Board</div>
+  <div class="opts" data-k="board"><button class="opt" data-v="flat">Flat — like chess.com</button><button class="opt" data-v="tiltTurn">3D tilted — turns to each player (warrior pieces)</button></div>
+  <div class="grp">Fighters</div>
+  <div class="opts" data-k="art"><button class="opt" data-v="paint">Drawn by ChatGPT</button></div>
+  <div class="grp">Battle length</div>
+  <div class="opts" data-k="battleLen"><button class="opt" data-v="long">Long — blocks back and forth</button><button class="opt" data-v="short">Short — one round</button></div>
+  <div class="grp">Close-up</div>
+  <div class="opts" data-k="cutscene"><button class="opt" data-v="toward">Faces the player who captured</button><button class="opt" data-v="side">Side view</button></div>
+  <div class="grp">🎲 Dice card</div>
+  <div class="opts" data-k="dice"><button class="opt" data-v="off">Off</button><button class="opt" data-v="all">All — every battle</button><button class="opt" data-v="select">Select — pick pieces…</button></div>
+  <div class="grp">Sound</div>
+  <div class="opts" data-k="sound"><button class="opt" data-v="on">On</button><button class="opt" data-v="off">Off</button></div>
+  <div class="acts"><button class="btn" id="sNew">New game</button><button class="btn" id="sClose">Close</button></div>
+  <div class="grp">🧱 Walls + your own pieces</div>
+  <div class="acts" style="margin-top:6px"><button class="btn gold" id="sSetup">🧱 Set up board</button><button class="btn" id="sMake">⭐ Make a piece</button></div>
+</div></div>
+
+<div id="maker" class="hidden"><div class="card">
+  <h2>⭐ Make a Bon piece</h2>
+  <div class="note">↑ = toward the enemy. Tap a square: <b style="color:#7fe08a">green</b> = can MOVE there · <b style="color:#ff7b7b">red</b> = can ATTACK there. Tap a square next to the piece again → it keeps going (∞).</div>
+  <div class="mk-top"><input id="mkName" maxlength="14" value="Bon 1" aria-label="name"><div class="mk-emojis"></div></div>
+  <div class="mk-grids">
+    <div><div class="grp">Moves</div><div class="grid5" data-g="move"></div></div>
+    <div><div class="grp">Attacks</div><div class="grid5" data-g="attack"></div></div>
+  </div>
+  <div class="opts" style="margin-top:10px"><button class="opt" data-pre="ps">Move straight · attack diagonal</button><button class="opt" data-pre="rook">Like a rook</button><button class="opt" data-pre="knight">Like a knight</button><button class="opt" data-pre="clear">Clear</button></div>
+  <div class="acts"><button class="btn gold" id="mkSave">Save piece</button><button class="btn" id="mkCancel">Cancel</button></div>
+</div></div>
+
+
+<script src="lib/three.min.js"></script>
+<script src="lib/pp/BufferGeometryUtils.js"></script>
+<script src="lib/pp/CopyShader.js"></script>
+<script src="lib/pp/LuminosityHighPassShader.js"></script>
+<script src="lib/pp/EffectComposer.js"></script>
+<script src="lib/pp/RenderPass.js"></script>
+<script src="lib/pp/ShaderPass.js"></script>
+<script src="lib/pp/UnrealBloomPass.js"></script>
+<script src="assets/arena_tex.js"></script>
+<script src="assets/tex.js"></script>
+<script src="assets/sounds.js"></script>
+<script src="assets/icons.js"></script>
+<script src="chess_core.js"></script>
+<script src="assets/knight_tex.js"></script>
+<script src="chess_knights.js"></script>
+<script src="assets/spr_kn.js"></script>
+<script>/* ?stress (11-25): chép tranh Vua/Mã/Tốt sang Hậu/Xe/Tượng → dịch sẵn nạp 12 bộ tranh như khi vẽ xong hết, để thử bộ nhớ iPad thật
+   TRƯỚC khi vẽ thêm quân. Không có ?stress thì không đụng gì. Nhãn góc màn: "thử 12 bộ tranh…" → "✓ đã nạp xong" khi dịch sẵn xong.
+   Bản 9: chỉ chép vào bộ CHƯA có tranh thật (Xe đã có tranh → giữ nguyên; bản 8b chép đè → mở ?stress là mất tranh Xe). */
+if (/[?&]stress\b/.test(location.search) && window.CHESS_SPR) {
+  const S = CHESS_SPR.sets, v = document.getElementById('ver');
+  for (const [to, from] of [['q', 'k'], ['r', 'n'], ['b', 'p']]) for (const c of ['w', 'b']) if (!S[to + '_' + c]) S[to + '_' + c] = Object.assign({}, S[from + '_' + c]);
+  v.textContent += ' · testing 12 art sets…';
+  const t = setInterval(() => { if (window.__chess && __chess.view && __chess.view.warmed) { v.textContent = v.textContent.replace('…', ' ✓ all loaded'); clearInterval(t); } }, 500);
+}</script>
+<script src="chess_view.js"></script>
+<script src="chess_app.js"></script>
+</body>
+</html>
