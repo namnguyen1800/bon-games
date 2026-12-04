@@ -2300,7 +2300,11 @@
         const st = new T.LineSegments(lg, streaks.material); st.frustumCulled = false;
         const dW = makeDie('w', ARENA_K), dB = makeDie('b', ARENA_K);   // makeDie tự gắn vào fxGrp (đang nằm trong đấu trường)
         dW.position.set(-0.5, 0.3, 1); dB.position.set(0.5, 0.3, 1);
-        return [fl, ring, st, dW, dB];
+        // 12-04 (bản 13e): kiểu chết bốc ngẫu nhiên → «vỡ tan» thành chuyện thường. Đo 12-04 (scratchpad probe_death.py, Chromium bàn
+        // phẳng + nghiêng, WebKit bàn phẳng): chưa dịch sẵn mảnh vỡ → trận vỡ tan đầu tiên dịch thêm 1 chương trình (MeshStandardMaterial)
+        // GIỮA trận; 'topple' / 'bow' 0. (probe_compile cũ chỉ đo Vua đánh Mã = luôn chém đôi → không bao giờ tới kiểu chết.)
+        const sd = new T.Mesh(new T.TetrahedronGeometry(0.06), shardMat(0xc8ccd6)); sd.castShadow = true; sd.frustumCulled = false; sd.position.set(0, 1, 0.5);
+        return [fl, ring, st, dW, dB, sd];
       });
       return S;
     }
@@ -2674,6 +2678,8 @@
     }
 
     /* ---------- diễn: chết ---------- */
+    // mảnh vỡ «vỡ tan» của chiến binh tranh — dùng chung cho die() và bước dịch sẵn (warmSteps) để 2 chỗ không lệch nhau
+    function shardMat(col) { const m = new T.MeshStandardMaterial({ color: col, roughness: 0.4, metalness: 0.6 }); m.transparent = true; return m; }
     async function die(M, attackerPos, deathType) {
       M.busy = true;
       const SS = sprOf(M);
@@ -2696,7 +2702,7 @@
           let fm;
           if (sprOf(M)) {                    // chiến binh tranh: mảnh vỡ theo bảng màu giáp trong tranh (không dán cả tấm ảnh lên mảnh)
             const pal = M.c === 'w' ? [0xc8ccd6, 0xa9b0bf, 0xd4a640, 0x2a3f9a] : [0x2b2a2e, 0x3a3236, 0x8a1c24, 0xc08a34];
-            fm = new T.MeshStandardMaterial({ color: pal[(Math.random() * pal.length) | 0], roughness: 0.4, metalness: 0.6 });
+            fm = shardMat(pal[(Math.random() * pal.length) | 0]);
           } else if (sm.vertexColors) {          // chiến binh gộp màu theo đỉnh → mảnh vỡ lấy màu áo / da / viền của đúng bên
             const P = WPAL[M.c], pal = [P.cloth, P.cloth, P.cloth2, P.skin, P.trim, P.metal];
             fm = new T.MeshStandardMaterial({ color: pal[(Math.random() * pal.length) | 0], roughness: 0.5 });
@@ -2770,15 +2776,19 @@
         await tween(0.5, k => { puff.scale.setScalar((0.4 + k * 1.3) * SK); puff.material.opacity = 1 - k * 0.9; M.root.scale.copy(s0).multiplyScalar(Math.max(0.001, 1 - k * 1.6)); }, EASE.out);
         fxGrp.remove(puff); M.root.visible = false;
       } else {                                  // 'bow' — cúi chào rồi bay về hộp
-        const yaw0 = M.root.rotation.y;
-        await turnTo(M, yawTo(pos, attackerPos), 0.15);
-        for (let i = 0; i < 2; i++) { await lean(M, 0.42, 0.18); await lean(M, 0, 0.16); }
+        // 12-04 (bản 13e, kiểu chết giờ bốc ngẫu nhiên): chiến binh TRANH không xoay quanh trục đứng — tấm tranh phẳng xoay = thấy cạnh
+        // như một sợi chỉ (ảnh chụp 12-04, khung 0,2 giây + 2 lần lúc quay vòng bay về hộp). Tranh: đứng thủ thế → cúi chào bằng nghiêng
+        // TRONG mặt tranh (lean 1,9 ≈ 0,42 rad như bản 3D) → bay về hộp xoay vòng trong mặt tranh. Giống cách làm 'topple' tranh 11-23.
+        const tr = !!sprOf(M), yaw0 = M.root.rotation.y;
+        if (tr) await sprPose(M, 'stance', 0.1); else await turnTo(M, yawTo(pos, attackerPos), 0.15);
+        for (let i = 0; i < 2; i++) { await lean(M, tr ? 1.9 : 0.42, 0.18); await lean(M, 0, 0.16); }
         sfx('fly', 0.8);
         const boxX = (M.c === 'w' ? 1 : -1) * 5.4, boxZ = (M.c === 'w' ? 1 : -1) * 3.6;
-        const p0 = M.root.position.clone(), p1 = new T.Vector3(boxX, 0.4, boxZ);
+        const p0 = M.root.position.clone(), p1 = new T.Vector3(boxX, 0.4, boxZ), z0 = M.pivot.rotation.z, spin = tr ? -(M.spr.want || 1) : 0;
         await tween(0.9, k => {
           M.root.position.lerpVectors(p0, p1, k); M.root.position.y = TOP + Math.sin(k * Math.PI) * 1.6 + k * 0.4;
-          M.root.scale.setScalar(1 - k * 0.55); M.root.rotation.y = yaw0 + k * Math.PI * 2;
+          M.root.scale.setScalar(1 - k * 0.55);
+          if (tr) M.pivot.rotation.z = z0 + spin * k * Math.PI * 2; else M.root.rotation.y = yaw0 + k * Math.PI * 2;
           if (Math.random() < 0.6) burst(M.root.position.clone().setY(M.root.position.y + 0.4), 2, 0xfff1a8, 0.3);
         }, EASE.io);
         M.root.visible = false;
@@ -2811,6 +2821,10 @@
     // 12-01 Nam chọn (popup "Đòn kết Tượng", trang TUONG_DON_KET.html): Tượng cũng bốc ngẫu nhiên — thúc quả cầu vào ngực (cùn) hoặc quét gậy làm đôi
     const FIN_Q = (/[?&]fin=(stab|split)\b/.exec(location.search) || [])[1] || null;
     const finFor = w => FIN_Q || (w.t === 'p' || w.t === 'r' || w.t === 'q' || w.t === 'b' ? (Math.random() < 0.5 ? 'stab' : 'split') : 'split');
+    // 12-04 (bản 13e) Nam: «when a piece loss: random, ko cần chọn, mặc định random 1 trong 3 cái này» → cfg.death 'random' = mỗi trận
+    // bốc 1 trong 3 kiểu chết, 1 lần/trận trước khi gọi die(). 'shatter' | 'topple' | 'bow' = ép 1 kiểu (bộ thử, setOpt).
+    const DEATHS = ['shatter', 'topple', 'bow'];
+    const deathFor = () => cfg.death === 'random' ? DEATHS[(Math.random() * DEATHS.length) | 0] : cfg.death;
     // 11-25 khuya (bản 9): vũ khí CÙN (búa Xe) — đòn kết 'stab' = THÚC búa: đầu búa dừng ở mặt ngực và vẽ TRÊN người thua. Đường giáo/kiếm
     // (người thua vẽ đè lên vũ khí + mũi vào quá ngực 16 cm cho "lút vào người") làm đầu búa BIẾN MẤT trong ngực (soi khung quay 11-25)
     // 12-01 (bản 12): QUẢ CẦU trên gậy ngắn của Tượng (chiến pháp sư trùm mũ) cũng là vũ khí cùn → thúc cầu dừng ở mặt ngực như búa Xe
@@ -2896,7 +2910,8 @@
       const hitEv = follow.find(e => e.type === 'hit');
       const bounceEv = follow.find(e => e.type === 'bounce');
       if (dieEv && cut.arena) camAim(0.96, 0, 1.08, 0.15, 1.0);   // mẫu "mượt hơn": máy lùi ra từ từ trong lúc con thua gục
-      if (dieEv) await die(dieEv.id === A.id ? A : D, (dieEv.id === A.id ? D : A).root.position.clone(), cfg.death);
+      arena.death = dieEv ? deathFor() : null;                   // bộ thử đọc kiểu chết vừa bốc (debug.arena.death)
+      if (dieEv) await die(dieEv.id === A.id ? A : D, (dieEv.id === A.id ? D : A).root.position.clone(), arena.death);
       else if (hitEv) await hurt(hitEv.id === A.id ? A : D);
       else if (bounceEv) { sfx('punch', 0.8); await lean(A, -0.5, 0.15); await lean(A, 0, 0.2); }
       // về lại bàn cờ: con chết biến mất, con thắng vào ô
@@ -3055,6 +3070,7 @@
         meshes, scene, renderer: R, boardCam, cut, tweens, arena, wallGrp, iconBadgeGrp, warm,
         onB, PP, sprUni,           // mẫu đánh trên bàn 11-29 (tools/test_tren_ban.py)
         finFor,                    // 11-25 luật đòn kết theo con thắng — bộ thử lấy mẫu: Tốt, Xe, Hậu, Tượng bốc ngẫu nhiên đâm(thúc)/chém đôi, Vua/Mã chém đôi
+        deathFor,                  // 12-04 kiểu chết mỗi trận (cfg.death 'random' → bốc 1 trong 3) — tools/test_mode_game.py lấy mẫu
         // bộ thử chụp ảnh: dựng 2 chiến binh đứng yên trong đấu trường (không diễn trận) — tools/look_knights.py
         showArena(ta, td, ca, cb) { buildArena(); for (const f of arena.fighters.slice()) arena.scene.remove(f.root); arena.fighters = []; ca = ca || 'w'; cb = cb || 'b'; const gap = arenaGap(ta, td, ca, cb); const A = fighterFrom({ t: ta, c: ca, id: -11 }, -gap), D = fighterFrom({ t: td, c: cb, id: -12 }, gap); enterArena(ca); return { A, D }; },
         // chiến binh tranh (11-23): đặt ngay một dáng · đọc dáng/lật/vị trí · bật sổ ghi đổi dáng (bộ thử) · chỉnh mức bù màu (đo ảnh)
