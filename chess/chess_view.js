@@ -741,6 +741,7 @@
         let m = meshes.get(p.id);
         if (m && (m.t !== p.t || m.c !== p.c || m.defKey !== (p.def ? p.def.emoji + '|' + (p.def.friend || '') : ''))) { removePiece(p.id); m = null; }
         if (!m) m = makePiece(p);
+        m.def = p.def;                    // 13i: giữ hình cũ (cùng mặt / emoji) nhưng lấy def MỚI — đổi tên chiến binh rồi ✓ Done ngay thì trận phải hiện tên mới (đo: hiện tên cũ)
         m.root.position.copy(sqV(s));
         m.root.rotation.set(0, facing(p.c), 0);
         m.root.scale.set(1, 1, 1); m.root.visible = true;
@@ -1548,6 +1549,50 @@
       arena.fighters.push(f);
       return f;
     }
+    /* ---------- BẢNG TÊN TRÊN ĐẦU LÚC ĐÁNH (Nam 12-04 khuya, popup «Tên quân» → «Hiện tên lúc 2 con đánh nhau») ----------
+       Quân thường = tên loại (King, Queen…); quân Bon tự chế = tên Bon đặt (đổi trong Set up board). Tấm phẳng quay về máy quay, đứng trên
+       đỉnh hình con của nó (ngang = ngực tranh / giữa người), là con của root → đi theo con đó, hiện cùng lúc con đó biến hình. Vật liệu =
+       sprMat như tranh → CÙNG chương trình vẽ đã dịch sẵn (trận đầu không khựng). Con thua: bảng tên mờ đi lúc bắt đầu gục (die). */
+    const TAG_NAME = { p: 'Pawn', n: 'Knight', b: 'Bishop', r: 'Rook', q: 'Queen', k: 'King' };
+    const TAG_H = 0.24, TAG_GAP = 0.08;
+    const tagTexC = {};
+    function tagTex(text, c) {                // ảnh bảng tên: nền tối, viền màu đội (Trắng vàng · Đen đỏ), chữ trắng viền đen — 1 ảnh / tên / màu
+      const key = c + '|' + text;
+      if (tagTexC[key]) return tagTexC[key];
+      const H = 96, pad = 30, font = '800 56px "Trebuchet MS","Segoe UI",system-ui,sans-serif';
+      const cv = document.createElement('canvas'); let g = cv.getContext('2d');
+      g.font = font;
+      const w = Math.ceil(Math.max(g.measureText(text).width + pad * 2, H * 1.6));
+      cv.width = w; cv.height = H; g = cv.getContext('2d');
+      const lw = 6, r = H * 0.42 - lw, x0 = lw / 2, y0 = lw / 2, x1 = w - lw / 2, y1 = H - lw / 2;
+      g.beginPath(); g.moveTo(x0 + r, y0); g.arcTo(x1, y0, x1, y1, r); g.arcTo(x1, y1, x0, y1, r); g.arcTo(x0, y1, x0, y0, r); g.arcTo(x0, y0, x1, y0, r); g.closePath();
+      g.fillStyle = 'rgba(16,12,10,0.84)'; g.fill();
+      g.lineWidth = lw; g.strokeStyle = c === 'w' ? '#ffd36a' : '#ff6a52'; g.stroke();
+      g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+      g.lineWidth = 8; g.strokeStyle = 'rgba(0,0,0,0.9)'; g.strokeText(text, w / 2, H / 2 + 3);
+      g.fillStyle = '#ffffff'; g.fillText(text, w / 2, H / 2 + 3);
+      const tex = new T.CanvasTexture(cv); tex.encoding = T.sRGBEncoding; tex.generateMipmaps = false; tex.minFilter = T.LinearFilter;
+      return (tagTexC[key] = { tex, aspect: w / H });
+    }
+    function addTag(f) {
+      const text = f.t === 'x' ? String((f.def && f.def.name) || 'Bon piece') : TAG_NAME[f.t];
+      if (!text) return;
+      const { tex, aspect } = tagTex(text, f.c);
+      const m = new T.Mesh(new T.PlaneGeometry(TAG_H * aspect, TAG_H), sprMat(tex));
+      m.renderOrder = 3; m.frustumCulled = false; m.userData.nameTag = true; m.userData.text = text;
+      f.root.updateMatrixWorld(true);
+      const box = new T.Box3();
+      f.model.traverseVisible(o => { if (o.isMesh || o.isSprite) box.expandByObject(o); });
+      let cx = f.root.position.x;
+      const S = sprOf(f);
+      if (S) { const P = S.set.poses.stance; cx += (S.mirror ? -1 : 1) * (P.chest[0] - P.bf[0]) * SPR.wpp * f.root.scale.x; }
+      const top = box.isEmpty() ? TOP + 1.6 : box.max.y;
+      m.position.copy(f.root.worldToLocal(new T.Vector3(cx, top + TAG_GAP + TAG_H / 2, f.root.position.z + 0.1)));
+      m.scale.setScalar(1 / f.root.scale.x);           // chiến binh 3D: root phóng ×ARENA_K + xoay ngang → bảng tên giữ cỡ thật, quay về máy quay
+      m.rotation.y = -f.root.rotation.y;
+      f.root.add(m); f.tag = m;
+    }
+    function fadeTag(f) { const m = f && f.tag; if (m) tween(0.3, k => { m.material.opacity = 1 - k; }, EASE.lin); }
     function frontOf(D, A) {                  // chỗ chạm trên người em: mép phía đối thủ, ngang bụng
       const F = frOf(D), s = Math.sign(A.root.position.x - D.root.position.x) || 1;
       return new T.Vector3(D.root.position.x + s * F.H * 0.26, TOP + F.H * 0.42, 0.06);
@@ -1985,7 +2030,7 @@
       } else mk(cfg.cutscene === 'side' ? 'side' : cap, { x: 0, y: 0, w: PX, h: PX });
     }
     function exitArena() {
-      for (const f of arena.fighters) { stopTrail(f); arena.scene.remove(f.root); }
+      for (const f of arena.fighters) { stopTrail(f); arena.scene.remove(f.root); if (f.tag) f.tag.geometry.dispose(); }   // bảng tên: chỉ bỏ hình, GIỮ vật liệu (dispose = xoá chương trình vẽ dùng chung với tranh → trận sau khựng)
       arena.fighters = [];
       for (const tr of trails.splice(0, trails.length)) { arena.scene.remove(tr.mesh); tr.geo.dispose(); }
       arena.scene.remove(streaks); arena.slowT = 0; arena.flashK = 0; arena.stopT = 0;
@@ -2802,6 +2847,7 @@
     function shardMat(col) { const m = new T.MeshStandardMaterial({ color: col, roughness: 0.4, metalness: 0.6 }); m.transparent = true; return m; }
     async function die(M, attackerPos, deathType) {
       M.busy = true;
+      fadeTag(M);                              // con thua: bảng tên mờ đi ngay lúc bắt đầu gục (mọi kiểu chết, cả mấy em)
       if (frOf(M)) return friendDie(M);
       if (M.def && M.def.friend) frScream(M.def.friend);   // kiểu «chiến binh đỏ, mặt em trên đầu»: vẫn hét đúng giọng em
       const SS = sprOf(M);
@@ -2979,6 +3025,7 @@
       // 11-29: đánh trên bàn → con tấn công đứng ĐÚNG phía nó tới (sideOf); chuyển cảnh (cảnh riêng) giữ con tấn công bên trái như cũ
       const aS = bm === 'arena' ? -1 : sideOf(A0, D0, A0.c);
       const A = fighterFrom(A0, aS * standOf(A0, gap)), D = fighterFrom(D0, -aS * standOf(D0, gap));
+      addTag(A); addTag(D);                    // bảng tên trên đầu (Nam 12-04 khuya) — dựng trước boardIn: lúc đó root còn đúng cỡ gốc
       enterArena(A0.c);
       const stage = A.root.position.clone(), pd = D.root.position.clone();
       const dir = pd.clone().sub(stage).setY(0).normalize(), mid = stage.clone().lerp(pd, 0.5);

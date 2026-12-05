@@ -615,11 +615,14 @@
     set.cur = Math.min(set.cur, set.boards.length - 1); set.layout = set.boards[set.cur];
     sfx('select', 0.5); rebuildSetup(); paintSetup();
   }
+  /* Tên bàn (Nam 12-04 khuya: «add able to name the board»): bàn đã đặt tên giữ tên đó; bàn chưa đặt tên vẫn tự đánh số «Board N» theo
+     thứ tự (xoá bàn trước thì lùi số như cũ). Tên lưu trong chính bàn (layout.name) → đi theo bàn khi xoá / đổi thứ tự. */
+  const bname = (B, i) => (B && B.name) || ('Board ' + (i + 1));
   function paintBoards(P) {
     $('.boards', P).classList.remove('asking');      // vẽ lại (bấm nút khác, chạm bàn…) = tắt câu hỏi xoá
     const list = $('.blist', P); list.innerHTML = '';
-    set.boards.forEach((_, i) => {
-      const b = document.createElement('button'); b.className = 'btn' + (i === set.cur ? ' on' : ''); b.textContent = 'Board ' + (i + 1);
+    set.boards.forEach((B, i) => {
+      const b = document.createElement('button'); b.className = 'btn' + (i === set.cur ? ' on' : ''); b.textContent = bname(B, i);
       b.addEventListener('click', () => useBoard(i)); list.appendChild(b);
     });
     const on = $('.on', list); list.scrollLeft = on.offsetLeft - (list.clientWidth - on.offsetWidth) / 2;
@@ -629,17 +632,19 @@
       $('.status', P).textContent = '✏️ Set up';
       P.classList.remove('turn', 'check');
       paintBoards(P);
+      $('.setuprow .erase', P).classList.toggle('on', erasing);
+      $('.setuprow .sethint', P).textContent = erasing ? 'Erasing — tap or swipe squares' : 'Tap a square to add · drag to move';
     }
   }
   function startSetup() {
-    mode = 'setup'; sel = -1;
+    mode = 'setup'; sel = -1; erasing = false;
     for (const P of [pW, pB]) { P.classList.add('setup'); $('.setuprow', P).classList.remove('hidden'); }
     rebuildSetup(); paintSetup();
   }
   function endSetup() {
     if (C.inCheck(applyLayout(C.newGame()), 'b')) { toastBoth('Black’s king is in check — move a piece first'); return; }
     if (!C.legalMoves(S).length) { toastBoth('White can’t move — change the board first'); return; }   // Trắng đi trước mà 0 nước = ván kẹt (lõi chỉ xét hết ván SAU một nước đi)
-    closePick();
+    closePick(); erasing = false;
     mode = 'play';
     for (const P of [pW, pB]) { P.classList.remove('setup'); $('.setuprow', P).classList.add('hidden'); }
     newGame();
@@ -673,7 +678,9 @@
     $('.setuprow .make', P).addEventListener('click', () => openMaker());
     $('.setuprow .done', P).addEventListener('click', endSetup);
     $('.newb', P).addEventListener('click', () => useBoard(set.boards.length));
-    $('.delb', P).addEventListener('click', () => { $('.delq', P).textContent = 'Delete Board ' + (set.cur + 1) + '?'; $('.boards', P).classList.add('asking'); });
+    $('.delb', P).addEventListener('click', () => { $('.delq', P).textContent = 'Delete ' + bname(set.layout, set.cur) + '?'; $('.boards', P).classList.add('asking'); });
+    $('.nameb', P).addEventListener('click', () => openName('Name this board', bname(set.layout, set.cur), v => { set.layout.name = v; save(); paintSetup(); }));
+    $('.setuprow .erase', P).addEventListener('click', () => { erasing = !erasing; closePick(); sfx('select', 0.4); paintSetup(); });
     $('.dyes', P).addEventListener('click', delBoard);
     $('.dno', P).addEventListener('click', () => $('.boards', P).classList.remove('asking'));
   }
@@ -694,6 +701,17 @@
     L.pieces = L.pieces.filter(p => p.sq !== sq); L.walls = L.walls.filter(q => q !== sq);
     if (pc === 'wall') L.walls.push(sq); else if (pc) L.pieces.push(Object.assign({}, pc, { sq }));
   }
+  /* ----- Erase (Nam 12-04 khuya: «thêm nút "erase", khi bấm vô nút này (chọn mode này), thì bấm vô đâu là xóa đó») -----
+     Bật Erase: chạm ô nào là xoá thứ ở ô đó (quân thường, quân tự chế, tường) — vuốt qua nhiều ô thì xoá cả đường như cục tẩy. Vua không xoá
+     (như kéo Vua ra ngoài bàn). Lúc bật: chạm không mở bảng chọn quân, kéo không dời quân. Bấm Erase lần nữa / ✓ Done / vào lại = tắt. */
+  let erasing = false;
+  function eraseAt(sq, d) {
+    if (sq < 0) return;
+    const p = pieceAt(sq);
+    if (p && p.t === 'k') { if (!d.kingSaid) { d.kingSaid = true; toastBoth('Kings can’t be erased'); } return; }
+    if (!p && !isWall(sq)) return;
+    putAt(sq, null); sfx('select', 0.4); rebuildSetup(); paintSetup();
+  }
   // ----- kéo -----
   let drag = null;
   const ghost = $('#dragGhost');
@@ -706,6 +724,7 @@
   }
   function setupDown(e, sq) {
     if (sq < 0 || (drag && !e.isPrimary)) return;      // ngón thứ hai chạm bàn lúc đang kéo (iPad nằm giữa 2 người) → bỏ qua, quân vẫn theo ngón đầu
+    if (erasing) { drag = { erase: true, id: e.pointerId, last: sq }; eraseAt(sq, drag); return; }
     drag = { sq, x: e.clientX, y: e.clientY, moved: false, id: e.pointerId, has: !!pieceAt(sq) || isWall(sq), mesh: null };
   }
   function endDrag() {
@@ -714,6 +733,12 @@
     ghost.classList.add('hidden'); view.setMarks({ sel: -1, moves: [] });
   }
   window.addEventListener('pointermove', e => {
+    if (drag && drag.erase) {                      // Erase: vuốt tới ô mới nào là xoá ô đó
+      if (e.pointerId !== drag.id || mode !== 'setup') return;
+      const t = view.pick(e.clientX, e.clientY);
+      if (t !== drag.last) { drag.last = t; eraseAt(t, drag); }
+      return;
+    }
     if (!drag || e.pointerId !== drag.id || !drag.has || mode !== 'setup') return;
     if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 10) return;
     if (!drag.moved) {
@@ -732,7 +757,7 @@
     if (!drag || e.pointerId !== drag.id) return;
     const d = drag;
     endDrag(); drag = null;
-    if (mode !== 'setup') return;
+    if (mode !== 'setup' || d.erase) return;
     if (!d.moved) { openPick(d.sq); return; }
     dropAt(d.sq, view.pick(e.clientX, e.clientY));
   });
@@ -759,7 +784,7 @@
     if (sq < 0) return;
     const p = pieceAt(sq);
     if (p && p.t === 'k') { toastBoth('Drag the king to move it'); return; }
-    pick = { sq, tab: tab || (p && p.t === 'x' ? 'special' : 'normal'), del: false, ask: null };
+    pick = { sq, tab: tab || (p && p.t === 'x' ? 'special' : 'normal'), del: false, ren: false, ask: null };
     paintPick(); pickEl.classList.remove('hidden');
     view.setMarks({ sel: sq, moves: [] });
   }
@@ -774,7 +799,13 @@
     $('.pk-title', pickEl).textContent = 'Square ' + C.sqName(sq).toUpperCase();
     for (const b of $$('.pk-tabs .opt', pickEl)) b.classList.toggle('on', b.dataset.tab === pick.tab);
     rows.innerHTML = '';
-    if (pick.ask) {                               // hỏi lại trước khi xoá hẳn 1 quân tự chế
+    if (pick.ask === 'all') {                     // Nam 12-04 khuya «remove all warriors» → popup «Xoá hết mọi con đã chế»: hỏi lại 1 lần
+      const n = set.customs.length;
+      rows.innerHTML = '<div class="pk-ask"><div class="q">' + (n === 1 ? 'Delete all warriors (1)?' : 'Delete all ' + n + ' warriors?') + '</div>' +
+        '<div class="sub">They disappear from every board.</div><div class="acts"><button class="btn gold yes">✓ Yes</button><button class="btn no">✗ No</button></div></div>';
+      $('.yes', rows).addEventListener('click', () => { delAllCustoms(); pick.ask = null; paintPick(); });
+      $('.no', rows).addEventListener('click', () => { pick.ask = null; paintPick(); });
+    } else if (pick.ask) {                        // hỏi lại trước khi xoá hẳn 1 quân tự chế
       const d = pick.ask;
       rows.innerHTML = '<div class="pk-ask"><div class="q">Delete ' + iconHTML(d, 40) + ' ' + esc(d.name) + '?</div><div class="sub">It disappears from every board.</div>' +
         '<div class="acts"><button class="btn gold yes">✓ Yes</button><button class="btn no">✗ No</button></div></div>';
@@ -791,18 +822,28 @@
         }
       } else {
         for (const d of set.customs) row.appendChild(pkBtn('<span class="tok tok-' + c + '">' + iconHTML(d, 44) + '</span>', d.name,
-          () => { if (pick.del) { pick.ask = d; paintPick(); } else place(sq, { c, t: 'x', id: d.id }); }, pick.del ? 'del' : ''));
+          () => {
+            if (pick.del) { pick.ask = d; paintPick(); }
+            else if (pick.ren) openName('Rename', d.name, v => { d.name = v; save(); rebuildSetup(); paintSetup(); }, iconHTML(d, 40),
+              () => { if (pick) { pick.ren = false; paintPick(); } });
+            else place(sq, { c, t: 'x', id: d.id });
+          }, pick.del ? 'del' : (pick.ren ? 'ren' : '')));
       }
       if (row.children.length === 1) row.insertAdjacentHTML('beforeend', '<span class="pk-none">' + (pick.tab === 'normal' ? 'All on the board — drag one off to free it' : 'No special warriors yet — make one') + '</span>');
       rows.appendChild(row);
     }
+    const noWarriors = pick.tab !== 'special' || !set.customs.length;
     $('.pk-make', pickEl).classList.toggle('hidden', pick.tab !== 'special');
-    $('.pk-del', pickEl).classList.toggle('hidden', pick.tab !== 'special' || !set.customs.length);
+    $('.pk-ren', pickEl).classList.toggle('hidden', noWarriors);
+    $('.pk-ren', pickEl).classList.toggle('on', !!pick.ren);
+    $('.pk-ren', pickEl).textContent = pick.ren ? '✗ Stop renaming' : '✏️ Rename a warrior';
+    $('.pk-del', pickEl).classList.toggle('hidden', noWarriors);
     $('.pk-del', pickEl).classList.toggle('on', !!pick.del);
     $('.pk-del', pickEl).textContent = pick.del ? '✗ Stop deleting' : '❌ Delete a warrior';
+    $('.pk-delall', pickEl).classList.toggle('hidden', noWarriors);
     $('.pk-wall', pickEl).classList.toggle('hidden', isWall(sq));
     $('.pk-remove', pickEl).classList.toggle('hidden', !p && !isWall(sq));
-    $('.pk-hint', pickEl).textContent = pick.del ? 'Tap a warrior to delete it' : '';
+    $('.pk-hint', pickEl).textContent = pick.del ? 'Tap a warrior to delete it' : (pick.ren ? 'Tap a warrior to rename it' : '');
   }
   function place(sq, pc) { putAt(sq, pc); sfx('select', 0.5); closePick(); rebuildSetup(); paintSetup(); }
   function delCustom(id) {
@@ -810,14 +851,44 @@
     for (const B of set.boards) B.pieces = B.pieces.filter(p => !(p.t === 'x' && p.id === id));
     sfx('select', 0.5); rebuildSetup(); paintSetup();
   }
-  for (const b of $$('.pk-tabs .opt', pickEl)) b.addEventListener('click', () => { pick.tab = b.dataset.tab; pick.del = false; pick.ask = null; paintPick(); });
+  function delAllCustoms() {                     // xoá hết quân tự chế: khỏi kho + khỏi MỌI bàn (Nam chọn, popup 12-04 khuya)
+    set.customs = []; curDef = 0;
+    for (const B of set.boards) B.pieces = B.pieces.filter(p => p.t !== 'x');
+    sfx('select', 0.5); rebuildSetup(); paintSetup();
+  }
+  for (const b of $$('.pk-tabs .opt', pickEl)) b.addEventListener('click', () => { pick.tab = b.dataset.tab; pick.del = pick.ren = false; pick.ask = null; paintPick(); });
   $('.pk-close', pickEl).addEventListener('click', closePick);
   $('.pk-wall', pickEl).addEventListener('click', () => place(pick.sq, 'wall'));
   $('.pk-remove', pickEl).addEventListener('click', () => place(pick.sq, null));
-  $('.pk-del', pickEl).addEventListener('click', () => { pick.del = !pick.del; pick.ask = null; paintPick(); });
+  $('.pk-del', pickEl).addEventListener('click', () => { pick.del = !pick.del; pick.ren = false; pick.ask = null; paintPick(); });
+  $('.pk-ren', pickEl).addEventListener('click', () => { pick.ren = !pick.ren; pick.del = false; pick.ask = null; paintPick(); });
+  $('.pk-delall', pickEl).addEventListener('click', () => { pick.ask = 'all'; pick.del = pick.ren = false; paintPick(); });
   $('.pk-make', pickEl).addEventListener('click', () => { pickBack = pick.sq; pickEl.classList.add('hidden'); openMaker(); });
   pickEl.addEventListener('pointerdown', ev => ev.stopPropagation());
   pickEl.addEventListener('click', ev => { if (ev.target === pickEl) closePick(); });
+
+  /* ---------- ô gõ tên (Nam 12-04 khuya: đặt tên bàn + đổi tên chiến binh) — 1 ô dùng chung, đặt ở phần TRÊN màn cho bàn phím iPad
+     không che. Để trống / Cancel / chạm nền tối = giữ tên cũ. Enter = Save. Tối đa 14 chữ như ô tên lúc chế quân. ---------- */
+  const nameEl = $('#nameBox'), nameIn = $('#nbInput');
+  let nameSave = null, nameClose = null;
+  function openName(title, value, onSave, iconH, onClose) {
+    $('.nb-title', nameEl).innerHTML = (iconH ? iconH + ' ' : '') + esc(title);
+    nameIn.value = value; nameSave = onSave; nameClose = onClose || null;
+    nameEl.classList.remove('hidden');
+    try { nameIn.focus(); nameIn.select(); } catch (e) { /* bỏ qua */ }
+  }
+  function closeName(keep) {
+    if (nameEl.classList.contains('hidden')) return;
+    const v = nameIn.value.trim().slice(0, 14), fs = nameSave, fc = nameClose;
+    nameEl.classList.add('hidden'); nameSave = nameClose = null; nameIn.blur();
+    if (keep && v && fs) fs(v);
+    if (fc) fc();
+  }
+  $('.ok', nameEl).addEventListener('click', () => closeName(true));
+  $('.no', nameEl).addEventListener('click', () => closeName(false));
+  nameIn.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); closeName(true); } else if (e.key === 'Escape') closeName(false); });
+  nameEl.addEventListener('pointerdown', ev => ev.stopPropagation());
+  nameEl.addEventListener('click', ev => { if (ev.target === nameEl) closeName(false); });
 
   /* ---------- CHẾ QUÂN: hai lưới 5×5 — xanh = đi tới được, đỏ = ăn được; ô sát quân bấm lần 2 = đi tiếp (∞) ---------- */
   const maker = $('#maker'), EMO = ['🐉', '🦖', '👾', '🤖', '🦄', '🐙', '🦈', '⭐'];
