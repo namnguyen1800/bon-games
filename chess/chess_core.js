@@ -22,6 +22,22 @@
   const SLIDE = { b: DIAG, r: ORTH, q: DIAG.concat(ORTH) };
   const PROMO = ['q', 'r', 'b', 'n'];
   const onB = (f, r) => f >= 0 && f < 8 && r >= 0 && r < 8;
+  // TƯỜNG (mẫu 12-04 tối — Nam: «all the pieces could jump over the wall, just like skip the wall square» → popup «Bỏ qua ô tường,
+  // nhảy sang ô kế»): ô tường coi như KHÔNG CÓ trên đường đi. Bước 1 ô mà trúng tường → đi tiếp sang ô kế cùng hướng. Không quân nào
+  // ĐỨNG trên tường. Mã (và bước kiểu Mã của quân tự chế) nhảy như cũ, chỉ không đáp lên tường. Xe / Tượng / Hậu vốn đã lướt qua tường.
+  function stepSkip(S, q, df, dr) {           // từ ô q đi 1 bước (df, dr), bỏ qua mọi ô tường → ô đáp, -1 = ra ngoài bàn
+    let f = q & 7, r = q >> 3;
+    do { f += df; r += dr; if (!onB(f, r)) return -1; } while (wallAt(S, r * 8 + f));
+    return r * 8 + f;
+  }
+  function landOf(S, s, df, dr) {             // ô đáp khi đi MỘT PHÁT (df, dr) từ ô s (không trượt) — đi thẳng / chéo thì ô tường không tính
+    const a = Math.abs(df), b = Math.abs(dr);
+    if (a && b && a !== b) { const f = (s & 7) + df, r = (s >> 3) + dr; return onB(f, r) && !wallAt(S, r * 8 + f) ? r * 8 + f : -1; }
+    const n = Math.max(a, b), sf = Math.sign(df), sr = Math.sign(dr);
+    let q = s;
+    for (let i = 0; i < n && q >= 0; i++) q = stepSkip(S, q, sf, sr);
+    return q;
+  }
 
   /* ---------- thẻ luật ---------- */
   function cardOf(p, kind) {
@@ -86,10 +102,13 @@
     }
     return out;
   }
+  const FRIEND_IDS = { froggy: 1, chicken: 1, babyfrog: 1, pillow: 1 };
   function normDef(d) {
     d = d || {};
-    return { id: String(d.id || 'c1').slice(0, 24), name: String(d.name || 'Bon piece').slice(0, 24), emoji: String(d.emoji || '⭐').slice(0, 8),
+    const o = { id: String(d.id || 'c1').slice(0, 24), name: String(d.name || 'Bon piece').slice(0, 24), emoji: String(d.emoji || '⭐').slice(0, 8),
       move: normSteps(d.move), attack: normSteps(d.attack) };
+    if (FRIEND_IDS[d.friend]) o.friend = d.friend;   // mẫu 12-04 tối: quân mang mặt một em (froggy / chicken / babyfrog / pillow)
+    return o;
   }
   function placePiece(S, q, t, c, def) {           // lúc xếp bàn: đặt / thay quân ở ô q
     if (wallAt(S, q)) return null;
@@ -148,17 +167,18 @@
   }
 
   /* ---------- quân này có ăn tới ô sq không (dùng cho chiếu) ---------- */
-  function pieceAttacks(B, p, from, sq) {
+  function pieceAttacks(S, p, from, sq) {
+    const B = S.board;
     const f0 = from & 7, r0 = from >> 3, f1 = sq & 7, r1 = sq >> 3;
     const df = f1 - f0, dr = r1 - r0;
     if (!df && !dr) return false;
     for (const t of moveTypes(p)) {
-      if (t === 'p') { if (dr === (p.c === 'w' ? 1 : -1) && (df === 1 || df === -1)) return true; }
+      if (t === 'p') { const dir = p.c === 'w' ? 1 : -1; if (landOf(S, from, -1, dir) === sq || landOf(S, from, 1, dir) === sq) return true; }
       else if (t === 'x') {                         // quân tự chế: chỉ ô trong danh sách ĂN mới tính là "đang chiếu"
         const sgn = p.c === 'w' ? 1 : -1;
         for (const st of (p.def && p.def.attack) || []) {
           const sdf = st[0] * sgn, sdr = st[1] * sgn;
-          if (!st[2]) { if (df === sdf && dr === sdr) return true; continue; }
+          if (!st[2]) { if (landOf(S, from, sdf, sdr) === sq) return true; continue; }
           let k;
           if (sdf) { if (df % sdf) continue; k = df / sdf; if (sdr * k !== dr) continue; }
           else { if (df || dr % sdr) continue; k = dr / sdr; }
@@ -170,7 +190,7 @@
         }
       }
       else if (t === 'n') { const a = Math.abs(df), b = Math.abs(dr); if ((a === 1 && b === 2) || (a === 2 && b === 1)) return true; }
-      else if (t === 'k') { if (Math.abs(df) <= 1 && Math.abs(dr) <= 1) return true; }
+      else if (t === 'k') { for (const [a, b] of K_OFF) if (landOf(S, from, a, b) === sq) return true; }
       else {
         const diag = Math.abs(df) === Math.abs(dr), orth = !df || !dr;
         if ((t === 'b' && !diag) || (t === 'r' && !orth) || (t === 'q' && !diag && !orth)) continue;
@@ -187,7 +207,7 @@
     const B = S.board;
     for (let s = 0; s < 64; s++) {
       const p = B[s];
-      if (p && p.c === by && !(p.frozen > 0) && pieceAttacks(B, p, s, sq)) return true;
+      if (p && p.c === by && !(p.frozen > 0) && pieceAttacks(S, p, s, sq)) return true;
     }
     return false;
   }
@@ -232,30 +252,27 @@
           if (p.t === 'p' && (to >> 3) === last) for (const pr of promos) addMove(out, seen, Object.assign({ k: 'mv', from: s, to, promo: pr }, extra));
           else addMove(out, seen, Object.assign({ k: 'mv', from: s, to }, extra));
         };
-        const r1 = r0 + dir;
-        if (r1 < 0 || r1 > 7) continue;
-        const one = r1 * 8 + f0;
-        if (!B[one] && !wallAt(S, one)) push(one, {});
-        if (r0 === start) {
-          const two = (r0 + 2 * dir) * 8 + f0;           // ô tường ở giữa: tốt đi 2 ô "lướt qua" được
-          if (!B[two] && !wallAt(S, two) && (!B[one] || jumps(p))) push(two, { dbl: true });
+        const one = landOf(S, s, 0, dir);                // tường ngay trước mặt → bỏ qua, đáp ô kế
+        if (one >= 0 && !B[one]) push(one, {});
+        if (r0 === start && one >= 0) {
+          const two = landOf(S, one, 0, dir);             // bước đôi = 2 ô KHÔNG phải tường
+          if (two >= 0 && !B[two] && (!B[one] || jumps(p))) push(two, two === s + 16 * dir ? { dbl: true } : {});   // có bỏ qua tường: không cho bắt qua đường
         }
         for (const df of [-1, 1]) {
-          const f1 = f0 + df;
-          if (f1 < 0 || f1 > 7) continue;
-          const to = r1 * 8 + f1, d = B[to];
+          const to = landOf(S, s, df, dir);
+          if (to < 0) continue;
+          const d = B[to];
           if (d) { if (capOK(d)) push(to, {}); }
-          else if (to === S.ep && !wallAt(S, to)) {
+          else if (to === S.ep && to === s + 8 * dir + df) {
             const v = B[to - 8 * dir];
             if (v && v.t === 'p' && v.c !== c && !shielded(v)) push(to, { ep: true });
           }
         }
       } else if (t === 'n' || t === 'k') {
         for (const [df, dr] of (t === 'n' ? N_OFF : K_OFF)) {
-          const f1 = f0 + df, r1 = r0 + dr;
-          if (!onB(f1, r1)) continue;
-          const to = r1 * 8 + f1, d = B[to];
-          if (wallAt(S, to)) continue;
+          const to = landOf(S, s, df, dr);              // Vua: tường bên cạnh → bước qua sang ô kế · Mã: không đáp lên tường
+          if (to < 0) continue;
+          const d = B[to];
           if (!d || capOK(d)) addMove(out, seen, { k: 'mv', from: s, to });
         }
         if (t === 'k' && p.t === 'k') genCastles(S, p, s, out);
@@ -264,6 +281,11 @@
         const walk = (list, isAtk) => {
           for (const st of list || []) {
             const df = st[0] * sgn, dr = st[1] * sgn, slide = !!st[2];
+            if (!slide) {                                    // một phát: bỏ qua ô tường như Vua / Tốt
+              const to = landOf(S, s, df, dr);
+              if (to >= 0) { const d = B[to]; if (!d) { if (!isAtk) addMove(out, seen, { k: 'mv', from: s, to }); } else if (isAtk && capOK(d)) addMove(out, seen, { k: 'mv', from: s, to }); }
+              continue;
+            }
             let f1 = f0 + df, r1 = r0 + dr;
             while (onB(f1, r1)) {
               const to = r1 * 8 + f1, d = B[to];

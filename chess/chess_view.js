@@ -103,24 +103,40 @@
     img.src = (window.CHESS_ICONS || {})[key] || '';
     ICON[key] = t; return t;
   }
-  function drawCustomShape(g, s, c, emoji) {   // quân Bon tự chế: thân ĐỎ, đế màu đội (trắng / đen), emoji Bon chọn
-    const k = s / 256;
-    g.save(); g.scale(k, k);
-    g.lineJoin = 'round'; g.lineWidth = 9; g.strokeStyle = '#111';
-    g.beginPath(); g.ellipse(128, 212, 88, 26, 0, 0, Math.PI * 2);
-    g.fillStyle = c === 'w' ? '#fafafa' : '#262626'; g.fill(); g.stroke();
-    const grd = g.createLinearGradient(60, 40, 196, 210); grd.addColorStop(0, '#ff5a63'); grd.addColorStop(1, '#b8101e');
-    g.beginPath(); g.moveTo(70, 200); g.bezierCurveTo(70, 150, 92, 132, 96, 112); g.arc(128, 92, 56, Math.PI * 0.82, Math.PI * 0.18, false);
-    g.bezierCurveTo(164, 132, 186, 150, 186, 200); g.closePath();
-    g.fillStyle = grd; g.fill(); g.stroke();
-    g.font = '86px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText(emoji || '⭐', 128, 104);
-    g.restore();
+  // mẫu 12-04 tối (Nam: «icon will appear the same on board, right now its a weird piece looking»): quân Bon tự chế = ICON của nó
+  // (emoji hoặc mặt một em) trên đĩa tròn màu đội — Trắng: đĩa kem viền nâu · Đen: đĩa nâu đen viền kem
+  function drawCustomShape(g, s, c, emoji, friend) {
+    const R = s * 0.45, cx = s / 2, cy = s / 2;
+    g.clearRect(0, 0, s, s);
+    g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2);
+    g.fillStyle = c === 'w' ? '#f6f1e6' : '#2b2521'; g.fill();
+    g.lineWidth = s * 0.05; g.strokeStyle = c === 'w' ? '#4a3a2c' : '#f0e2c8'; g.stroke();
+    const F = window.ChessFriends;
+    if (friend && F) { g.save(); g.translate(cx - R * 1.02, cy - R * 1.06); F.drawInto(g, friend, 'idle', R * 2.04); g.restore(); }
+    else {
+      g.font = Math.round(s * 0.5) + 'px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText(emoji || '⭐', cx, cy + s * 0.025);
+    }
+  }
+  const FRT = {};
+  function friendTex(id, face) {              // một em, một nét mặt → texture (vẽ lại khi hình nạp xong)
+    const k = id + '/' + face;
+    if (!FRT[k]) {
+      const F = window.ChessFriends, draw = (g, s) => { g.clearRect(0, 0, s, s); if (F) F.drawInto(g, id, face, s); };
+      const t = FRT[k] = canvasTex(256, draw);
+      if (F && !F.isReady) F.ready.then(() => { draw(t.image.getContext('2d'), 256); t.needsUpdate = true; });
+    }
+    return FRT[k];
   }
   const CUSTOM_TEX = {};
   function customTex(def, c) {
-    const key = c + '|' + (def && def.emoji);
-    if (!CUSTOM_TEX[key]) CUSTOM_TEX[key] = canvasTex(256, (g, s) => drawCustomShape(g, s, c, def && def.emoji));
+    const fr = def && def.friend, key = c + '|' + (def && def.emoji) + '|' + (fr || '');
+    if (!CUSTOM_TEX[key]) {
+      const draw = (g, s) => drawCustomShape(g, s, c, def && def.emoji, fr);
+      const t = CUSTOM_TEX[key] = canvasTex(256, draw);
+      const F = window.ChessFriends;
+      if (fr && F && !F.isReady) F.ready.then(() => { draw(t.image.getContext('2d'), 256); t.needsUpdate = true; });
+    }
     return CUSTOM_TEX[key];
   }
   let BRICK = null;
@@ -144,13 +160,13 @@
     return BRICK;
   }
   function badgeIconTex(c, t, def) {      // huy hiệu tròn to (kiểu nhìn "từ trên xuống + huy hiệu")
-    const key = 'bdg' + c + t + (def ? def.emoji : '');
+    const key = 'bdg' + c + t + (def ? def.emoji + (def.friend || '') : '');
     if (ICON[key]) return ICON[key];
     const cv = document.createElement('canvas'); cv.width = cv.height = 256;
     const g = cv.getContext('2d'), tex = new T.CanvasTexture(cv); tex.encoding = T.sRGBEncoding;
     const ring = () => { g.clearRect(0, 0, 256, 256); g.beginPath(); g.arc(128, 128, 118, 0, Math.PI * 2); g.fillStyle = t === 'x' ? '#7a0f18' : (c === 'w' ? '#1d3c6e' : '#f1e5cf'); g.fill(); g.lineWidth = 12; g.strokeStyle = '#ffcf6a'; g.stroke(); };
     ring();
-    if (t === 'x') { drawCustomShape(g, 256, c, def && def.emoji); tex.needsUpdate = true; }
+    if (t === 'x') { drawCustomShape(g, 256, c, def && def.emoji, def && def.friend); tex.needsUpdate = true; }
     else {
       const img = new Image();
       img.onload = () => { ring(); g.drawImage(img, 30, 26, 196, 196); tex.needsUpdate = true; };
@@ -646,15 +662,24 @@
     }
     const FLATGEO = (() => { const g = new T.PlaneGeometry(0.94, 0.94); g.rotateX(-Math.PI / 2); g.rotateY(Math.PI); return g; })();
     const XMAT = {};
-    function emojiSprite(def, h) {     // emoji Bon chọn, nổi trên đầu quân tự chế (kiểu 3D)
-      const sp = new T.Sprite(new T.SpriteMaterial({ map: badgeTex((def && def.emoji) || '⭐'), transparent: true, depthWrite: false }));
-      sp.scale.set(0.42, 0.42, 1); sp.position.y = h + 0.22; return sp;
+    function emojiSprite(def, h) {     // icon Bon chọn (emoji hoặc mặt em — mẫu 12-04 tối), nổi trên đầu quân tự chế (kiểu 3D)
+      const fr = def && def.friend;
+      const sp = new T.Sprite(new T.SpriteMaterial({ map: fr ? friendTex(fr, 'idle') : badgeTex((def && def.emoji) || '⭐'), transparent: true, depthWrite: false }));
+      const s = fr ? 0.62 : 0.42; sp.scale.set(s, s, 1); sp.position.y = h + (fr ? 0.3 : 0.22); return sp;
     }
     function buildModel(t, c, def) {
       if (style === 'flat') {        // hình phẳng nằm trên ô, đầu hình quay về phía địch (= xuôi với người ngồi bên đó)
         const g = new T.Group();
         const m = new T.Mesh(FLATGEO, new T.MeshBasicMaterial({ map: t === 'x' ? customTex(def, c) : iconTex(c + t), transparent: true, toneMapped: false, depthWrite: false }));
         m.position.y = 0.03; m.renderOrder = 2; m.userData.shared = true; g.add(m);
+        return { obj: g, rig: {} };
+      }
+      if (t === 'x' && def && def.friend) {   // mẫu 12-04 tối: bàn 3D — em đứng trên bàn = chính hình em (y như icon), đĩa màu đội dưới chân
+        const g = new T.Group();
+        const plate = new T.Mesh(new T.CylinderGeometry(0.36, 0.37, 0.05, 36), new T.MeshStandardMaterial({ color: c === 'w' ? 0xf4f1ea : 0x1c1a20, roughness: 0.5 }));
+        plate.position.y = 0.025; plate.receiveShadow = true; g.add(plate);
+        const sp = new T.Sprite(new T.SpriteMaterial({ map: friendTex(def.friend, 'idle'), transparent: true, depthWrite: false }));
+        sp.scale.set(0.98, 0.98, 1); sp.position.y = 0.5; g.add(sp);
         return { obj: g, rig: {} };
       }
       if (style === 'warriors') {
@@ -695,7 +720,7 @@
       pivot.add(b.obj); root.add(pivot);
       root.rotation.y = facing(p.c);
       pieceGrp.add(root);
-      const rec = { root, pivot, model: b.obj, rig: b.rig, t: p.t, c: p.c, id: p.id, def: p.def, defKey: p.def ? p.def.emoji : '', phase: Math.random() * 6 };
+      const rec = { root, pivot, model: b.obj, rig: b.rig, t: p.t, c: p.c, id: p.id, def: p.def, defKey: p.def ? p.def.emoji + '|' + (p.def.friend || '') : '', phase: Math.random() * 6 };
       meshes.set(p.id, rec);
       return rec;
     }
@@ -714,7 +739,7 @@
         if (!p) continue;
         seen.add(p.id);
         let m = meshes.get(p.id);
-        if (m && (m.t !== p.t || m.c !== p.c || m.defKey !== (p.def ? p.def.emoji : ''))) { removePiece(p.id); m = null; }
+        if (m && (m.t !== p.t || m.c !== p.c || m.defKey !== (p.def ? p.def.emoji + '|' + (p.def.friend || '') : ''))) { removePiece(p.id); m = null; }
         if (!m) m = makePiece(p);
         m.root.position.copy(sqV(s));
         m.root.rotation.set(0, facing(p.c), 0);
@@ -1389,6 +1414,7 @@
       if (arena.stopT > 0) { arena.stopT -= dt; if (speed <= 1) speed = arena.stopT > 0 ? 0.03 : (arena.slowT > 0 ? 0.32 : 1); }
     }
     function fighterFrom(src, x, opt) {
+      if (src.t === 'x' && src.def && src.def.friend && cfg.friendFight !== 'warrior') return makeFriendFighter(src, x);
       // 11-23: Vua + Mã có TRANH ChatGPT vẽ → chiến binh tranh (⚙ "Nhân vật lúc đánh nhau" = 3D thì vẫn dựng giáp code như bản 4)
       const set = !(opt && opt.art3d) && sprSetFor(src.t, src.c);
       if (set) return makeSprFighter(src, x, set);
@@ -1421,6 +1447,11 @@
       if (sa || sb) return SPR_MIX;
       const KN = window.ChessKnights; return KN && (KN.has(ta) || KN.has(tb)) ? 0.9 : 0.82;
     }
+    // 13h (12-04, Nam «sửa luôn» chỗ quân emoji bị lẹm mép khi đánh): chiến binh đỏ của quân emoji Bon tự chế là hình 3D, gốc ở GIỮA thân
+    // (tranh: gốc = gót sau, cả người vươn vào giữa) → đứng xa tâm như tranh thì đế + emoji thò ra ngoài khung 21% (đo: tools/test_friends.py).
+    // Kéo riêng nó vào gần tâm. Mấy em (tấm hình phẳng) cũng vào nhẹ: Pillow rộng, đứng 1,2 thì lúc thua dạt ra là thò mép 5%.
+    const X_STAND = 0.78, FR_STAND = 1.05;
+    function standOf(m, gap) { return m.t !== 'x' ? gap : Math.min(gap, m.def && m.def.friend && cfg.friendFight !== 'warrior' ? FR_STAND : X_STAND); }
 
     /* ---------- CHIẾN BINH TRANH (11-23 — Nam: "nhân vật quá xấu, con ngựa quá xấu, nhờ chatgpt phụ" → chọn "Dùng luôn tranh ChatGPT vẽ")
        Mỗi con = 6 tấm tranh ChatGPT vẽ (thủ thế · lấy đà · chém · đỡ · trúng đòn · gục gối), đã tách nền + chỉnh đều cỡ theo cỡ đầu
@@ -1490,6 +1521,91 @@
       sprBlade(f, 'stance');
       arena.fighters.push(f);
       return f;
+    }
+    /* ---------- MẤY EM RA ĐÁNH (mẫu 12-04 tối — Nam: «thử đưa tôi mẫu của mấy em đánh ra sao?») ----------
+       cfg.friendFight 'self' = chính em ra đánh: tấm hình ghép (friends.js) đứng quay về máy quay như chiến binh tranh, thấp hơn chiến binh.
+       Đánh = nhún → nhảy vòng cung tới → HÚC → bật về. Bị đánh = mặt hoảng + dạt ra. Thua = mặt đau + HÉT đúng giọng em (tiếng Smash),
+       chóng mặt sao quay, ngã ra, biến mất trong khói. KHÔNG chém đôi / đâm xuyên mấy em (sprStrike vốn chỉ chém đôi / đâm chiến binh tranh).
+       'warrior' = chiến binh đỏ như quân tự chế cũ, mặt em nổi trên đầu (emojiSprite). */
+    const frOf = m => (m && m.fr) ? m.fr : null;
+    const frScream = id => sfx('scream_' + id, 1, ((window.ChessFriends && ChessFriends.PITCH) || {})[id] || 1);   // chỉ mấy em hét (Nam 12-04 tối)
+    function frFace(m, face) { const F = frOf(m); if (!F || F.face === face) return; F.face = face; F.mat.map = friendTex(F.id, face); }
+    function friendH() {                      // cao ~62% chiến binh tranh (tấm thủ thế của Tốt) — em là thú bông
+      const S0 = SPR && SPR.sets && (SPR.sets.p_w || Object.values(SPR.sets)[0]), P = S0 && S0.poses && S0.poses.stance;
+      return P ? P.h * SPR.wpp * 0.62 : 1.0;
+    }
+    function makeFriendFighter(src, x) {
+      const id = src.def.friend, H = friendH();
+      const root = new T.Group(), pivot = new T.Group(), model = new T.Group();
+      const mat = sprMat(friendTex(id, 'idle'));
+      const card = new T.Mesh(new T.PlaneGeometry(H, H), mat);
+      card.position.y = H / 2; card.frustumCulled = false; card.renderOrder = 2; card.name = 'friend_' + id;
+      model.add(card); pivot.add(model); root.add(pivot);
+      root.position.set(x, TOP, 0);
+      arena.scene.add(root);
+      const f = { root, pivot, model, rig: { armR: null, armL: null, orb: null }, t: src.t, c: src.c, id: src.id, def: src.def, k: ARENA_K,
+        fr: { id, card, mat, face: 'idle', want: x < 0 ? 1 : -1, H } };
+      arena.fighters.push(f);
+      return f;
+    }
+    function frontOf(D, A) {                  // chỗ chạm trên người em: mép phía đối thủ, ngang bụng
+      const F = frOf(D), s = Math.sign(A.root.position.x - D.root.position.x) || 1;
+      return new T.Vector3(D.root.position.x + s * F.H * 0.26, TOP + F.H * 0.42, 0.06);
+    }
+    async function friendStrike(A, D, opt) {   // em ra đòn: nhún lấy đà → nhảy vòng cung tới → HÚC → bật về
+      const F = frOf(A), x0 = A.root.position.x, dS = Math.sign(D.root.position.x - x0) || 1;
+      const at = sprOf(D) ? (sprMark(D, 'chest') || contactPt(A, D)) : frOf(D) ? frontOf(D, A) : contactPt(A, D);
+      const xT = at.x - dS * F.H * 0.3;
+      if (opt.final) frFace(A, 'shock');
+      sfx('whoosh', 0.6, rnd(1.15, 1.35));
+      const guard = sprOf(D) ? sprPose(D, opt.final ? 'stance' : 'block', 0.07) : (opt.block ? shield(D, true, 0.12) : Promise.resolve());
+      await Promise.all([tween(0.12, k => A.model.scale.set(1 + 0.12 * k, 1 - 0.16 * k, 1), EASE.out), guard]);
+      await tween(0.28, k => {
+        const s = Math.sin(k * Math.PI);
+        A.root.position.x = x0 + (xT - x0) * k; A.root.position.y = TOP + s * F.H * 0.55;
+        A.model.scale.set(1.12 - 0.22 * s, 0.84 + 0.3 * s, 1);
+      }, EASE.lin);
+      A.model.scale.set(1.16, 0.84, 1);
+      if (opt.block) {
+        hitFx(A, D, false, at); sfx('punch', 0.85, rnd(1.0, 1.2));
+        if (sprOf(D)) { sprSquash(D, 0.95, 1.03); sprFlash(D, 0.45); await sprShove(D, dS, 0.05); } else await lean(D, -0.22, 0.08);
+      } else if (opt.final) {
+        hitFx(A, D, true, at); sfx('heavy', 1);
+        if (sprOf(D)) sprFlash(D, 1.1);
+      }
+      await wait(opt.final ? 0.4 : 0.05);
+      if (opt.final && sprOf(D)) sprShove(D, dS, 0.1);
+      const back = [tween(0.26, k => { A.root.position.x = xT + (x0 - xT) * k; A.root.position.y = TOP + Math.sin(k * Math.PI) * F.H * 0.22; A.model.scale.set(1.16 - 0.16 * k, 0.84 + 0.16 * k, 1); })];
+      if (opt.block) back.push(sprOf(D) ? sprPose(D, 'stance', 0.08) : Promise.all([lean(D, 0, 0.16), shield(D, false, 0.16)]));
+      if (opt.final && sprOf(D)) back.push(sprPose(D, 'hit', 0.05));
+      await Promise.all(back);
+      A.root.position.y = TOP; A.model.scale.set(1, 1, 1);
+      frFace(A, 'idle');
+    }
+    async function friendDie(M) {              // em thua: mặt đau + HÉT → chóng mặt sao quay → ngã ra → khói
+      const F = frOf(M), x0 = M.root.position.x, other = arena.fighters.find(f => f !== M);
+      const away = -(Math.sign((other ? other.root.position.x : 0) - x0) || 1);
+      frFace(M, 'ouch');
+      frScream(F.id);
+      // 13h: dạt ra ÍT (0,3 → 0,1) + lúc đổ thì chân trượt vào giữa → em nằm gọn trong khung (trước: văng ra ngoài 36–48%, đo tools/test_friends.py)
+      await tween(0.32, k => { M.root.position.x = x0 + away * F.H * 0.1 * EASE.out(k); M.root.position.y = TOP + Math.sin(k * Math.PI) * F.H * 0.18; M.pivot.rotation.z = Math.sin(k * Math.PI * 5) * 0.14; }, EASE.lin);
+      frFace(M, 'dizzy');
+      const stars = [0, 1, 2].map(() => { const s = new T.Sprite(new T.SpriteMaterial({ map: TEX.star, color: 0xffe066, transparent: true, depthWrite: false })); s.scale.setScalar(F.H * 0.16); fxGrp.add(s); return s; });
+      await tween(0.95, k => {
+        M.pivot.rotation.z = Math.sin(k * Math.PI * 4) * 0.22 * (1 - k * 0.6);
+        const h = M.root.position;
+        stars.forEach((s, i) => { const a = k * Math.PI * 4 + i * 2.094; s.position.set(h.x + Math.cos(a) * F.H * 0.3, TOP + F.H * 1.0 + Math.sin(a) * F.H * 0.05, h.z + 0.1 + Math.sin(a) * 0.1); });
+      }, EASE.lin);
+      for (const s of stars) { fxGrp.remove(s); s.material.dispose(); }
+      // nửa bề ngang hình (đo 12-04) → nâng lên cho em nằm TRÊN sàn, không chìm nửa người. Gối chóng mặt = đã xẹp bẹt sẵn → khỏi xoay (xoay là thành đứng dựng)
+      const x1 = M.root.position.x, half = { froggy: 0.29, chicken: 0.31, babyfrog: 0.28 }[F.id] || 0;
+      if (half) await tween(0.3, k => { const e = EASE.in(k); M.pivot.rotation.z = -away * 1.45 * e; M.root.position.x = x1 - away * F.H * 0.8 * e; M.root.position.y = TOP + F.H * half * e; }, EASE.lin);
+      else await tween(0.2, k => { M.root.position.y = TOP - F.H * 0.19 * EASE.in(k); }, EASE.lin);   // gối rơi bẹt xuống sàn (hình gối cách đáy tấm 0,19)
+      sfx('land', 0.6);
+      await wait(0.4);
+      burst(M.root.position.clone().add(new T.Vector3(half ? away * F.H * 0.35 : 0, F.H * (half ? 0.2 : 0.4), 0.05)), 40, 0xffffff, 0.7); sfx('poof', 0.6);
+      await tween(0.25, k => M.model.scale.setScalar(Math.max(0.001, 1 - k)));
+      M.root.visible = false; M.busy = false;
     }
     function setBladeFrom(S, c, t) {          // c = tâm vung (ngực), t = mũi kiếm — toạ độ trong nhóm tranh
       const d = t.clone().sub(c), r = d.length() || 0.01, dir = d.divideScalar(r);
@@ -2436,6 +2552,7 @@
     // chiến binh MẶC GIÁP (chess_knights.js bản 4): nghiêng = nghiêng THÂN quanh khớp chậu (bàn chân vẫn bám sàn);
     // giơ khiên / thủ = dáng "guard"; vung tay kiểu cũ = bỏ (đòn chém giáp có đường riêng: knightStrike)
     async function lean(m, ang, dur, ez) {
+      if (frOf(m)) { const z0 = m.pivot.rotation.z, z1 = -ang * 0.3 * frOf(m).want; return tween(dur, k => { m.pivot.rotation.z = z0 + (z1 - z0) * k; }, ez); }
       if (kp(m)) return poseTo(m, { lean: ang * 0.6 }, dur, ez);
       if (sprOf(m)) {                            // tranh: nghiêng TRONG mặt tranh quanh gót chân sau (âm = ngả ra sau, xa đối thủ)
         const z0 = m.pivot.rotation.z, z1 = -ang * 0.22 * m.spr.want;
@@ -2445,6 +2562,7 @@
     }
     async function armSwing(m, a1, dur) { if (kp(m) || sprOf(m) || !m.rig || !m.rig.armR) return wait(dur); const a0 = m.rig.armR.rotation.x; await tween(dur, k => { m.rig.armR.rotation.x = a0 + (a1 - a0) * k; }); }
     async function shield(m, up, dur) {
+      if (frOf(m)) { frFace(m, up ? 'shock' : 'idle'); return wait(Math.min(0.08, dur)); }
       if (sprOf(m)) return sprPose(m, up ? 'block' : 'stance', Math.min(0.08, dur));
       if (kp(m)) { const o = arena.fighters.find(f => f !== m); return up && o ? knightGuard(m, o, Math.max(0.08, dur)) : knightRest(m, Math.max(0.08, dur)); }
       if (!m.rig || !m.rig.armL) return wait(dur); const a0 = m.rig.armL.rotation.x, a1 = up ? -1.45 : -0.2; await tween(dur, k => { m.rig.armL.rotation.x = a0 + (a1 - a0) * k; });
@@ -2491,6 +2609,7 @@
     }
     // điểm chém: giữa mặt khiên (Mã) · khúc giữa lưỡi kiếm đang đỡ (Vua) · ngực con hoạt hình
     function strikePoint(A, D) {
+      if (frOf(D)) return frontOf(D, A);
       const sh = kp(D) && D.model.getObjectByName('shield');
       if (sh) { D.root.updateWorldMatrix(true, true); return sh.localToWorld(new T.Vector3(0, 0.02, 0.02)); }
       const bl = kp(D) && D.model.getObjectByName('blade');
@@ -2577,6 +2696,7 @@
     }
     async function strike(A, D, opt) {       // A ra đòn, D đỡ (opt.block) hoặc trúng (opt.final)
       opt = opt || {};
+      if (frOf(A)) return friendStrike(A, D, opt);
       if (sprOf(A)) return sprStrike(A, D, opt);
       if (kp(A)) return knightStrike(A, D, opt);
       const p0 = A.root.position.clone(), dir = D.root.position.clone().sub(p0).setY(0).normalize();
@@ -2682,6 +2802,8 @@
     function shardMat(col) { const m = new T.MeshStandardMaterial({ color: col, roughness: 0.4, metalness: 0.6 }); m.transparent = true; return m; }
     async function die(M, attackerPos, deathType) {
       M.busy = true;
+      if (frOf(M)) return friendDie(M);
+      if (M.def && M.def.friend) frScream(M.def.friend);   // kiểu «chiến binh đỏ, mặt em trên đầu»: vẫn hét đúng giọng em
       const SS = sprOf(M);
       if (SS && SS.split) {                    // mẫu 2: bị chém làm đôi — 2 mảnh tự trượt / rơi / tan (sprSplit) → xong thì ẩn, khỏi gục gối
         await SS.split; SS.split = null;
@@ -2747,11 +2869,15 @@
           await wait(0.28);
         }
         const away = pos.clone().sub(attackerPos).setY(0).normalize();
+        // 13h: chiến binh đỏ (quân emoji) ngã ra ngoài như cũ nhưng CHÂN TRƯỢT vào giữa + emoji trên đầu tắt → cả người nằm gọn trong khung
+        // (trước: 99% ở ngoài mép). Đã thử ngã chéo ra sau: đế tròn quay mặt về máy quay, che hết người như bia mộ (ảnh 12-04) → bỏ.
+        const slide = M.t === 'x' ? -0.42 : 0.08;
+        if (M.t === 'x') M.model.traverse(o => { if (o.isSprite) o.visible = false; });
         const axis = new T.Vector3(away.z, 0, -away.x);
         const q0 = M.root.quaternion.clone();
         await tween(0.42, k => {
           M.root.quaternion.copy(q0); M.root.rotateOnWorldAxis(axis, k * Math.PI / 2 * 0.98);
-          M.root.position.copy(pos).addScaledVector(away, k * 0.08);
+          M.root.position.copy(pos).addScaledVector(away, k * slide);
         }, EASE.in);
         sfx('fall', 0.9);
         await tween(0.14, k => { M.root.position.y = TOP + Math.sin(k * Math.PI) * 0.06; });
@@ -2768,6 +2894,7 @@
         const SK = M.k || 1, stars = [];
         for (let i = 0; i < 5; i++) { const s = new T.Sprite(new T.SpriteMaterial({ map: TEX.star, transparent: true, depthWrite: false })); s.scale.set(0.16 * SK, 0.16 * SK, 1); fxGrp.add(s); stars.push(s); }
         const c = M.root.position.clone(); c.y = 0.42 * SK;
+        if (M.t === 'x') c.addScaledVector(away, 0.55);   // 13h: sao + khói ở giữa người đang nằm, không ở chân
         await tween(1.1, k => { stars.forEach((s, i) => { const a = k * 9 + i * Math.PI * 2 / 5; s.position.set(c.x + Math.cos(a) * 0.25 * SK, c.y + Math.sin(k * 20 + i) * 0.03 * SK, c.z + Math.sin(a) * 0.25 * SK); }); }, EASE.lin);
         stars.forEach(s => fxGrp.remove(s));
         sfx('poof', 0.9);
@@ -2797,6 +2924,7 @@
     }
     async function hurt(M) {                   // trúng đòn nhưng còn mạng
       sfx('punch', 0.9);
+      if (frOf(M)) { frFace(M, 'ouch'); await lean(M, -0.4, 0.12); await wait(0.5); await lean(M, 0, 0.2); frFace(M, 'idle'); return; }
       if (sprOf(M)) {                             // tranh: tấm "trúng đòn" + tim bay lên, rồi về thủ thế
         const heart = new T.Sprite(new T.SpriteMaterial({ map: TEX.heart, transparent: true, depthWrite: false })); fxGrp.add(heart);
         const p = sprMark(M, 'chest') || M.root.position.clone().setY(1.1); heart.scale.set(0.42, 0.42, 1);
@@ -2813,7 +2941,7 @@
     }
 
     /* ---------- ĐẠO DIỄN CẢNH ĐÁNH NHAU ---------- */
-    let cfg = { death: 'topple', battleLen: 'long', cutscene: 'toward', fight: 'arena', art: 'paint' };   // art: 'paint' tranh ChatGPT (11-23) / '3d' giáp code (bản 4)
+    let cfg = { death: 'topple', battleLen: 'long', cutscene: 'toward', fight: 'arena', art: 'paint', friendFight: 'self' };   // art: 'paint' tranh ChatGPT (11-23) / '3d' giáp code (bản 4)
     // mẫu 2: kiểu đòn kết chết thật — Nam chọn 11-23 "Chém trúng làm đôi" → mặc định 'split'; ?fin=stab|split ép MỌI con (bộ thử / so)
     // 11-25 Nam chọn (popup "Đòn kết Tốt"): Tốt cầm giáo thắng → mỗi trận BỐC NGẪU NHIÊN đâm xuyên hoặc chém làm đôi; Vua, Mã giữ chém đôi
     // 11-25 22:44 Nam chọn (popup "Đòn kết Xe", trang XE_DON_KET.html): Xe cũng bốc ngẫu nhiên — thúc búa vào ngực hoặc quét búa làm đôi
@@ -2850,7 +2978,7 @@
       const gap = arenaGap(A0.t, D0.t, A0.c, D0.c);
       // 11-29: đánh trên bàn → con tấn công đứng ĐÚNG phía nó tới (sideOf); chuyển cảnh (cảnh riêng) giữ con tấn công bên trái như cũ
       const aS = bm === 'arena' ? -1 : sideOf(A0, D0, A0.c);
-      const A = fighterFrom(A0, aS * gap), D = fighterFrom(D0, -aS * gap);
+      const A = fighterFrom(A0, aS * standOf(A0, gap)), D = fighterFrom(D0, -aS * standOf(D0, gap));
       enterArena(A0.c);
       const stage = A.root.position.clone(), pd = D.root.position.clone();
       const dir = pd.clone().sub(stage).setY(0).normalize(), mid = stage.clone().lerp(pd, 0.5);
@@ -3026,7 +3154,7 @@
       const sd = hooks && hooks.sd != null ? hooks.sd : DSQ ? +DSQ[2] : 36;
       const hidden = [];
       for (const m of meshes.values()) { const p = m.root.position; for (const s of [sa, sd]) if (Math.abs(p.x - sqX(s)) < 0.1 && Math.abs(p.z - sqZ(s)) < 0.1 && m.root.visible) { m.root.visible = false; hidden.push(m); } }
-      const A = makePiece({ id: -1, t: ta, c: 'w' }), D = makePiece({ id: -2, t: td, c: 'b' });
+      const A = makePiece({ id: -1, t: ta, c: 'w', def: hooks && hooks.defA }), D = makePiece({ id: -2, t: td, c: 'b', def: hooks && hooks.defD });
       A.root.position.copy(sqV(sa)); D.root.position.copy(sqV(sd));
       const win = (hooks && hooks.win) || (Math.random() < 0.6 ? 'a' : 'd');   // bộ thử chụp ép bên thắng bằng hooks.win
       let rolls = [];

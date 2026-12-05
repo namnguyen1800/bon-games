@@ -26,6 +26,7 @@
   .frame { position:absolute; inset:6px; border-radius:18px; border:2px solid var(--line); background:var(--panel); transition:border-color .3s, box-shadow .3s; pointer-events:none; }
   .panel.turn .frame { border-color:var(--gold); box-shadow:0 0 26px rgba(255,207,106,.35) inset; }
   .caps { font-size:26px; letter-spacing:-2px; min-height:30px; color:var(--txt); white-space:nowrap; overflow:hidden; }
+  .caps img { margin:-6px -5px; }   /* mặt em bị ăn: tấm hình có lề trống → phóng 38px cho mặt ngang cỡ quân thường, lề âm cho hàng khỏi cao thêm */
   .dice { font-size:30px; font-weight:800; color:var(--gold); min-width:84px; text-align:center; }
   .dice.win { animation:pulse .5s ease-in-out infinite; color:#fff; text-shadow:0 0 12px var(--gold); }
   .btn { font:inherit; font-size:22px; font-weight:800; color:var(--txt); background:rgba(255,255,255,.08); border:2px solid var(--line); border-radius:16px; min-height:58px; min-width:64px; padding:0 18px; cursor:pointer; }
@@ -58,6 +59,8 @@
   .mk-emojis { display:flex; gap:6px; flex-wrap:wrap; }
   .mk-emojis button { font-size:26px; width:46px; height:46px; border-radius:12px; border:2px solid var(--line); background:rgba(255,255,255,.06); cursor:pointer; padding:0; }
   .mk-emojis button.on { border-color:var(--gold); background:rgba(255,207,106,.2); }
+  .mk-emojis button.fr img { width:40px; height:40px; display:block; margin:auto; }
+  .grid5 button.ctr img { width:40px; height:40px; display:block; margin:auto; }
   .mk-grids { display:flex; gap:18px; flex-wrap:wrap; justify-content:center; }
   .grid5 { display:grid; grid-template-columns:repeat(5, 50px); grid-template-rows:repeat(5, 50px); gap:4px; }
   .grid5 button { font:inherit; font-size:22px; font-weight:800; border-radius:10px; border:2px solid rgba(255,255,255,.12); background:rgba(255,255,255,.05); color:var(--txt); cursor:pointer; padding:0; }
@@ -80,6 +83,31 @@
   .boards.asking .delq { display:block; flex:1; min-width:0; font-size:22px; font-weight:800; color:var(--gold); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .boards.asking .dyes, .boards.asking .dno { display:inline-block; }
   .setuprow .btn.on { border-color:var(--gold); background:rgba(255,207,106,.22); }
+  .setuprow .sethint { flex:1; font-size:17px; color:var(--sub); font-weight:700; letter-spacing:.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #dragGhost { position:fixed; z-index:40; transform:translate(-50%,-62%); pointer-events:none; display:flex; align-items:center; justify-content:center; filter:drop-shadow(0 10px 14px rgba(0,0,0,.6)); }
+  #dragGhost img { width:100%; height:100%; } #dragGhost .em { font-size:54px; } #dragGhost .tok { width:92%; height:92%; }
+  .tok { display:inline-flex; align-items:center; justify-content:center; border-radius:50%; border:3px solid; }
+  .tok-w { background:#f6f1e6; border-color:#4a3a2c; } .tok-b { background:#2b2521; border-color:#f0e2c8; }
+  .tok img { width:88%; height:88%; }
+  #pickPop { position:fixed; inset:0; z-index:31; background:rgba(0,0,0,.5); display:flex; align-items:center; justify-content:center; }
+  #pickPop .card { width:min(600px,96vw); max-height:92vh; overflow:auto; background:#201a16; border:2px solid var(--line); border-radius:22px; padding:14px 16px 18px; box-shadow:0 20px 60px rgba(0,0,0,.6); }
+  .pk-head { display:flex; align-items:center; justify-content:space-between; } .pk-title { font-size:22px; font-weight:800; color:var(--gold); }
+  .pk-head .btn { min-height:46px; min-width:52px; font-size:20px; }
+  .pk-tabs { display:flex; gap:8px; margin:10px 0 6px; } .pk-tabs .opt { flex:1; font:inherit; font-size:18px; font-weight:800; color:var(--txt); background:rgba(255,255,255,.06); border:2px solid var(--line); border-radius:14px; padding:12px 8px; cursor:pointer; }
+  .pk-tabs .opt.on { border-color:var(--gold); background:rgba(255,207,106,.18); color:#fff; }
+  .pk-hint { min-height:20px; font-size:15px; color:#ff9f9f; font-weight:700; text-align:center; }
+  .pk-row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:8px 0; border-top:1px solid var(--line); }
+  .pk-side { width:64px; font-size:16px; font-weight:800; color:var(--sub); }
+  .pk-none { font-size:15px; color:var(--sub); }
+  .pk-opt { width:84px; height:96px; border-radius:14px; border:2px solid var(--line); background:rgba(255,255,255,.08); color:var(--txt); font:inherit; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; cursor:pointer; padding:2px; }
+  .pk-opt:active { transform:scale(.95); border-color:var(--gold); } .pk-opt.del { border-color:#ff7b7b; background:rgba(255,80,80,.14); }
+  .pk-opt .ic { width:52px; height:52px; display:flex; align-items:center; justify-content:center; font-size:40px; } .pk-opt .ic img { width:52px; height:52px; }
+  .pk-opt .ic .tok { width:52px; height:52px; } .pk-opt .ic .tok img { width:44px; height:44px; }
+  .pk-opt .nm { font-size:13px; font-weight:800; max-width:80px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .pk-ask { text-align:center; padding:14px 0; } .pk-ask .q { font-size:22px; font-weight:800; } .pk-ask .q img { vertical-align:middle; } .pk-ask .sub { color:var(--sub); margin:6px 0 4px; }
+  .pk-ask .acts { justify-content:center; }
+  #pickPop .acts { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; } #pickPop .acts .btn { font-size:17px; min-height:50px; padding:0 12px; }
+  #pickPop .btn.pk-del.on { background:rgba(255,80,80,.35); }
   #promoList { position:fixed; z-index:25; display:flex; align-items:center; justify-content:center; background:rgba(0,0,0,.35); border-radius:10px; }
   #promoList .pl-card { background:rgba(26,21,17,.97); border:3px solid var(--gold); border-radius:22px; padding:14px 16px 18px; box-shadow:0 18px 50px rgba(0,0,0,.6); max-width:94%; }
   #promoList .pl-title { font-size:22px; font-weight:800; color:var(--gold); text-align:center; margin-bottom:12px; }
@@ -174,7 +202,7 @@
   <div class="row promo hidden"><button class="btn" data-p="q">♛</button><button class="btn" data-p="r">♜</button><button class="btn" data-p="b">♝</button><button class="btn" data-p="n">♞</button></div>
   <div class="row flagmenu hidden"><button class="btn red resign">Resign</button><button class="btn offer">Offer draw</button><button class="btn close">✕</button></div>
   <div class="row selrow hidden"><span class="who">🎲 Tap pieces for the dice card</span><button class="btn gold seldone">Done</button></div>
-  <div class="row setuprow hidden"><button class="btn tool" data-tool="wall">🧱 Wall</button><button class="btn tool" data-tool="piece">⭐ Piece</button><button class="btn team">⬜ White</button><button class="btn tool" data-tool="erase">🗑️ Erase</button><button class="btn make">+ Make</button><button class="btn gold done">✓ Done</button></div>
+  <div class="row setuprow hidden"><span class="sethint">Tap a square to add · drag to move</span><button class="btn make">⭐ Make</button><button class="btn gold done">✓ Done</button></div>
   <div class="row drawask hidden"><span class="who">Draw?</span><button class="btn gold yes">✓ Yes</button><button class="btn no">✗ No</button></div>
 </div></div>
 <div id="boardWrap"><div id="board3d"></div></div>
@@ -190,14 +218,22 @@
   <div class="row promo hidden"><button class="btn" data-p="q">♕</button><button class="btn" data-p="r">♖</button><button class="btn" data-p="b">♗</button><button class="btn" data-p="n">♘</button></div>
   <div class="row flagmenu hidden"><button class="btn red resign">Resign</button><button class="btn offer">Offer draw</button><button class="btn close">✕</button></div>
   <div class="row selrow hidden"><span class="who">🎲 Tap pieces for the dice card</span><button class="btn gold seldone">Done</button></div>
-  <div class="row setuprow hidden"><button class="btn tool" data-tool="wall">🧱 Wall</button><button class="btn tool" data-tool="piece">⭐ Piece</button><button class="btn team">⬜ White</button><button class="btn tool" data-tool="erase">🗑️ Erase</button><button class="btn make">+ Make</button><button class="btn gold done">✓ Done</button></div>
+  <div class="row setuprow hidden"><span class="sethint">Tap a square to add · drag to move</span><button class="btn make">⭐ Make</button><button class="btn gold done">✓ Done</button></div>
   <div class="row drawask hidden"><span class="who">Draw?</span><button class="btn gold yes">✓ Yes</button><button class="btn no">✗ No</button></div>
 </div></div>
 
 <button id="gear" title="Settings">⚙</button>
 <button id="homeBtn" class="hidden" title="Bon's Games" aria-label="Bon's Games">🏠</button>
-<div id="ver">v13g</div>
+<div id="ver">v13h</div>
 <div id="leavePop" class="hidden"></div>
+<div id="dragGhost" class="hidden"></div>
+<div id="pickPop" class="hidden"><div class="card">
+  <div class="pk-head"><span class="pk-title">Square</span><button class="btn pk-close">✕</button></div>
+  <div class="pk-tabs"><button class="opt" data-tab="normal">♟ Normal pieces</button><button class="opt" data-tab="special">⭐ Special warriors</button></div>
+  <div class="pk-hint"></div>
+  <div class="pk-rows"></div>
+  <div class="acts"><button class="btn pk-make">+ Make a new one</button><button class="btn red pk-del">❌ Delete a warrior</button><button class="btn pk-wall">🧱 Wall</button><button class="btn pk-remove">🗑️ Remove</button></div>
+</div></div>
 <div id="promoList" class="hidden"><div class="pl-card"><div class="pl-title">Your pawn made it! Pick a piece</div><div class="pl-opts"></div></div></div>
 
 <div id="sheet" class="hidden"><div class="card">
@@ -244,6 +280,10 @@
 <script src="assets/arena_tex.js"></script>
 <script src="assets/tex.js"></script>
 <script src="assets/sounds.js"></script>
+<script src="assets/froggy_sprites.js"></script>
+<script src="assets/friend_sprites.js"></script>
+<script src="assets/smash_sounds.js"></script>
+<script src="friends.js"></script>
 <script src="assets/icons.js"></script>
 <script src="chess_core.js"></script>
 <script src="assets/knight_tex.js"></script>

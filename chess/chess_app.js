@@ -10,7 +10,7 @@
      style: kiểu quân khi bàn 3D. fight: 'tilt' (đánh ngay trên bàn cờ — Nam chọn kiểu B 11-29; từ bản 11 là kiểu DUY NHẤT trong ⚙, cả bàn
      phẳng lẫn bàn 3D) — 'arena' (chuyển cảnh) chỉ còn cho bộ thử (?fight= / setOpt) + đường dự phòng máy không có WebGL2.
      customs + layout: quân Bon tự chế + bàn đã xếp (tường…). */
-  const DEF = { board: 'flat', style: 'warriors', fight: 'tilt', art: 'paint', death: 'random', battleLen: 'long', cutscene: 'toward', dice: 'off', diceIds: [], sound: 'on', ability: 'off',
+  const DEF = { board: 'flat', style: 'warriors', fight: 'tilt', art: 'paint', death: 'random', battleLen: 'long', cutscene: 'toward', dice: 'off', diceIds: [], sound: 'on', ability: 'off', friendFight: 'self',
     customs: [], layout: { walls: [], pieces: [], removed: [] } };
   const set = Object.assign({}, DEF);
   try { Object.assign(set, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { /* chỗ lưu bị chặn → dùng mặc định */ }
@@ -20,6 +20,7 @@
   if (!Array.isArray(set.boards) || !set.boards.length) { set.boards = [set.layout]; set.cur = 0; }
   if (!set.boards[set.cur]) set.cur = 0;
   set.boards[set.cur] = set.layout;
+  set.boards = set.boards.map(upLayout); set.layout = set.boards[set.cur];
   // 11-30: Nam chọn kiểu B "đánh ngay trên bàn" thay chuyển cảnh. 11-30 tối (bản 11) Nam chốt: «mình muốn kiểu đánh ngay trên bàn kiểu
   // chiến binh đẹp, bỏ cái chuyển cảnh tới đấu trường» → ⚙ bỏ hàng «Lúc ăn quân» (chuyển cảnh + bàn 3D sà xuống bản 1) và nút «Chia đôi
   // màn» («Không cần, 1 màn là được»). Máy còn lưu kiểu cũ — kể cả tự chọn lại chuyển cảnh sau lần chuyển cờ tbB — về mặc định.
@@ -121,6 +122,12 @@
     if (view) view.setOrientation(orient);
   }
 
+  /* ---------- icon quân Bon tự chế (mẫu 12-04 tối): emoji, hoặc mặt một em (ảnh vẽ từ friends.js) ---------- */
+  function iconHTML(d, px) {          // esc() có sẵn bên dưới (khay thẻ) — chỉ gọi lúc chạy, sau khi cả tệp đã chạy xong
+    const F = window.ChessFriends;
+    if (d && d.friend && F && F.isReady) return '<img alt="" src="' + F.url(d.friend, 92) + '" style="width:' + px + 'px;height:' + px + 'px;vertical-align:middle">';
+    return esc((d && d.emoji) || '⭐');
+  }
   /* ---------- ván cờ ---------- */
   let S = null, sel = -1, busy = false, pendingPromo = null, mode = 'play';
   function diceGameCards() {
@@ -131,13 +138,27 @@
     if (set.dice !== 'select') return [];
     return set.diceIds.map(h => ({ home: h, cards: [{ kind: 'diceMark', emoji: '🎲' }] }));
   }
-  /* bàn đã xếp (Nam 11-21): bỏ quân · đặt quân Bon tự chế · tường. Vua không bỏ được. */
+  /* bàn đã xếp — bản 2 (mẫu 12-04 tối): danh sách ĐẦY ĐỦ quân (cả quân thường, cả Vua) + tường */
+  function startLayout() { const S0 = C.newGame(), out = { v: 2, walls: [], pieces: [] }; for (let s = 0; s < 64; s++) { const p = S0.board[s]; if (p) out.pieces.push({ sq: s, c: p.c, t: p.t }); } return out; }
+  function upLayout(L) {                        // bàn bản 1 (vào từ ván cờ thường: bỏ quân · quân tự chế · tường) → bản 2
+    if (L && L.v === 2) return L;
+    L = L || {};
+    const S0 = C.newGame(), out = { v: 2, walls: (L.walls || []).slice(), pieces: [] }, rm = new Set(L.removed || []), cus = new Map((L.pieces || []).map(p => [p.sq, p]));
+    for (let s = 0; s < 64; s++) {
+      const p = S0.board[s], cp = cus.get(s);
+      if (p && p.t === 'k') out.pieces.push({ sq: s, c: p.c, t: 'k' });
+      else if (cp) out.pieces.push({ sq: s, c: cp.c, t: 'x', id: cp.id });
+      else if (p && !rm.has(s)) out.pieces.push({ sq: s, c: p.c, t: p.t });
+    }
+    return out;
+  }
   function applyLayout(S0) {
     const L = set.layout;
-    for (const q of L.removed) { const p = S0.board[q]; if (p && p.t !== 'k') C.clearSquare(S0, q); }
+    for (let s = 0; s < 64; s++) if (S0.board[s]) C.clearSquare(S0, s);
     for (const pc of L.pieces) {
-      const def = set.customs.find(d => d.id === pc.id), cur = S0.board[pc.sq];
-      if (def && !(cur && cur.t === 'k')) C.placePiece(S0, pc.sq, 'x', pc.c, def);
+      if (pc.t !== 'x') { C.placePiece(S0, pc.sq, pc.t, pc.c); continue; }
+      const def = set.customs.find(d => d.id === pc.id);
+      if (def) C.placePiece(S0, pc.sq, 'x', pc.c, def);
     }
     for (const q of L.walls) C.setWall(S0, q, true);
     S0.customDefs = set.customs.map(C.normDef);
@@ -183,7 +204,7 @@
   let selCard = null, reviveId = null, popTimer = null;
   const popLog = [];                                   // bộ thử đọc: mỗi lần thẻ bật { key, c }
   const cardPopEl = $('#cardPop');
-  const pieceSym = p => (p.t === 'x' ? ((p.def && p.def.emoji) || '⭐') : SYM[p.c][p.t]);
+  const pieceSym = (p, px) => (p.t === 'x' ? iconHTML(p.def, px || 26) : SYM[p.c][p.t]);   // ra HTML: quân mang mặt em = ảnh mặt em
   /* bản 13 (12-03): mã khay = khoá TCARD ('shield'…). Mỗi thẻ lõi gắn lên quân mang src = mã khay → biết thẻ nào đang trên quân nào.
      12-03 tối: Nam BỎ phần tự tạo thẻ trong game («khi nào muốn tạo thẻ, tôi vô claude tạo») → thẻ mới = Claude thêm 1 mục vào TCARD + TORDER.
      Bản có hộp tự tạo cất ở .dream-loop/backup/*_v13b_backup.*. */
@@ -240,7 +261,7 @@
       if (rv) {
         pk.classList.remove('hidden');
         pk.innerHTML = reviveId == null
-          ? '<span class="t">Revive which?</span>' + S.grave[c].map(d => '<button data-id="' + d.id + '">' + pieceSym(d) + '</button>').join('') + '<button class="x">✕</button>'
+          ? '<span class="t">Revive which?</span>' + S.grave[c].map(d => '<button data-id="' + d.id + '">' + pieceSym(d, 44) + '</button>').join('') + '<button class="x">✕</button>'
           : '<span class="t">Tap a glowing square</span><button class="x">✕</button>';
         for (const b of $$('button', pk)) b.addEventListener('click', ev => { ev.stopPropagation(); pickDead(b.classList.contains('x') ? null : +b.dataset.id); });
       } else { pk.classList.add('hidden'); pk.innerHTML = ''; }
@@ -362,7 +383,7 @@
         P.classList.add('turn'); if (chk) P.classList.add('check');
       } else st.textContent = 'Waiting…';
       const opp = c === 'w' ? 'b' : 'w';
-      $('.caps', P).textContent = S.grave[opp].map(p => (p.t === 'x' ? ((p.def && p.def.emoji) || '⭐') : SYM[opp][p.t])).join('');
+      $('.caps', P).innerHTML = S.grave[opp].map(p => pieceSym(p, 38)).join('');
     }
     renderTrays();
   }
@@ -436,7 +457,7 @@
       const b = document.createElement('button');
       b.className = 'pl-opt'; b.dataset.p = m.promo;
       const cd = m.promo.indexOf('x:') === 0 ? set.customs.find(d => d.id === m.promo.slice(2)) : null;
-      const ic = cd ? '<span class="ic">' + cd.emoji + '</span>' : (ICN[c + m.promo] ? '<span class="ic"><img alt="" src="' + ICN[c + m.promo] + '"></span>' : '<span class="ic">' + (SYM[c][m.promo] || '★') + '</span>');
+      const ic = cd ? '<span class="ic">' + iconHTML(cd, 72) + '</span>' : (ICN[c + m.promo] ? '<span class="ic"><img alt="" src="' + ICN[c + m.promo] + '"></span>' : '<span class="ic">' + (SYM[c][m.promo] || '★') + '</span>');
       b.innerHTML = ic + '<span class="nm">' + (cd ? cd.name : (PNAME[m.promo] || 'Custom')) + '</span>';
       if (cd) b.style.borderColor = '#ff6b6b';
       b.addEventListener('click', ev => { ev.stopPropagation(); hidePromo(); doMove(m); });
@@ -455,7 +476,7 @@
     if (busy) return;
     const sq = view.pick(e.clientX, e.clientY);
     if (mode === 'select') { toggleDicePiece(sq); return; }
-    if (mode === 'setup') { setupTap(sq); return; }
+    if (mode === 'setup') { setupDown(e, sq); return; }
     // bản 13: đang gắn thẻ → chạm quân MÌNH để gắn / gỡ / dời; đang hồi sinh → chạm ô sáng để đặt quân
     if (mode === 'cards') {
       const p = sq >= 0 ? S.board[sq] : null;
@@ -512,7 +533,12 @@
   $('#gear').addEventListener('click', () => { if (view && view.playing) return; paintSheet(); sheet.classList.remove('hidden'); });
   $('#sClose').addEventListener('click', () => sheet.classList.add('hidden'));
   sheet.addEventListener('click', e => { if (e.target === sheet) sheet.classList.add('hidden'); });
-  $('#sNew').addEventListener('click', () => { sheet.classList.add('hidden'); newGame(); });
+  $('#sNew').addEventListener('click', () => {
+    sheet.classList.add('hidden');
+    if (mode === 'setup') { endSetup(); return; }        // đang xếp bàn → y như bấm ✓ Done (trước: ván bắt đầu mà dải nút xếp bàn còn nằm đó)
+    if (mode === 'select') endSelect();                  // đang chọn quân cho 🎲 → cũng vậy
+    newGame();
+  });
   for (const g of $$('.opts', sheet)) {
     const k = g.dataset.k;
     for (const o of $$('.opt', g)) o.addEventListener('click', () => {
@@ -520,12 +546,24 @@
       if (k === 'dice' && v === 'select') { sheet.classList.add('hidden'); startSelect(); return; }
       set[k] = v; save(); paintSheet();
       if (k === 'style' || k === 'board') applyLook();
-      else if (k === 'death' || k === 'battleLen' || k === 'cutscene' || k === 'fight' || k === 'art') view.setCfg({ [k]: v });
+      else if (k === 'death' || k === 'battleLen' || k === 'cutscene' || k === 'fight' || k === 'art' || k === 'friendFight') view.setCfg({ [k]: v });
       else if (k === 'dice') applyDiceToCurrent();
       else if (k === 'ability') applyAbility();
     });
   }
   $('#sSetup').addEventListener('click', () => { sheet.classList.add('hidden'); startSetup(); });
+  /* ---------- trận thử mấy em — CHỈ cho bộ thử (tools/test_friends.py): __chess.setDemoFriend(id) rồi __chess.friendDemo(true|false).
+     Bản 13h (12-04): Nam chọn kiểu «Themselves» (chính em ra đánh) → bỏ phần «🐸 SAMPLE» khỏi ⚙ (nút xem thử + kiểu «chiến binh đỏ»),
+     như lần bỏ battle sample ở 13d. Thắng = em tấn công chiến binh và thắng · Thua = chiến binh tấn công em và thắng. ---------- */
+  let demoFr = 'froggy';
+  function friendDemo(win) {
+    if (!view || view.playing) return;
+    const F = window.ChessFriends, fr = F.LIST.find(x => x.id === demoFr);
+    const def = C.normDef({ id: 'demo_' + fr.id, name: fr.name, emoji: '⭐', friend: fr.id, move: [[0, 1, false]], attack: [[1, 1, false], [-1, 1, false]] });
+    const foe = ['p', 'n', 'b', 'r', 'q', 'k'][(rand() * 6) | 0];
+    sheet.classList.add('hidden');
+    return win ? view.demo('x', foe, 'show', { defA: def, win: 'a', dice: showDice }) : view.demo(foe, 'x', 'show', { defD: def, win: 'a', dice: showDice });
+  }
   $('#sMake').addEventListener('click', () => { sheet.classList.add('hidden'); openMaker(); });
 
   /* ---------- 🏠 về trang chủ Bon game (bản 13f, 12-04: cờ thành bản chính thức) ----------
@@ -564,7 +602,7 @@
     view.sync(S); view.setMarks({ sel: -1, moves: [], last: null, check: -1, chosen: [] }); save();
   }
   function useBoard(i) {                // i = boards.length → bàn mới, bắt đầu như cờ thường
-    if (i === set.boards.length) set.boards.push({ walls: [], pieces: [], removed: [] });
+    if (i === set.boards.length) set.boards.push(startLayout());
     set.cur = i; set.layout = set.boards[i];
     sfx('select', 0.5); rebuildSetup(); paintSetup();
   }
@@ -573,7 +611,7 @@
      Xoá nốt bàn cuối cùng → còn Board 1 cờ thường. Quân tự chế vẫn ở trong kho (dùng chung mọi bàn). */
   function delBoard() {
     set.boards.splice(set.cur, 1);
-    if (!set.boards.length) set.boards.push({ walls: [], pieces: [], removed: [] });
+    if (!set.boards.length) set.boards.push(startLayout());
     set.cur = Math.min(set.cur, set.boards.length - 1); set.layout = set.boards[set.cur];
     sfx('select', 0.5); rebuildSetup(); paintSetup();
   }
@@ -587,11 +625,7 @@
     const on = $('.on', list); list.scrollLeft = on.offsetLeft - (list.clientWidth - on.offsetWidth) / 2;
   }
   function paintSetup() {
-    const d = set.customs[curDef];
     for (const P of [pW, pB]) {
-      for (const b of $$('.setuprow .tool', P)) b.classList.toggle('on', b.dataset.tool === tool);
-      $('.setuprow [data-tool=piece]', P).textContent = d ? (d.emoji + ' ' + d.name) : '⭐ Piece';
-      $('.setuprow .team', P).textContent = team === 'w' ? '⬜ White' : '⬛ Black';
       $('.status', P).textContent = '✏️ Set up';
       P.classList.remove('turn', 'check');
       paintBoards(P);
@@ -603,6 +637,9 @@
     rebuildSetup(); paintSetup();
   }
   function endSetup() {
+    if (C.inCheck(applyLayout(C.newGame()), 'b')) { toastBoth('Black’s king is in check — move a piece first'); return; }
+    if (!C.legalMoves(S).length) { toastBoth('White can’t move — change the board first'); return; }   // Trắng đi trước mà 0 nước = ván kẹt (lõi chỉ xét hết ván SAU một nước đi)
+    closePick();
     mode = 'play';
     for (const P of [pW, pB]) { P.classList.remove('setup'); $('.setuprow', P).classList.add('hidden'); }
     newGame();
@@ -633,13 +670,6 @@
     rebuildSetup(); paintSetup();
   }
   for (const P of [pW, pB]) {
-    for (const b of $$('.setuprow .tool', P)) b.addEventListener('click', () => {
-      if (b.dataset.tool === 'piece' && tool === 'piece' && set.customs.length > 1) curDef = (curDef + 1) % set.customs.length;   // bấm lại = đổi quân
-      tool = b.dataset.tool;
-      if (tool === 'piece' && !set.customs.length) { openMaker(); return; }
-      paintSetup();
-    });
-    $('.setuprow .team', P).addEventListener('click', () => { team = team === 'w' ? 'b' : 'w'; paintSetup(); });
     $('.setuprow .make', P).addEventListener('click', () => openMaker());
     $('.setuprow .done', P).addEventListener('click', endSetup);
     $('.newb', P).addEventListener('click', () => useBoard(set.boards.length));
@@ -648,16 +678,157 @@
     $('.dno', P).addEventListener('click', () => $('.boards', P).classList.remove('asking'));
   }
 
+  /* ---------- XẾP BÀN KIỂU MỚI (mẫu 12-04 tối — Nam: «drag pieces around included the king» · «bấm vô cái ô trên board thì hiện ra 1 list
+     quân để mình chọn, đã place đủ thì trong list mất đi» · «special warriors không có limit» · «thêm nút xoá quân để Bon tự chọn bỏ con nào»)
+     Bàn = danh sách ĐẦY ĐỦ quân + tường (bản 2). Chạm ô → bảng chọn quân. Kéo quân / tường → dời: thả lên thứ khác = đổi chỗ, thả ra ngoài bàn
+     = bỏ (Vua chỉ dời, không bỏ). Mình tự đặt (Nam đổi được): Tốt không đứng hàng đầu / hàng cuối · Đen đang bị chiếu thì chưa cho bắt đầu. ---------- */
+  const LIMIT = { p: 8, n: 2, b: 2, r: 2, q: 1 };
+  const PNAMES = { p: 'Pawn', n: 'Knight', b: 'Bishop', r: 'Rook', q: 'Queen', k: 'King' };
+  const pieceAt = sq => set.layout.pieces.find(p => p.sq === sq) || null;
+  const isWall = sq => set.layout.walls.indexOf(sq) >= 0;
+  const countOf = (c, t, skip) => set.layout.pieces.filter(p => p.c === c && p.t === t && p.sq !== skip).length;
+  const backRank = sq => (sq >> 3) === 0 || (sq >> 3) === 7;
+  const toastBoth = m => { ctoast('w', m); ctoast('b', m); };
+  function putAt(sq, pc) {                       // đặt quân / tường vào ô sq (bỏ thứ đang ở đó); pc = null → để trống
+    const L = set.layout;
+    L.pieces = L.pieces.filter(p => p.sq !== sq); L.walls = L.walls.filter(q => q !== sq);
+    if (pc === 'wall') L.walls.push(sq); else if (pc) L.pieces.push(Object.assign({}, pc, { sq }));
+  }
+  // ----- kéo -----
+  let drag = null;
+  const ghost = $('#dragGhost');
+  function ghostHTML(sq) {
+    const p = pieceAt(sq);
+    if (!p) return '<span class="em">🧱</span>';
+    if (p.t === 'x') { const d = set.customs.find(x => x.id === p.id); return '<span class="tok tok-' + p.c + '">' + iconHTML(d, 64) + '</span>'; }
+    const src = (window.CHESS_ICONS || {})[p.c + p.t];
+    return src ? '<img alt="" src="' + src + '">' : '<span class="em">' + SYM[p.c][p.t] + '</span>';
+  }
+  function setupDown(e, sq) {
+    if (sq < 0 || (drag && !e.isPrimary)) return;      // ngón thứ hai chạm bàn lúc đang kéo (iPad nằm giữa 2 người) → bỏ qua, quân vẫn theo ngón đầu
+    drag = { sq, x: e.clientX, y: e.clientY, moved: false, id: e.pointerId, has: !!pieceAt(sq) || isWall(sq), mesh: null };
+  }
+  function endDrag() {
+    if (!drag) return;
+    if (drag.mesh) drag.mesh.root.visible = true;
+    ghost.classList.add('hidden'); view.setMarks({ sel: -1, moves: [] });
+  }
+  window.addEventListener('pointermove', e => {
+    if (!drag || e.pointerId !== drag.id || !drag.has || mode !== 'setup') return;
+    if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 10) return;
+    if (!drag.moved) {
+      drag.moved = true;
+      ghost.innerHTML = ghostHTML(drag.sq);
+      const w = Math.round(parseFloat(wrap.style.width) / 8 * 1.15); ghost.style.width = ghost.style.height = w + 'px';
+      ghost.classList.remove('hidden');
+      const pc = S.board[drag.sq], m = pc && view.debug.meshes.get(pc.id);      // quân đang kéo: ẩn ở ô cũ, chỉ còn hình bay theo ngón
+      if (m) { m.root.visible = false; drag.mesh = m; }
+    }
+    ghost.style.left = e.clientX + 'px'; ghost.style.top = e.clientY + 'px';
+    const t = view.pick(e.clientX, e.clientY);
+    view.setMarks({ sel: t, moves: [] });
+  });
+  window.addEventListener('pointerup', e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const d = drag;
+    endDrag(); drag = null;
+    if (mode !== 'setup') return;
+    if (!d.moved) { openPick(d.sq); return; }
+    dropAt(d.sq, view.pick(e.clientX, e.clientY));
+  });
+  window.addEventListener('pointercancel', () => { endDrag(); drag = null; });
+  function dropAt(from, to) {
+    const a = pieceAt(from), aw = isWall(from);
+    if (to === from) { rebuildSetup(); return; }
+    if (to < 0) {                                  // thả ra ngoài bàn = bỏ
+      if (a && a.t === 'k') { toastBoth('Kings stay on the board — drag to move'); rebuildSetup(); return; }
+      putAt(from, null);
+    } else {
+      const b = pieceAt(to), bw = isWall(to);
+      if ((a && a.t === 'p' && backRank(to)) || (b && b.t === 'p' && backRank(from))) { toastBoth('Pawns can’t stand on the first or last row'); rebuildSetup(); return; }
+      putAt(from, null); putAt(to, null);
+      putAt(to, aw ? 'wall' : a);
+      if (b || bw) putAt(from, bw ? 'wall' : b);     // thả lên quân / tường khác = đổi chỗ
+    }
+    sfx('move', 0.7); rebuildSetup(); paintSetup();
+  }
+  // ----- bảng chọn quân -----
+  const pickEl = $('#pickPop');
+  let pick = null, pickBack = null;              // pickBack: ô đang chọn lúc bấm «+ Make a new one» → làm xong quay lại bảng
+  function openPick(sq, tab) {
+    if (sq < 0) return;
+    const p = pieceAt(sq);
+    if (p && p.t === 'k') { toastBoth('Drag the king to move it'); return; }
+    pick = { sq, tab: tab || (p && p.t === 'x' ? 'special' : 'normal'), del: false, ask: null };
+    paintPick(); pickEl.classList.remove('hidden');
+    view.setMarks({ sel: sq, moves: [] });
+  }
+  function closePick() { pick = null; pickEl.classList.add('hidden'); view.setMarks({ sel: -1, moves: [] }); }
+  function pkBtn(icon, name, fn, cls) {
+    const b = document.createElement('button'); b.className = 'pk-opt' + (cls ? ' ' + cls : '');
+    b.innerHTML = '<span class="ic">' + icon + '</span><span class="nm">' + esc(name) + '</span>';
+    b.addEventListener('click', fn); return b;
+  }
+  function paintPick() {
+    const sq = pick.sq, p = pieceAt(sq), ICN = window.CHESS_ICONS || {}, rows = $('.pk-rows', pickEl);
+    $('.pk-title', pickEl).textContent = 'Square ' + C.sqName(sq).toUpperCase();
+    for (const b of $$('.pk-tabs .opt', pickEl)) b.classList.toggle('on', b.dataset.tab === pick.tab);
+    rows.innerHTML = '';
+    if (pick.ask) {                               // hỏi lại trước khi xoá hẳn 1 quân tự chế
+      const d = pick.ask;
+      rows.innerHTML = '<div class="pk-ask"><div class="q">Delete ' + iconHTML(d, 40) + ' ' + esc(d.name) + '?</div><div class="sub">It disappears from every board.</div>' +
+        '<div class="acts"><button class="btn gold yes">✓ Yes</button><button class="btn no">✗ No</button></div></div>';
+      $('.yes', rows).addEventListener('click', () => { delCustom(d.id); pick.ask = null; pick.del = false; paintPick(); });
+      $('.no', rows).addEventListener('click', () => { pick.ask = null; pick.del = false; paintPick(); });
+    } else for (const c of ['w', 'b']) {
+      const row = document.createElement('div'); row.className = 'pk-row';
+      row.innerHTML = '<span class="pk-side">' + (c === 'w' ? 'White' : 'Black') + '</span>';
+      if (pick.tab === 'normal') {
+        for (const t of ['q', 'r', 'b', 'n', 'p']) {
+          if (countOf(c, t, sq) >= LIMIT[t]) continue;                 // đủ số rồi → biến khỏi danh sách (Nam)
+          if (t === 'p' && backRank(sq)) continue;
+          row.appendChild(pkBtn(ICN[c + t] ? '<img alt="" src="' + ICN[c + t] + '">' : SYM[c][t], PNAMES[t], () => place(sq, { c, t })));
+        }
+      } else {
+        for (const d of set.customs) row.appendChild(pkBtn('<span class="tok tok-' + c + '">' + iconHTML(d, 44) + '</span>', d.name,
+          () => { if (pick.del) { pick.ask = d; paintPick(); } else place(sq, { c, t: 'x', id: d.id }); }, pick.del ? 'del' : ''));
+      }
+      if (row.children.length === 1) row.insertAdjacentHTML('beforeend', '<span class="pk-none">' + (pick.tab === 'normal' ? 'All on the board — drag one off to free it' : 'No special warriors yet — make one') + '</span>');
+      rows.appendChild(row);
+    }
+    $('.pk-make', pickEl).classList.toggle('hidden', pick.tab !== 'special');
+    $('.pk-del', pickEl).classList.toggle('hidden', pick.tab !== 'special' || !set.customs.length);
+    $('.pk-del', pickEl).classList.toggle('on', !!pick.del);
+    $('.pk-del', pickEl).textContent = pick.del ? '✗ Stop deleting' : '❌ Delete a warrior';
+    $('.pk-wall', pickEl).classList.toggle('hidden', isWall(sq));
+    $('.pk-remove', pickEl).classList.toggle('hidden', !p && !isWall(sq));
+    $('.pk-hint', pickEl).textContent = pick.del ? 'Tap a warrior to delete it' : '';
+  }
+  function place(sq, pc) { putAt(sq, pc); sfx('select', 0.5); closePick(); rebuildSetup(); paintSetup(); }
+  function delCustom(id) {
+    set.customs = set.customs.filter(d => d.id !== id);
+    for (const B of set.boards) B.pieces = B.pieces.filter(p => !(p.t === 'x' && p.id === id));
+    sfx('select', 0.5); rebuildSetup(); paintSetup();
+  }
+  for (const b of $$('.pk-tabs .opt', pickEl)) b.addEventListener('click', () => { pick.tab = b.dataset.tab; pick.del = false; pick.ask = null; paintPick(); });
+  $('.pk-close', pickEl).addEventListener('click', closePick);
+  $('.pk-wall', pickEl).addEventListener('click', () => place(pick.sq, 'wall'));
+  $('.pk-remove', pickEl).addEventListener('click', () => place(pick.sq, null));
+  $('.pk-del', pickEl).addEventListener('click', () => { pick.del = !pick.del; pick.ask = null; paintPick(); });
+  $('.pk-make', pickEl).addEventListener('click', () => { pickBack = pick.sq; pickEl.classList.add('hidden'); openMaker(); });
+  pickEl.addEventListener('pointerdown', ev => ev.stopPropagation());
+  pickEl.addEventListener('click', ev => { if (ev.target === pickEl) closePick(); });
+
   /* ---------- CHẾ QUÂN: hai lưới 5×5 — xanh = đi tới được, đỏ = ăn được; ô sát quân bấm lần 2 = đi tiếp (∞) ---------- */
   const maker = $('#maker'), EMO = ['🐉', '🦖', '👾', '🤖', '🦄', '🐙', '🦈', '⭐'];
   const ARW = { '0,1': '↑', '1,1': '↗', '1,0': '→', '1,-1': '↘', '0,-1': '↓', '-1,-1': '↙', '-1,0': '←', '-1,1': '↖' };
-  let mk = { emoji: '🐉', move: {}, attack: {} };
+  let mk = { emoji: '🐉', friend: null, move: {}, attack: {} };
   function paintMaker() {
-    for (const b of $$('.mk-emojis button', maker)) b.classList.toggle('on', b.textContent === mk.emoji);
+    for (const b of $$('.mk-emojis button', maker)) b.classList.toggle('on', b.dataset.friend ? b.dataset.friend === mk.friend : (!mk.friend && b.textContent === mk.emoji));
     for (const g of $$('.grid5', maker)) {
       const kind = g.dataset.g;
       for (const b of $$('button', g)) {
-        if (b.classList.contains('ctr')) { b.textContent = mk.emoji; continue; }
+        if (b.classList.contains('ctr')) { b.innerHTML = iconHTML(mk, 40); continue; }
         const key = b.dataset.d, st = mk[kind][key] || 0;
         b.classList.toggle('s1', st === 1); b.classList.toggle('s2', st === 2);
         b.textContent = st === 2 ? (ARW[key] + '∞') : (st === 1 ? (kind === 'move' ? '●' : '✕') : '');
@@ -666,7 +837,16 @@
   }
   (function buildMaker() {
     const em = $('.mk-emojis', maker);
-    for (const e of EMO) { const b = document.createElement('button'); b.textContent = e; b.addEventListener('click', () => { mk.emoji = e; paintMaker(); }); em.appendChild(b); }
+    for (const e of EMO) { const b = document.createElement('button'); b.textContent = e; b.addEventListener('click', () => { mk.emoji = e; mk.friend = null; paintMaker(); }); em.appendChild(b); }
+    // mẫu 12-04 tối (Nam: «icon mấy em để chọn khi chế quân»): mặt 4 em ngay sau các emoji; chọn em mà tên còn mặc định «Bon N» → tên em
+    const F = window.ChessFriends;
+    if (F) for (const fr of F.LIST) {
+      const b = document.createElement('button'); b.className = 'fr'; b.dataset.friend = fr.id; b.title = fr.name;
+      b.addEventListener('click', () => { mk.friend = fr.id; const nm = $('#mkName'); if (/^Bon \d+$/.test(nm.value) || F.LIST.some(x => x.name === nm.value)) nm.value = fr.name; paintMaker(); });
+      em.appendChild(b);
+    }
+    const paintFr = () => { for (const b of $$('.mk-emojis button.fr', maker)) b.innerHTML = '<img alt="" src="' + F.url(b.dataset.friend, 92) + '">'; paintMaker(); };
+    if (F) { if (F.isReady) paintFr(); else F.ready.then(paintFr); }
     for (const g of $$('.grid5', maker)) {
       for (let dr = 2; dr >= -2; dr--) for (let df = -2; df <= 2; df++) {
         const b = document.createElement('button');
@@ -689,20 +869,20 @@
   const PRE = { ps: { move: { '0,1': 1 }, attack: { '1,1': 1, '-1,1': 1 } }, rook: { move: ROOK, attack: ROOK }, knight: { move: KN, attack: KN }, clear: { move: {}, attack: {} } };
   for (const b of $$('[data-pre]', maker)) b.addEventListener('click', () => { const p = PRE[b.dataset.pre]; mk.move = Object.assign({}, p.move); mk.attack = Object.assign({}, p.attack); paintMaker(); });
   function openMaker() {
-    mk = { emoji: EMO[set.customs.length % EMO.length], move: { '0,1': 1 }, attack: { '1,1': 1, '-1,1': 1 } };   // mở ra sẵn ví dụ của anh: đi thẳng, ăn chéo
+    mk = { emoji: EMO[set.customs.length % EMO.length], friend: null, move: { '0,1': 1 }, attack: { '1,1': 1, '-1,1': 1 } };   // mở ra sẵn ví dụ của anh: đi thẳng, ăn chéo
     $('#mkName').value = 'Bon ' + (set.customs.length + 1);
     paintMaker(); maker.classList.remove('hidden');
   }
-  $('#mkCancel').addEventListener('click', () => maker.classList.add('hidden'));
+  $('#mkCancel').addEventListener('click', () => { maker.classList.add('hidden'); if (pickBack != null) { const q = pickBack; pickBack = null; openPick(q, 'special'); } });
   $('#mkSave').addEventListener('click', () => {
     const steps = o => Object.keys(o).map(k => { const [df, dr] = k.split(',').map(Number); return [df, dr, o[k] === 2]; });
-    const def = C.normDef({ id: 'c' + Date.now().toString(36), name: $('#mkName').value.trim() || 'Bon piece', emoji: mk.emoji, move: steps(mk.move), attack: steps(mk.attack) });
+    const def = C.normDef({ id: 'c' + Date.now().toString(36), name: $('#mkName').value.trim() || 'Bon piece', emoji: mk.emoji, friend: mk.friend, move: steps(mk.move), attack: steps(mk.attack) });
     if (!def.move.length && !def.attack.length) return;
-    if (set.customs.length >= 8) { const i = set.customs.findIndex(c => !set.boards.some(b => b.pieces.some(p => p.id === c.id))); if (i >= 0) set.customs.splice(i, 1); }
     set.customs.push(def);
     curDef = set.customs.length - 1; tool = 'piece'; save();
     maker.classList.add('hidden');
     if (mode === 'setup') { rebuildSetup(); paintSetup(); }
+    if (pickBack != null) { const q = pickBack; pickBack = null; openPick(q, 'special'); }
   });
   maker.addEventListener('pointerdown', ev => ev.stopPropagation());
   // 12-04 (bản 13d): Nam bỏ phần «Watch a battle / Try a battle» khỏi ⚙ → bỏ nút + 2 cài đặt demo/demoMode. Bộ thử xem trận gọi __chess.demo.
@@ -743,7 +923,7 @@
     endTurn() { return doMove({ k: 'end' }); },
     setOpt(k, v) { set[k] = v; save(); if (k === 'style' || k === 'board') applyLook(); else if (k === 'dice') applyDiceToCurrent(); else if (k === 'ability') applyAbility(); else view.setCfg({ [k]: v }); },
     get mode() { return mode; },
-    newGame, demo: (ta, td, m) => view.demo(ta, td, m, { dice: showDice }),
+    newGame, demo: (ta, td, m) => view.demo(ta, td, m, { dice: showDice }), friendDemo, get pickOpen() { return !!pick; }, get layout() { return set.layout; }, setDemoFriend: id => { demoFr = id; },
     // bản 13: thẻ luật
     cardPopLog: popLog, get selCard() { return selCard; }, tapCard, pickDead,
     holder: (c, key) => { const s = holderSq(c, key); return s >= 0 ? C.sqName(s) : null; }, reviveOn: (c, key) => reviveOn(c, key),
@@ -753,7 +933,7 @@
 
   function boot() {
     view = window.ChessView.create($('#board3d'), { sfx });
-    view.setCfg({ death: set.death, battleLen: set.battleLen, cutscene: set.cutscene, fight: set.fight, art: set.art });
+    view.setCfg({ death: set.death, battleLen: set.battleLen, cutscene: set.cutscene, fight: set.fight, art: set.art, friendFight: set.friendFight });
     applyLook();
     applyAbility();                                      // đặt lớp «noab» + layout theo mode game (S chưa có → chưa gỡ gì)
     window.addEventListener('resize', layout);
