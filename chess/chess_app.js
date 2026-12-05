@@ -16,6 +16,10 @@
   try { Object.assign(set, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { /* chỗ lưu bị chặn → dùng mặc định */ }
   if (!set.layout || !Array.isArray(set.layout.walls)) set.layout = { walls: [], pieces: [], removed: [] };
   if (!Array.isArray(set.customs)) set.customs = [];
+  /* Nhiều bàn đã xếp (Nam 12-04): set.layout = bàn ĐANG DÙNG, cũng chính là set.boards[set.cur]. Máy có sẵn 1 bàn đã xếp → thành Board 1. */
+  if (!Array.isArray(set.boards) || !set.boards.length) { set.boards = [set.layout]; set.cur = 0; }
+  if (!set.boards[set.cur]) set.cur = 0;
+  set.boards[set.cur] = set.layout;
   // 11-30: Nam chọn kiểu B "đánh ngay trên bàn" thay chuyển cảnh. 11-30 tối (bản 11) Nam chốt: «mình muốn kiểu đánh ngay trên bàn kiểu
   // chiến binh đẹp, bỏ cái chuyển cảnh tới đấu trường» → ⚙ bỏ hàng «Lúc ăn quân» (chuyển cảnh + bàn 3D sà xuống bản 1) và nút «Chia đôi
   // màn» («Không cần, 1 màn là được»). Máy còn lưu kiểu cũ — kể cả tự chọn lại chuyển cảnh sau lần chuyển cờ tbB — về mặc định.
@@ -30,7 +34,7 @@
   // → ⚙ bỏ ô «3D made with code» và cả hàng «When a piece loses»; mỗi trận tự bốc 1 trong 3 kiểu chết (chess_view.js deathFor).
   // Máy còn lưu kiểu cũ → về mặc định. setOpt vẫn ép được 3D / 1 kiểu chết cố định (bộ thử).
   set.art = DEF.art; set.death = DEF.death;
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(set)); } catch (e) { /* bỏ qua */ } };
+  const save = () => { set.boards[set.cur] = set.layout; try { localStorage.setItem(KEY, JSON.stringify(set)); } catch (e) { /* bỏ qua */ } };
   const rand = () => { try { return crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296; } catch (e) { return Math.random(); } };
 
   /* ---------- âm thanh (tiếng thật Mixkit + tiếng xúc xắc tự tạo) ---------- */
@@ -559,6 +563,29 @@
     S = applyLayout(C.newGame()); C.setupCards(S, diceBadges(), {}, diceGameCards());
     view.sync(S); view.setMarks({ sel: -1, moves: [], last: null, check: -1, chosen: [] }); save();
   }
+  function useBoard(i) {                // i = boards.length → bàn mới, bắt đầu như cờ thường
+    if (i === set.boards.length) set.boards.push({ walls: [], pieces: [], removed: [] });
+    set.cur = i; set.layout = set.boards[i];
+    sfx('select', 0.5); rebuildSetup(); paintSetup();
+  }
+  /* Xoá bàn (Nam 12-04 tối: «nhớ có nút để delete board nha, và board 2 sẽ thành board 1 sau khi xóa board 1»). Tên «Board N» = thứ tự
+     trong danh sách → các bàn sau tự lùi số. Xoá bàn ĐANG MỞ; hỏi lại ngay trong bảng vừa bấm (lỡ tay là mất bàn đã xếp).
+     Xoá nốt bàn cuối cùng → còn Board 1 cờ thường. Quân tự chế vẫn ở trong kho (dùng chung mọi bàn). */
+  function delBoard() {
+    set.boards.splice(set.cur, 1);
+    if (!set.boards.length) set.boards.push({ walls: [], pieces: [], removed: [] });
+    set.cur = Math.min(set.cur, set.boards.length - 1); set.layout = set.boards[set.cur];
+    sfx('select', 0.5); rebuildSetup(); paintSetup();
+  }
+  function paintBoards(P) {
+    $('.boards', P).classList.remove('asking');      // vẽ lại (bấm nút khác, chạm bàn…) = tắt câu hỏi xoá
+    const list = $('.blist', P); list.innerHTML = '';
+    set.boards.forEach((_, i) => {
+      const b = document.createElement('button'); b.className = 'btn' + (i === set.cur ? ' on' : ''); b.textContent = 'Board ' + (i + 1);
+      b.addEventListener('click', () => useBoard(i)); list.appendChild(b);
+    });
+    const on = $('.on', list); list.scrollLeft = on.offsetLeft - (list.clientWidth - on.offsetWidth) / 2;
+  }
   function paintSetup() {
     const d = set.customs[curDef];
     for (const P of [pW, pB]) {
@@ -567,6 +594,7 @@
       $('.setuprow .team', P).textContent = team === 'w' ? '⬜ White' : '⬛ Black';
       $('.status', P).textContent = '✏️ Set up';
       P.classList.remove('turn', 'check');
+      paintBoards(P);
     }
   }
   function startSetup() {
@@ -614,6 +642,10 @@
     $('.setuprow .team', P).addEventListener('click', () => { team = team === 'w' ? 'b' : 'w'; paintSetup(); });
     $('.setuprow .make', P).addEventListener('click', () => openMaker());
     $('.setuprow .done', P).addEventListener('click', endSetup);
+    $('.newb', P).addEventListener('click', () => useBoard(set.boards.length));
+    $('.delb', P).addEventListener('click', () => { $('.delq', P).textContent = 'Delete Board ' + (set.cur + 1) + '?'; $('.boards', P).classList.add('asking'); });
+    $('.dyes', P).addEventListener('click', delBoard);
+    $('.dno', P).addEventListener('click', () => $('.boards', P).classList.remove('asking'));
   }
 
   /* ---------- CHẾ QUÂN: hai lưới 5×5 — xanh = đi tới được, đỏ = ăn được; ô sát quân bấm lần 2 = đi tiếp (∞) ---------- */
@@ -666,7 +698,8 @@
     const steps = o => Object.keys(o).map(k => { const [df, dr] = k.split(',').map(Number); return [df, dr, o[k] === 2]; });
     const def = C.normDef({ id: 'c' + Date.now().toString(36), name: $('#mkName').value.trim() || 'Bon piece', emoji: mk.emoji, move: steps(mk.move), attack: steps(mk.attack) });
     if (!def.move.length && !def.attack.length) return;
-    set.customs.push(def); if (set.customs.length > 8) set.customs.shift();
+    if (set.customs.length >= 8) { const i = set.customs.findIndex(c => !set.boards.some(b => b.pieces.some(p => p.id === c.id))); if (i >= 0) set.customs.splice(i, 1); }
+    set.customs.push(def);
     curDef = set.customs.length - 1; tool = 'piece'; save();
     maker.classList.add('hidden');
     if (mode === 'setup') { rebuildSetup(); paintSetup(); }

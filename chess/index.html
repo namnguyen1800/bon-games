@@ -69,6 +69,16 @@
   #maker .acts { display:flex; flex-wrap:wrap; gap:10px; margin-top:16px; }
   .panel.setup .row.r2 { display:none; }
   .setuprow .btn { font-size:18px; min-height:52px; padding:0 12px; }
+  .boards { display:none; }
+  .panel.setup .boards { display:flex; flex:1; min-width:0; gap:10px; align-items:center; }
+  .panel.setup .who, .panel.setup .status, .panel.setup .dice, .panel.setup .newg, .panel.setup .endturn { display:none; }
+  .blist { position:relative; flex:1; min-width:0; display:flex; gap:8px; overflow-x:auto; touch-action:pan-x; scrollbar-width:none; }
+  .blist::-webkit-scrollbar { display:none; }
+  .boards .btn { flex:none; font-size:18px; min-height:46px; padding:0 12px; }
+  .boards .btn.on { border-color:var(--gold); background:rgba(255,207,106,.22); }
+  .boards .delq, .boards .dyes, .boards .dno, .boards.asking .blist, .boards.asking .newb, .boards.asking .delb { display:none; }
+  .boards.asking .delq { display:block; flex:1; min-width:0; font-size:22px; font-weight:800; color:var(--gold); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .boards.asking .dyes, .boards.asking .dno { display:inline-block; }
   .setuprow .btn.on { border-color:var(--gold); background:rgba(255,207,106,.22); }
   #promoList { position:fixed; z-index:25; display:flex; align-items:center; justify-content:center; background:rgba(0,0,0,.35); border-radius:10px; }
   #promoList .pl-card { background:rgba(26,21,17,.97); border:3px solid var(--gold); border-radius:22px; padding:14px 16px 18px; box-shadow:0 18px 50px rgba(0,0,0,.6); max-width:94%; }
@@ -154,7 +164,7 @@
 <body>
 <div id="loading">Loading Bon's Chess…</div>
 <div class="panel" id="pB" data-side="b"><div class="frame"></div><div class="pin">
-  <div class="row"><div class="who"><span class="pc">♚</span> Black</div><div class="status">Waiting…</div><div class="dice"></div><div class="caps"></div>
+  <div class="row"><div class="who"><span class="pc">♚</span> Black</div><div class="boards"><div class="blist"></div><button class="btn gold newb">+ New board</button><button class="btn red delb">❌ Delete board</button><span class="delq"></span><button class="btn gold dyes">✓ Yes</button><button class="btn dno">✗ No</button></div><div class="status">Waiting…</div><div class="dice"></div><div class="caps"></div>
     <button class="btn endturn hidden">End turn ✓</button>
     <button class="btn newg gold hidden">New game</button>
     <button class="btn flag">🏳</button></div>
@@ -170,7 +180,7 @@
 <div id="boardWrap"><div id="board3d"></div></div>
 <div id="cardPop" class="hidden"></div>
 <div class="panel" id="pW" data-side="w"><div class="frame"></div><div class="pin">
-  <div class="row"><div class="who"><span class="pc">♔</span> White</div><div class="status">Your turn</div><div class="dice"></div><div class="caps"></div>
+  <div class="row"><div class="who"><span class="pc">♔</span> White</div><div class="boards"><div class="blist"></div><button class="btn gold newb">+ New board</button><button class="btn red delb">❌ Delete board</button><span class="delq"></span><button class="btn gold dyes">✓ Yes</button><button class="btn dno">✗ No</button></div><div class="status">Your turn</div><div class="dice"></div><div class="caps"></div>
     <button class="btn endturn hidden">End turn ✓</button>
     <button class="btn newg gold hidden">New game</button>
     <button class="btn flag">🏳</button></div>
@@ -186,7 +196,7 @@
 
 <button id="gear" title="Settings">⚙</button>
 <button id="homeBtn" class="hidden" title="Bon's Games" aria-label="Bon's Games">🏠</button>
-<div id="ver">v13f</div>
+<div id="ver">v13g</div>
 <div id="leavePop" class="hidden"></div>
 <div id="promoList" class="hidden"><div class="pl-card"><div class="pl-title">Your pawn made it! Pick a piece</div><div class="pl-opts"></div></div></div>
 
@@ -197,8 +207,6 @@
   <div class="opts" data-k="ability"><button class="opt" data-v="off">Normal — no abilities</button><button class="opt" data-v="on">Abilities — with cards</button></div>
   <div class="grp">Board</div>
   <div class="opts" data-k="board"><button class="opt" data-v="flat">Flat — like chess.com</button><button class="opt" data-v="tiltTurn">3D tilted — turns to each player (warrior pieces)</button></div>
-  <div class="grp">Fighters</div>
-  <div class="opts" data-k="art"><button class="opt" data-v="paint">Drawn by ChatGPT</button></div>
   <div class="grp">Battle length</div>
   <div class="opts" data-k="battleLen"><button class="opt" data-v="long">Long — blocks back and forth</button><button class="opt" data-v="short">Short — one round</button></div>
   <div class="grp">Close-up</div>
