@@ -799,9 +799,11 @@
         else o = new T.Mesh(new T.CircleGeometry(0.14, 28), new T.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.85, depthWrite: false }));
         o.rotation.x = -Math.PI / 2; o.position.copy(sqV(mv.to, TOP + 0.006)); markGrp.add(o);
       }
-      if (marks.check >= 0) {
+      // check: 1 ô (số) hoặc (13j) danh sách ô — nhiều Vua cùng bị đe doạ thì mỗi Vua 1 vòng đỏ
+      for (const s of (Array.isArray(marks.check) ? marks.check : [marks.check])) {
+        if (!(s >= 0)) continue;
         const g = new T.Mesh(new T.PlaneGeometry(1.5, 1.5), new T.MeshBasicMaterial({ map: TEX.glow, color: 0xff2a2a, transparent: true, blending: T.AdditiveBlending, depthWrite: false }));
-        g.rotation.x = -Math.PI / 2; g.position.copy(sqV(marks.check, TOP + 0.005)); markGrp.add(g);
+        g.rotation.x = -Math.PI / 2; g.position.copy(sqV(s, TOP + 0.005)); markGrp.add(g);
       }
       for (const s of marks.chosen) {
         const r = new T.Mesh(new T.RingGeometry(0.42, 0.5, 40), new T.MeshBasicMaterial({ color: 0xffc83d, transparent: true, opacity: 0.95, depthWrite: false }));

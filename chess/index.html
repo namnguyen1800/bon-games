@@ -97,7 +97,14 @@
   .pk-tabs .opt.on { border-color:var(--gold); background:rgba(255,207,106,.18); color:#fff; }
   .pk-hint { min-height:20px; font-size:15px; color:#ff9f9f; font-weight:700; text-align:center; }
   .pk-row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:8px 0; border-top:1px solid var(--line); }
-  .pk-side { width:64px; font-size:16px; font-weight:800; color:var(--sub); }
+  /* 13j (Nam 12-05): 1 danh sách + 2 nút White / Black — màu chọn rồi GIỮ tới khi đổi (lưu cùng ⚙) */
+  .pk-color { display:flex; gap:8px; margin:0 0 8px; }
+  .pk-color .opt { flex:1; font:inherit; font-size:19px; font-weight:800; color:var(--sub); background:rgba(255,255,255,.04); border:2px solid var(--line); border-radius:14px; padding:11px 8px; cursor:pointer; }
+  .pk-color .opt .pc { font-size:28px; vertical-align:-4px; }
+  .pk-color .opt[data-c=w].on { background:#f6f1e6; color:#2b2521; border-color:var(--gold); box-shadow:0 0 0 2px var(--gold); }
+  .pk-color .opt[data-c=b].on { background:#0f0c0a; color:#fff; border-color:var(--gold); box-shadow:0 0 0 2px var(--gold); }
+  .panel.setup.far .boards, .panel.setup.far .setuprow { display:none; }   /* 13j: xếp bàn chỉ 1 phía — bảng đầu kia chỉ còn dòng báo */
+  .panel.setup.far .status { display:block; }
   .pk-none { font-size:15px; color:var(--sub); }
   .pk-opt { width:84px; height:96px; border-radius:14px; border:2px solid var(--line); background:rgba(255,255,255,.08); color:var(--txt); font:inherit; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; cursor:pointer; padding:2px; }
   .pk-opt:active { transform:scale(.95); border-color:var(--gold); } .pk-opt.del { border-color:#ff7b7b; background:rgba(255,80,80,.14); }
@@ -233,11 +240,12 @@
 
 <button id="gear" title="Settings">⚙</button>
 <button id="homeBtn" class="hidden" title="Bon's Games" aria-label="Bon's Games">🏠</button>
-<div id="ver">v13i</div>
+<div id="ver">v13j</div>
 <div id="leavePop" class="hidden"></div>
 <div id="dragGhost" class="hidden"></div>
 <div id="pickPop" class="hidden"><div class="card">
   <div class="pk-head"><span class="pk-title">Square</span><button class="btn pk-close">✕</button></div>
+  <div class="pk-color"><button class="opt" data-c="w"><span class="pc">♔</span> White</button><button class="opt" data-c="b"><span class="pc">♚</span> Black</button></div>
   <div class="pk-tabs"><button class="opt" data-tab="normal">♟ Normal pieces</button><button class="opt" data-tab="special">⭐ Special warriors</button></div>
   <div class="pk-hint"></div>
   <div class="pk-rows"></div>

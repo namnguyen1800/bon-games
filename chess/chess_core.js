@@ -25,10 +25,16 @@
   // TƯỜNG (mẫu 12-04 tối — Nam: «all the pieces could jump over the wall, just like skip the wall square» → popup «Bỏ qua ô tường,
   // nhảy sang ô kế»): ô tường coi như KHÔNG CÓ trên đường đi. Bước 1 ô mà trúng tường → đi tiếp sang ô kế cùng hướng. Không quân nào
   // ĐỨNG trên tường. Mã (và bước kiểu Mã của quân tự chế) nhảy như cũ, chỉ không đáp lên tường. Xe / Tượng / Hậu vốn đã lướt qua tường.
+  // 13j (Nam 12-05: «vua không được nhảy qua tường, mấy con khác thì nhảy qua tường bình thường»): bước kiểu VUA bị tường chặn — không
+  // đứng lên, không bước qua (kingStep). Nhập thành vốn đã cấm khi đường Vua đi có tường.
   function stepSkip(S, q, df, dr) {           // từ ô q đi 1 bước (df, dr), bỏ qua mọi ô tường → ô đáp, -1 = ra ngoài bàn
     let f = q & 7, r = q >> 3;
     do { f += df; r += dr; if (!onB(f, r)) return -1; } while (wallAt(S, r * 8 + f));
     return r * 8 + f;
+  }
+  function kingStep(S, s, df, dr) {           // 13j: Vua bước 1 ô — ô tường chặn hẳn (-1), không nhảy sang ô kế như quân khác
+    const f = (s & 7) + df, r = (s >> 3) + dr, q = r * 8 + f;
+    return onB(f, r) && !wallAt(S, q) ? q : -1;
   }
   function landOf(S, s, df, dr) {             // ô đáp khi đi MỘT PHÁT (df, dr) từ ô s (không trượt) — đi thẳng / chéo thì ô tường không tính
     const a = Math.abs(df), b = Math.abs(dr);
@@ -151,6 +157,11 @@
   const newGame = () => fromFEN(START_FEN);
   function findSq(S, id) { for (let s = 0; s < 64; s++) if (S.board[s] && S.board[s].id === id) return s; return -1; }
   function kingSq(S, c) { for (let s = 0; s < 64; s++) { const p = S.board[s]; if (p && p.t === 'k' && p.c === c) return s; } return -1; }
+  /* NHIỀU VUA (13j — Nam 12-05: «đừng limit số lượng lính thường… more than 1 king… we have to kill all the king to be lose» → popup:
+     «vẫn nhắc, nhưng ko bắt chạy, còn 1 con vua thì như bình thường»). Tính THEO TỪNG BÊN, lúc nào cũng đếm lại:
+     · bên còn từ 2 Vua: không có chiếu — Vua bị ăn như quân thường (có cảnh đánh nhau); kingsInDanger chỉ để NHẮC, không bắt chạy.
+     · bên còn đúng 1 Vua: cờ thường — chiếu, chiếu bí, hết nước. · Mất Vua cuối cùng (vd thua xúc xắc) = thua. */
+  function kingCount(S, c) { let n = 0; for (let s = 0; s < 64; s++) { const p = S.board[s]; if (p && p.t === 'k' && p.c === c) n++; } return n; }
 
   /* Gắn thẻ trước khi chơi. assign = [{home:'e2', cards:[…]}], players = {w:[…], b:[…]}, game = […] */
   function setupCards(S, assign, players, game) {
@@ -190,7 +201,7 @@
         }
       }
       else if (t === 'n') { const a = Math.abs(df), b = Math.abs(dr); if ((a === 1 && b === 2) || (a === 2 && b === 1)) return true; }
-      else if (t === 'k') { for (const [a, b] of K_OFF) if (landOf(S, from, a, b) === sq) return true; }
+      else if (t === 'k') { for (const [a, b] of K_OFF) if (kingStep(S, from, a, b) === sq) return true; }   // 13j: không khống chế qua tường
       else {
         const diag = Math.abs(df) === Math.abs(dr), orth = !df || !dr;
         if ((t === 'b' && !diag) || (t === 'r' && !orth) || (t === 'q' && !diag && !orth)) continue;
@@ -212,9 +223,16 @@
     return false;
   }
   function inCheck(S, c) {
+    if (kingCount(S, c) !== 1) return false;          // 13j: từ 2 Vua trở lên không có chiếu (0 Vua: như cũ, không chiếu)
     const ks = kingSq(S, c);
-    if (ks < 0 || shielded(S.board[ks])) return false;
+    if (shielded(S.board[ks])) return false;
     return attacked(S, ks, opp(c));
+  }
+  function kingsInDanger(S, c) {                      // 13j: bên còn từ 2 Vua — Vua nào đang bị đe doạ (chỉ để NHẮC, luật không bắt chạy)
+    const out = [];
+    if (kingCount(S, c) < 2) return out;
+    for (let s = 0; s < 64; s++) { const p = S.board[s]; if (p && p.t === 'k' && p.c === c && !shielded(p) && attacked(S, s, opp(c))) out.push(s); }
+    return out;
   }
 
   /* ---------- sinh nước đi (chưa lọc chiếu) ---------- */
@@ -270,7 +288,7 @@
         }
       } else if (t === 'n' || t === 'k') {
         for (const [df, dr] of (t === 'n' ? N_OFF : K_OFF)) {
-          const to = landOf(S, s, df, dr);              // Vua: tường bên cạnh → bước qua sang ô kế · Mã: không đáp lên tường
+          const to = t === 'k' ? kingStep(S, s, df, dr) : landOf(S, s, df, dr);   // Vua (13j): tường chặn hẳn · Mã: không đáp lên tường
           if (to < 0) continue;
           const d = B[to];
           if (!d || capOK(d)) addMove(out, seen, { k: 'mv', from: s, to });
@@ -488,7 +506,7 @@
             N.grave[d.c].push(d);
             ev.push({ type: 'die', id: d.id, at: capSq, by: p.id });
             killedD = d; capAt = capSq;
-            if (d.t === 'k') N.result = { winner: c, reason: 'king' };
+            if (d.t === 'k' && !kingCount(N, d.c)) N.result = { winner: c, reason: 'king' };   // 13j: chỉ Vua CUỐI mới hết ván
           }
         } else {
           moveIt = false;
@@ -501,7 +519,7 @@
             N.grave[c].push(p);
             ev.push({ type: 'die', id: p.id, at: m.from, by: d.id });
             killedA = p; capAt = capSq;
-            if (p.t === 'k') N.result = { winner: o, reason: 'king' };
+            if (p.t === 'k' && !kingCount(N, c)) N.result = { winner: o, reason: 'king' };
           }
         }
       }
@@ -613,6 +631,7 @@
       const side = N.turn, lm = legalMoves(N), chk = inCheck(N, side);
       if (!lm.length) N.result = chk ? { winner: opp(side), reason: 'mate' } : { winner: null, reason: 'stalemate' };
       else if (chk) ev.push({ type: 'check', c: side });
+      else { const dz = kingsInDanger(N, side); if (dz.length) ev.push({ type: 'danger', c: side, sqs: dz }); }   // 13j: nhắc, không bắt chạy
     }
     if (N.result) ev.push(Object.assign({ type: 'over' }, N.result));
     else ev.push({ type: 'turn', c: N.turn, pending: N.pending });
@@ -632,7 +651,7 @@
 
   return {
     START_FEN, VALUE, opp, sqName, sqIdx, newGame, fromFEN, setupCards, cardOf, shielded,
-    legalMoves, play, applyCore, inCheck, attacked, resign, agreeDraw, perft, findSq, kingSq, diceApplies,
+    legalMoves, play, applyCore, inCheck, attacked, resign, agreeDraw, perft, findSq, kingSq, kingCount, kingsInDanger, diceApplies,
     wallAt, setWall, placePiece, clearSquare, normDef
   };
 }));

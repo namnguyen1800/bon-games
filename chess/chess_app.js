@@ -11,6 +11,7 @@
      phẳng lẫn bàn 3D) — 'arena' (chuyển cảnh) chỉ còn cho bộ thử (?fight= / setOpt) + đường dự phòng máy không có WebGL2.
      customs + layout: quân Bon tự chế + bàn đã xếp (tường…). */
   const DEF = { board: 'flat', style: 'warriors', fight: 'tilt', art: 'paint', death: 'random', battleLen: 'long', cutscene: 'toward', dice: 'off', diceIds: [], sound: 'on', ability: 'off', friendFight: 'self',
+    setupColor: 'w',      // 13j: màu đang chọn trong bảng chọn quân lúc xếp bàn — giữ tới khi đổi (Nam 12-05)
     customs: [], layout: { walls: [], pieces: [], removed: [] } };
   const set = Object.assign({}, DEF);
   try { Object.assign(set, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { /* chỗ lưu bị chặn → dùng mặc định */ }
@@ -378,13 +379,17 @@
         else if (over.winner) st.textContent = ({ mate: 'Checkmate 😮', resign: 'You resigned', exposed: 'King exposed 😮', king: 'King fell 😮' })[over.reason] || 'You lost';
         else st.textContent = over.reason === 'stalemate' ? 'Draw — no moves' : 'Draw 🤝';
       } else if (S.turn === c) {
-        const chk = C.inCheck(S, c);
-        st.textContent = chk ? 'Check! ⚠️' : (S.pending ? 'Move again or End turn' : 'Your turn');
-        P.classList.add('turn'); if (chk) P.classList.add('check');
+        // 13j: bên còn từ 2 Vua không bị chiếu — Vua bị đe doạ thì chỉ NHẮC «King in danger!» (Nam: «vẫn nhắc, nhưng ko bắt chạy»)
+        const chk = C.inCheck(S, c), dz = chk ? [] : C.kingsInDanger(S, c);
+        st.textContent = chk ? 'Check! ⚠️' : (S.pending ? 'Move again or End turn' : (dz.length ? 'King in danger! ⚠️' : 'Your turn'));
+        P.classList.add('turn'); if (chk || dz.length) P.classList.add('check');
       } else st.textContent = 'Waiting…';
       const opp = c === 'w' ? 'b' : 'w';
       $('.caps', P).innerHTML = S.grave[opp].map(p => pieceSym(p, 38)).join('');
     }
+    // vòng đỏ trên bàn: Vua đang bị chiếu, hoặc (13j) các Vua đang bị đe doạ của bên tới lượt — tính lại từ ván, đúng cả lúc mới vào ván
+    const t = S.turn, ck = S.result || mode === 'setup' ? [] : (C.inCheck(S, t) ? [C.kingSq(S, t)] : C.kingsInDanger(S, t));
+    view.setMarks({ check: ck });
     renderTrays();
   }
   function hideDice() { for (const P of [pW, pB]) { const d = $('.dice', P); d.textContent = ''; d.classList.remove('win'); } }
@@ -412,8 +417,8 @@
     refreshDuring(R.S);
     await view.play(R.ev, before, R.S, { dice: showDice });
     S = R.S;
-    const chk = R.ev.find(e => e.type === 'check');
-    view.setMarks({ last: (m.k === 'mv' || m.k === 'sw') ? [m.from, m.to] : (m.k === 'rv' ? [m.to] : null), check: chk ? C.kingSq(S, chk.c) : -1 });
+    const chk = R.ev.find(e => e.type === 'check' || e.type === 'danger');   // 13j: «danger» = Vua bị đe doạ khi còn từ 2 Vua (vòng đỏ do refresh vẽ)
+    view.setMarks({ last: (m.k === 'mv' || m.k === 'sw') ? [m.from, m.to] : (m.k === 'rv' ? [m.to] : null) });
     if (S.result) sfx('fanfare', 0.9); else if (chk) sfx('check', 0.7);
     busy = false;
     refresh();
@@ -627,9 +632,11 @@
     });
     const on = $('.on', list); list.scrollLeft = on.offsetLeft - (list.clientWidth - on.offsetWidth) / 2;
   }
+  /* 13j (Nam 12-05: «the setup should be the view of 1 side, because only 1 person setup, not 2 people setup at once»): nút xếp bàn
+     chỉ nằm ở bảng phía Trắng (iPad dọc: dưới · ngang: đầu trái) — cùng phía với ⚙ và bảng chọn quân. Bảng đầu kia chỉ còn 1 dòng báo. */
   function paintSetup() {
     for (const P of [pW, pB]) {
-      $('.status', P).textContent = '✏️ Set up';
+      $('.status', P).textContent = P === pW ? '✏️ Set up' : '✏️ Setting up the board…';
       P.classList.remove('turn', 'check');
       paintBoards(P);
       $('.setuprow .erase', P).classList.toggle('on', erasing);
@@ -638,15 +645,16 @@
   }
   function startSetup() {
     mode = 'setup'; sel = -1; erasing = false;
-    for (const P of [pW, pB]) { P.classList.add('setup'); $('.setuprow', P).classList.remove('hidden'); }
+    pW.classList.add('setup'); $('.setuprow', pW).classList.remove('hidden');
+    pB.classList.add('setup', 'far');
     rebuildSetup(); paintSetup();
   }
   function endSetup() {
-    if (C.inCheck(applyLayout(C.newGame()), 'b')) { toastBoth('Black’s king is in check — move a piece first'); return; }
-    if (!C.legalMoves(S).length) { toastBoth('White can’t move — change the board first'); return; }   // Trắng đi trước mà 0 nước = ván kẹt (lõi chỉ xét hết ván SAU một nước đi)
+    if (C.inCheck(applyLayout(C.newGame()), 'b')) { toastSetup('Black’s king is in check — move a piece first'); return; }
+    if (!C.legalMoves(S).length) { toastSetup('White can’t move — change the board first'); return; }   // Trắng đi trước mà 0 nước = ván kẹt (lõi chỉ xét hết ván SAU một nước đi)
     closePick(); erasing = false;
     mode = 'play';
-    for (const P of [pW, pB]) { P.classList.remove('setup'); $('.setuprow', P).classList.add('hidden'); }
+    for (const P of [pW, pB]) { P.classList.remove('setup', 'far'); $('.setuprow', P).classList.add('hidden'); }
     newGame();
   }
   function setupTap(sq) {
@@ -688,27 +696,33 @@
   /* ---------- XẾP BÀN KIỂU MỚI (mẫu 12-04 tối — Nam: «drag pieces around included the king» · «bấm vô cái ô trên board thì hiện ra 1 list
      quân để mình chọn, đã place đủ thì trong list mất đi» · «special warriors không có limit» · «thêm nút xoá quân để Bon tự chọn bỏ con nào»)
      Bàn = danh sách ĐẦY ĐỦ quân + tường (bản 2). Chạm ô → bảng chọn quân. Kéo quân / tường → dời: thả lên thứ khác = đổi chỗ, thả ra ngoài bàn
-     = bỏ (Vua chỉ dời, không bỏ). Mình tự đặt (Nam đổi được): Tốt không đứng hàng đầu / hàng cuối · Đen đang bị chiếu thì chưa cho bắt đầu. ---------- */
-  const LIMIT = { p: 8, n: 2, b: 2, r: 2, q: 1 };
+     = bỏ. Mình tự đặt (Nam đổi được): Tốt không đứng hàng đầu / hàng cuối · Đen đang bị chiếu thì chưa cho bắt đầu.
+     13j (Nam 12-05: «đừng limit số lượng lính thường, so it could be more than 1 king, queen, more than 2 rooks»): bỏ giới hạn số quân,
+     danh sách có cả Vua. Mỗi bên phải còn ít nhất 1 Vua (mình tự đặt): Vua CUỐI của một bên không xoá / thay / kéo ra ngoài được. ---------- */
+  const NORMAL = ['k', 'q', 'r', 'b', 'n', 'p'];
   const PNAMES = { p: 'Pawn', n: 'Knight', b: 'Bishop', r: 'Rook', q: 'Queen', k: 'King' };
   const pieceAt = sq => set.layout.pieces.find(p => p.sq === sq) || null;
   const isWall = sq => set.layout.walls.indexOf(sq) >= 0;
   const countOf = (c, t, skip) => set.layout.pieces.filter(p => p.c === c && p.t === t && p.sq !== skip).length;
   const backRank = sq => (sq >> 3) === 0 || (sq >> 3) === 7;
-  const toastBoth = m => { ctoast('w', m); ctoast('b', m); };
+  const lastKing = sq => { const p = pieceAt(sq); return !!p && p.t === 'k' && countOf(p.c, 'k', sq) === 0; };   // ô sq là Vua cuối của bên nó
+  const NEED_KING = 'Each side needs a king';
+  const toastSetup = m => ctoast('w', m);      // 13j: lúc xếp bàn chỉ báo ở bảng phía Trắng (bảng có nút xếp bàn)
+  const pickColor = () => (set.setupColor === 'b' ? 'b' : 'w');
   function putAt(sq, pc) {                       // đặt quân / tường vào ô sq (bỏ thứ đang ở đó); pc = null → để trống
     const L = set.layout;
     L.pieces = L.pieces.filter(p => p.sq !== sq); L.walls = L.walls.filter(q => q !== sq);
     if (pc === 'wall') L.walls.push(sq); else if (pc) L.pieces.push(Object.assign({}, pc, { sq }));
   }
   /* ----- Erase (Nam 12-04 khuya: «thêm nút "erase", khi bấm vô nút này (chọn mode này), thì bấm vô đâu là xóa đó») -----
-     Bật Erase: chạm ô nào là xoá thứ ở ô đó (quân thường, quân tự chế, tường) — vuốt qua nhiều ô thì xoá cả đường như cục tẩy. Vua không xoá
-     (như kéo Vua ra ngoài bàn). Lúc bật: chạm không mở bảng chọn quân, kéo không dời quân. Bấm Erase lần nữa / ✓ Done / vào lại = tắt. */
+     Bật Erase: chạm ô nào là xoá thứ ở ô đó (quân thường, quân tự chế, tường) — vuốt qua nhiều ô thì xoá cả đường như cục tẩy. Vua CUỐI của
+     một bên không xoá (13j: bên có từ 2 Vua thì xoá được Vua dư; trước 13j: Vua không xoá). Lúc bật: chạm không mở bảng chọn quân, kéo không
+     dời quân. Bấm Erase lần nữa / ✓ Done / vào lại = tắt. */
   let erasing = false;
   function eraseAt(sq, d) {
     if (sq < 0) return;
     const p = pieceAt(sq);
-    if (p && p.t === 'k') { if (!d.kingSaid) { d.kingSaid = true; toastBoth('Kings can’t be erased'); } return; }
+    if (lastKing(sq)) { if (!d.kingSaid) { d.kingSaid = true; toastSetup(NEED_KING); } return; }
     if (!p && !isWall(sq)) return;
     putAt(sq, null); sfx('select', 0.4); rebuildSetup(); paintSetup();
   }
@@ -765,12 +779,12 @@
   function dropAt(from, to) {
     const a = pieceAt(from), aw = isWall(from);
     if (to === from) { rebuildSetup(); return; }
-    if (to < 0) {                                  // thả ra ngoài bàn = bỏ
-      if (a && a.t === 'k') { toastBoth('Kings stay on the board — drag to move'); rebuildSetup(); return; }
+    if (to < 0) {                                  // thả ra ngoài bàn = bỏ (13j: Vua cũng bỏ được, trừ Vua cuối của một bên)
+      if (lastKing(from)) { toastSetup(NEED_KING); rebuildSetup(); return; }
       putAt(from, null);
     } else {
       const b = pieceAt(to), bw = isWall(to);
-      if ((a && a.t === 'p' && backRank(to)) || (b && b.t === 'p' && backRank(from))) { toastBoth('Pawns can’t stand on the first or last row'); rebuildSetup(); return; }
+      if ((a && a.t === 'p' && backRank(to)) || (b && b.t === 'p' && backRank(from))) { toastSetup('Pawns can’t stand on the first or last row'); rebuildSetup(); return; }
       putAt(from, null); putAt(to, null);
       putAt(to, aw ? 'wall' : a);
       if (b || bw) putAt(from, bw ? 'wall' : b);     // thả lên quân / tường khác = đổi chỗ
@@ -783,8 +797,7 @@
   function openPick(sq, tab) {
     if (sq < 0) return;
     const p = pieceAt(sq);
-    if (p && p.t === 'k') { toastBoth('Drag the king to move it'); return; }
-    pick = { sq, tab: tab || (p && p.t === 'x' ? 'special' : 'normal'), del: false, ren: false, ask: null };
+    pick = { sq, tab: tab || (p && p.t === 'x' ? 'special' : 'normal'), del: false, ren: false, ask: null, msg: '' };   // 13j: chạm Vua cũng mở bảng
     paintPick(); pickEl.classList.remove('hidden');
     view.setMarks({ sel: sq, moves: [] });
   }
@@ -811,12 +824,12 @@
         '<div class="acts"><button class="btn gold yes">✓ Yes</button><button class="btn no">✗ No</button></div></div>';
       $('.yes', rows).addEventListener('click', () => { delCustom(d.id); pick.ask = null; pick.del = false; paintPick(); });
       $('.no', rows).addEventListener('click', () => { pick.ask = null; pick.del = false; paintPick(); });
-    } else for (const c of ['w', 'b']) {
+    } else {
+      // 13j (Nam 12-05): 1 danh sách theo màu đang chọn ở 2 nút White / Black (thay 2 hàng Trắng + Đen), không giới hạn số quân, có cả Vua
+      const c = pickColor();
       const row = document.createElement('div'); row.className = 'pk-row';
-      row.innerHTML = '<span class="pk-side">' + (c === 'w' ? 'White' : 'Black') + '</span>';
       if (pick.tab === 'normal') {
-        for (const t of ['q', 'r', 'b', 'n', 'p']) {
-          if (countOf(c, t, sq) >= LIMIT[t]) continue;                 // đủ số rồi → biến khỏi danh sách (Nam)
+        for (const t of NORMAL) {
           if (t === 'p' && backRank(sq)) continue;
           row.appendChild(pkBtn(ICN[c + t] ? '<img alt="" src="' + ICN[c + t] + '">' : SYM[c][t], PNAMES[t], () => place(sq, { c, t })));
         }
@@ -829,9 +842,11 @@
             else place(sq, { c, t: 'x', id: d.id });
           }, pick.del ? 'del' : (pick.ren ? 'ren' : '')));
       }
-      if (row.children.length === 1) row.insertAdjacentHTML('beforeend', '<span class="pk-none">' + (pick.tab === 'normal' ? 'All on the board — drag one off to free it' : 'No special warriors yet — make one') + '</span>');
+      if (!row.children.length) row.insertAdjacentHTML('beforeend', '<span class="pk-none">No special warriors yet — make one</span>');
       rows.appendChild(row);
     }
+    for (const b of $$('.pk-color .opt', pickEl)) b.classList.toggle('on', b.dataset.c === pickColor());
+    $('.pk-color', pickEl).classList.toggle('hidden', !!pick.ask);
     const noWarriors = pick.tab !== 'special' || !set.customs.length;
     $('.pk-make', pickEl).classList.toggle('hidden', pick.tab !== 'special');
     $('.pk-ren', pickEl).classList.toggle('hidden', noWarriors);
@@ -843,9 +858,13 @@
     $('.pk-delall', pickEl).classList.toggle('hidden', noWarriors);
     $('.pk-wall', pickEl).classList.toggle('hidden', isWall(sq));
     $('.pk-remove', pickEl).classList.toggle('hidden', !p && !isWall(sq));
-    $('.pk-hint', pickEl).textContent = pick.del ? 'Tap a warrior to delete it' : (pick.ren ? 'Tap a warrior to rename it' : '');
+    $('.pk-hint', pickEl).textContent = pick.del ? 'Tap a warrior to delete it' : (pick.ren ? 'Tap a warrior to rename it' : (pick.msg || ''));
   }
-  function place(sq, pc) { putAt(sq, pc); sfx('select', 0.5); closePick(); rebuildSetup(); paintSetup(); }
+  function place(sq, pc) {
+    const cur = pieceAt(sq);   // 13j: thay / bỏ Vua CUỐI của một bên → chặn, báo ngay trong bảng (bảng che mất dòng báo ở bảng người chơi)
+    if (lastKing(sq) && !(pc && pc !== 'wall' && pc.t === 'k' && pc.c === cur.c)) { pick.msg = NEED_KING; shake($('.card', pickEl)); paintPick(); return; }
+    putAt(sq, pc); sfx('select', 0.5); closePick(); rebuildSetup(); paintSetup();
+  }
   function delCustom(id) {
     set.customs = set.customs.filter(d => d.id !== id);
     for (const B of set.boards) B.pieces = B.pieces.filter(p => !(p.t === 'x' && p.id === id));
@@ -857,6 +876,8 @@
     sfx('select', 0.5); rebuildSetup(); paintSetup();
   }
   for (const b of $$('.pk-tabs .opt', pickEl)) b.addEventListener('click', () => { pick.tab = b.dataset.tab; pick.del = pick.ren = false; pick.ask = null; paintPick(); });
+  // 13j: 2 nút White / Black — đổi màu cả danh sách; màu GIỮ cho mọi lần chạm ô sau, cả khi mở lại game (Nam: «cứ giữ màu đó, cho tới khi đổi màu»)
+  for (const b of $$('.pk-color .opt', pickEl)) b.addEventListener('click', () => { set.setupColor = b.dataset.c; save(); sfx('select', 0.4); pick.msg = ''; paintPick(); });
   $('.pk-close', pickEl).addEventListener('click', closePick);
   $('.pk-wall', pickEl).addEventListener('click', () => place(pick.sq, 'wall'));
   $('.pk-remove', pickEl).addEventListener('click', () => place(pick.sq, null));
