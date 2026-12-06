@@ -43,9 +43,19 @@
   #sheet h2 { margin:0 0 4px; font-size:22px; color:var(--gold); }
   #sheet .note { font-size:14px; color:var(--sub); margin-bottom:12px; }
   #sheet .grp { margin:14px 0 6px; font-size:15px; color:var(--sub); font-weight:700; }
-  #sheet .opts { display:flex; flex-wrap:wrap; gap:8px; }
-  #sheet .opt { font:inherit; font-size:16px; font-weight:700; color:var(--txt); background:rgba(255,255,255,.06); border:2px solid var(--line); border-radius:12px; padding:10px 12px; cursor:pointer; }
-  #sheet .opt.on { border-color:var(--gold); background:rgba(255,207,106,.18); color:#fff; }
+  /* 13k (Nam 12-05 chọn «kiểu 2» trong mẫu chess-storage-mau): mọi hàng chọn 1-trong-N = NÚT TRƯỢT — núm vàng phát sáng chạy tới ô đang chọn,
+     chạm chữ hoặc kéo núm (chess_app.js segify). Nút .opt[data-…] giữ nguyên bên dưới núm → code + bộ thử cũ bấm như trước. */
+  .seg { --n:2; --i:0; --pad:4px; position:relative; display:flex; padding:var(--pad); background:rgba(0,0,0,.35); border:2px solid rgba(255,207,106,.35); border-radius:16px; }
+  .seg > .opt { flex:1 1 0; min-width:0; position:relative; z-index:2; font:inherit; font-size:16px; font-weight:700; line-height:1.2; color:#a8977f; background:none; border:0; border-radius:12px;
+                padding:12px 10px; min-height:52px; cursor:pointer; text-align:center; transition:color .25s, transform .25s; }
+  .seg > .opt.on { color:#2a1c08; font-weight:900; transform:scale(1.03); }
+  .seg > .thumb { position:absolute; z-index:1; top:var(--pad); bottom:var(--pad); left:var(--pad); width:calc((100% - 2 * var(--pad)) / var(--n)); pointer-events:none;
+                  transform:translateX(calc(100% * var(--i))); transition:transform .34s cubic-bezier(.3,1.25,.5,1), opacity .2s;
+                  border-radius:12px; background:linear-gradient(#ffe08f,#e9b04a 55%,#d89a2e); border:1px solid #fff0c4;
+                  box-shadow:0 0 18px rgba(255,207,106,.55), 0 0 36px rgba(255,180,60,.25), inset 0 1px 0 rgba(255,255,255,.7), inset 0 -2px 4px rgba(150,90,10,.4); }
+  .seg > .thumb::before { content:""; position:absolute; inset:2px 8% auto; height:40%; border-radius:10px 10px 30px 30px; background:linear-gradient(rgba(255,255,255,.55),rgba(255,255,255,0)); }
+  .seg.drag > .thumb { transition:opacity .2s; }
+  .seg.nosel > .thumb { opacity:0; }
   #sheet .acts { display:flex; flex-wrap:wrap; gap:10px; margin-top:18px; }
   .banner { position:fixed; left:50%; top:50%; transform:translate(-50%,-50%); z-index:15; background:rgba(20,16,12,.92); border:2px solid var(--gold); border-radius:18px; padding:14px 18px; display:flex; gap:12px; align-items:center; font-size:20px; font-weight:800; }
   #loading { position:fixed; inset:0; z-index:40; background:var(--bg); display:flex; align-items:center; justify-content:center; font-size:22px; color:var(--sub); }
@@ -93,16 +103,12 @@
   #pickPop .card { width:min(600px,96vw); max-height:92vh; overflow:auto; background:#201a16; border:2px solid var(--line); border-radius:22px; padding:14px 16px 18px; box-shadow:0 20px 60px rgba(0,0,0,.6); }
   .pk-head { display:flex; align-items:center; justify-content:space-between; } .pk-title { font-size:22px; font-weight:800; color:var(--gold); }
   .pk-head .btn { min-height:46px; min-width:52px; font-size:20px; }
-  .pk-tabs { display:flex; gap:8px; margin:10px 0 6px; } .pk-tabs .opt { flex:1; font:inherit; font-size:18px; font-weight:800; color:var(--txt); background:rgba(255,255,255,.06); border:2px solid var(--line); border-radius:14px; padding:12px 8px; cursor:pointer; }
-  .pk-tabs .opt.on { border-color:var(--gold); background:rgba(255,207,106,.18); color:#fff; }
+  .pk-tabs { margin:10px 0 6px; } .pk-tabs .opt, .pk-color .opt { font-size:18px; font-weight:800; }
   .pk-hint { min-height:20px; font-size:15px; color:#ff9f9f; font-weight:700; text-align:center; }
   .pk-row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:8px 0; border-top:1px solid var(--line); }
   /* 13j (Nam 12-05): 1 danh sách + 2 nút White / Black — màu chọn rồi GIỮ tới khi đổi (lưu cùng ⚙) */
-  .pk-color { display:flex; gap:8px; margin:0 0 8px; }
-  .pk-color .opt { flex:1; font:inherit; font-size:19px; font-weight:800; color:var(--sub); background:rgba(255,255,255,.04); border:2px solid var(--line); border-radius:14px; padding:11px 8px; cursor:pointer; }
+  .pk-color { margin:0 0 8px; }
   .pk-color .opt .pc { font-size:28px; vertical-align:-4px; }
-  .pk-color .opt[data-c=w].on { background:#f6f1e6; color:#2b2521; border-color:var(--gold); box-shadow:0 0 0 2px var(--gold); }
-  .pk-color .opt[data-c=b].on { background:#0f0c0a; color:#fff; border-color:var(--gold); box-shadow:0 0 0 2px var(--gold); }
   .panel.setup.far .boards, .panel.setup.far .setuprow { display:none; }   /* 13j: xếp bàn chỉ 1 phía — bảng đầu kia chỉ còn dòng báo */
   .panel.setup.far .status { display:block; }
   .pk-none { font-size:15px; color:var(--sub); }
@@ -113,8 +119,17 @@
   .pk-opt .nm { font-size:13px; font-weight:800; max-width:80px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .pk-ask { text-align:center; padding:14px 0; } .pk-ask .q { font-size:22px; font-weight:800; } .pk-ask .q img { vertical-align:middle; } .pk-ask .sub { color:var(--sub); margin:6px 0 4px; }
   .pk-ask .acts { justify-content:center; }
-  #pickPop .acts { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; } #pickPop .acts .btn { font-size:17px; min-height:50px; padding:0 12px; }
+  /* 13k: nút xếp 3 cột (Nam 12-05: Wall lên hàng trên, ô dưới nó = 📦 Storage warriors). .ghost = giữ chỗ trống cho các nút khác khỏi xô lệch */
+  #pickPop .acts { display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; margin-top:12px; } #pickPop .acts .btn { font-size:17px; min-height:50px; padding:0 10px; }
+  #pickPop .acts .btn.ghost { visibility:hidden; }
   #pickPop .btn.pk-del.on { background:rgba(255,80,80,.35); }
+  .btn.blue { background:rgba(110,170,255,.16); border-color:rgba(140,190,255,.6); }
+  #pickPop .btn.pk-mv.on { background:rgba(110,170,255,.38); border-color:#b6d4ff; }
+  .btn.store { background:linear-gradient(#6b4a2a,#4a321c); border-color:#c9955a; }
+  .pk-opt.mv { border-color:#8cbcff; background:rgba(110,170,255,.14); }
+  .pk-store-title { font-size:19px; font-weight:800; color:#e8c08a; margin:6px 0 4px; }
+  .pk-row.store-row { background:rgba(201,149,90,.10); border:2px dashed rgba(201,149,90,.55); border-radius:8px; padding:8px 6px; }
+  .pk-hint.ok { color:#9fe0a8; }
   /* 12-04 khuya (Nam): đổi tên chiến binh + ô gõ tên dùng chung (tên bàn, tên chiến binh) — ô nằm phần TRÊN màn: bàn phím iPad hiện ở dưới */
   #pickPop .btn.pk-ren.on { border-color:var(--gold); background:rgba(255,207,106,.25); }
   .pk-opt.ren { border-color:var(--gold); background:rgba(255,207,106,.16); }
@@ -240,16 +255,16 @@
 
 <button id="gear" title="Settings">⚙</button>
 <button id="homeBtn" class="hidden" title="Bon's Games" aria-label="Bon's Games">🏠</button>
-<div id="ver">v13j</div>
+<div id="ver">v13k</div>
 <div id="leavePop" class="hidden"></div>
 <div id="dragGhost" class="hidden"></div>
 <div id="pickPop" class="hidden"><div class="card">
   <div class="pk-head"><span class="pk-title">Square</span><button class="btn pk-close">✕</button></div>
-  <div class="pk-color"><button class="opt" data-c="w"><span class="pc">♔</span> White</button><button class="opt" data-c="b"><span class="pc">♚</span> Black</button></div>
-  <div class="pk-tabs"><button class="opt" data-tab="normal">♟ Normal pieces</button><button class="opt" data-tab="special">⭐ Special warriors</button></div>
+  <div class="pk-color seg"><button class="opt" data-c="w"><span class="pc">♔</span> White</button><button class="opt" data-c="b"><span class="pc">♚</span> Black</button></div>
+  <div class="pk-tabs seg"><button class="opt" data-tab="normal">♟ Normal pieces</button><button class="opt" data-tab="special">⭐ Special warriors</button></div>
   <div class="pk-hint"></div>
   <div class="pk-rows"></div>
-  <div class="acts"><button class="btn pk-make">+ Make a new one</button><button class="btn pk-ren">✏️ Rename a warrior</button><button class="btn red pk-del">❌ Delete a warrior</button><button class="btn red pk-delall">❌ Delete all warriors</button><button class="btn pk-wall">🧱 Wall</button><button class="btn pk-remove">🗑️ Remove</button></div>
+  <div class="acts"><button class="btn pk-make">+ Make a new one</button><button class="btn pk-ren">✏️ Rename a warrior</button><button class="btn pk-wall">🧱 Wall</button><button class="btn blue pk-mv">📤 Move a warrior</button><button class="btn blue pk-mvall">📤 Move all warriors</button><button class="btn store pk-store">📦 Storage warriors</button><button class="btn pk-back">← Back</button><button class="btn red pk-del">❌ Delete a warrior</button><button class="btn red pk-delall">❌ Delete all warriors</button><button class="btn pk-remove">🗑️ Remove</button></div>
 </div></div>
 <div id="nameBox" class="hidden"><div class="card"><div class="nb-title">Name</div><input id="nbInput" maxlength="14" aria-label="name" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done"><div class="acts"><button class="btn no">✗ Cancel</button><button class="btn gold ok">✓ Save</button></div></div></div>
 <div id="promoList" class="hidden"><div class="pl-card"><div class="pl-title">Your pawn made it! Pick a piece</div><div class="pl-opts"></div></div></div>
@@ -258,17 +273,17 @@
   <h2>⚙ Settings</h2>
   <div class="note">Your choices are saved automatically.</div>
   <div class="grp">🎮 Game mode</div>
-  <div class="opts" data-k="ability"><button class="opt" data-v="off">Normal — no abilities</button><button class="opt" data-v="on">Abilities — with cards</button></div>
+  <div class="opts seg" data-k="ability"><button class="opt" data-v="off">Normal — no abilities</button><button class="opt" data-v="on">Abilities — with cards</button></div>
   <div class="grp">Board</div>
-  <div class="opts" data-k="board"><button class="opt" data-v="flat">Flat — like chess.com</button><button class="opt" data-v="tiltTurn">3D tilted — turns to each player (warrior pieces)</button></div>
+  <div class="opts seg" data-k="board"><button class="opt" data-v="flat">Flat — like chess.com</button><button class="opt" data-v="tiltTurn">3D tilted — turns to each player (warrior pieces)</button></div>
   <div class="grp">Battle length</div>
-  <div class="opts" data-k="battleLen"><button class="opt" data-v="long">Long — blocks back and forth</button><button class="opt" data-v="short">Short — one round</button></div>
+  <div class="opts seg" data-k="battleLen"><button class="opt" data-v="long">Long — blocks back and forth</button><button class="opt" data-v="short">Short — one round</button></div>
   <div class="grp">Close-up</div>
-  <div class="opts" data-k="cutscene"><button class="opt" data-v="toward">Faces the player who captured</button><button class="opt" data-v="side">Side view</button></div>
+  <div class="opts seg" data-k="cutscene"><button class="opt" data-v="toward">Faces the player who captured</button><button class="opt" data-v="side">Side view</button></div>
   <div class="grp">🎲 Dice card</div>
-  <div class="opts" data-k="dice"><button class="opt" data-v="off">Off</button><button class="opt" data-v="all">All — every battle</button><button class="opt" data-v="select">Select — pick pieces…</button></div>
+  <div class="opts seg" data-k="dice"><button class="opt" data-v="off">Off</button><button class="opt" data-v="all">All — every battle</button><button class="opt" data-v="select">Select — pick pieces…</button></div>
   <div class="grp">Sound</div>
-  <div class="opts" data-k="sound"><button class="opt" data-v="on">On</button><button class="opt" data-v="off">Off</button></div>
+  <div class="opts seg" data-k="sound"><button class="opt" data-v="on">On</button><button class="opt" data-v="off">Off</button></div>
   <div class="acts"><button class="btn" id="sNew">New game</button><button class="btn" id="sClose">Close</button></div>
   <div class="grp">🧱 Walls + your own pieces</div>
   <div class="acts" style="margin-top:6px"><button class="btn gold" id="sSetup">🧱 Set up board</button><button class="btn" id="sMake">⭐ Make a piece</button></div>

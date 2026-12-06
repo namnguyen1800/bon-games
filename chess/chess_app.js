@@ -527,14 +527,54 @@
     for (const b of $$('.promo .btn', P)) b.addEventListener('click', () => { if (!pendingPromo) return; const m = pendingPromo.find(x => x.promo === b.dataset.p); if (m) doMove(m); });
   }
 
+  /* ---------- 13k NÚT TRƯỢT (Nam 12-05 chọn «kiểu 2»): mỗi hàng .seg có 1 núm vàng chạy tới nút .on.
+     Chạm chữ = click như cũ. Kéo núm rồi thả = bấm hộ nút gần nhất (.click()) → mọi việc của nút giữ nguyên chỗ cũ.
+     Sau khi kéo, cú click tự nhiên đi kèm lúc nhấc tay bị chặn (không bấm 2 lần). ---------- */
+  function segPaint(g) {
+    const os = $$('.opt', g), i = os.findIndex(o => o.classList.contains('on'));
+    g.style.setProperty('--n', os.length); g.style.setProperty('--i', Math.max(0, i)); g.classList.toggle('nosel', i < 0);
+  }
+  function segify(g) {
+    if ($('.thumb', g)) return;
+    const th = document.createElement('div'); th.className = 'thumb'; g.insertBefore(th, g.firstChild);
+    let d = null;
+    g.addEventListener('pointerdown', e => {
+      const os = $$('.opt', g);
+      d = { x: e.clientX, id: e.pointerId, w: th.getBoundingClientRect().width, i: Math.max(0, os.findIndex(o => o.classList.contains('on'))), n: os.length, moved: false, pos: 0 };
+    });
+    g.addEventListener('pointermove', e => {
+      if (!d || e.pointerId !== d.id || !d.w) return;
+      const dx = e.clientX - d.x;
+      if (!d.moved && Math.abs(dx) < 8) return;
+      if (!d.moved) { d.moved = true; g.classList.add('drag'); try { g.setPointerCapture(e.pointerId); } catch (_) { /* bỏ qua */ } }
+      d.pos = Math.max(0, Math.min((d.n - 1) * d.w, d.i * d.w + dx));
+      th.style.transform = 'translateX(' + d.pos + 'px)';
+    });
+    const end = e => {
+      if (!d || e.pointerId !== d.id) return;
+      const k = d; d = null;
+      if (!k.moved) return;
+      g.classList.remove('drag'); th.style.transform = '';
+      const b = $$('.opt', g)[Math.round(k.pos / k.w)];
+      g._noClick = false;
+      if (b && !b.classList.contains('on')) b.click(); else segPaint(g);
+      g._noClick = true; setTimeout(() => { g._noClick = false; }, 80);
+    };
+    g.addEventListener('pointerup', end); g.addEventListener('pointercancel', end);
+    g.addEventListener('click', e => { if (g._noClick) { e.stopPropagation(); e.preventDefault(); g._noClick = false; } }, true);
+    segPaint(g);
+  }
+
   /* ---------- ⚙ chỉnh mẫu ---------- */
   const sheet = $('#sheet');
   function paintSheet() {
     for (const g of $$('.opts', sheet)) {
       const k = g.dataset.k;
       for (const o of $$('.opt', g)) o.classList.toggle('on', String(set[k]) === o.dataset.v);
+      segPaint(g);
     }
   }
+  for (const g of $$('.seg')) segify(g);
   $('#gear').addEventListener('click', () => { if (view && view.playing) return; paintSheet(); sheet.classList.remove('hidden'); });
   $('#sClose').addEventListener('click', () => sheet.classList.add('hidden'));
   sheet.addEventListener('click', e => { if (e.target === sheet) sheet.classList.add('hidden'); });
@@ -797,7 +837,7 @@
   function openPick(sq, tab) {
     if (sq < 0) return;
     const p = pieceAt(sq);
-    pick = { sq, tab: tab || (p && p.t === 'x' ? 'special' : 'normal'), del: false, ren: false, ask: null, msg: '' };   // 13j: chạm Vua cũng mở bảng
+    pick = { sq, tab: tab || (p && p.t === 'x' ? 'special' : 'normal'), del: false, ren: false, mv: false, store: false, ask: null, msg: '' };   // 13j: chạm Vua cũng mở bảng · 13k: mv / store
     paintPick(); pickEl.classList.remove('hidden');
     view.setMarks({ sel: sq, moves: [] });
   }
@@ -812,11 +852,14 @@
     $('.pk-title', pickEl).textContent = 'Square ' + C.sqName(sq).toUpperCase();
     for (const b of $$('.pk-tabs .opt', pickEl)) b.classList.toggle('on', b.dataset.tab === pick.tab);
     rows.innerHTML = '';
-    if (pick.ask === 'all') {                     // Nam 12-04 khuya «remove all warriors» → popup «Xoá hết mọi con đã chế»: hỏi lại 1 lần
-      const n = set.customs.length;
-      rows.innerHTML = '<div class="pk-ask"><div class="q">' + (n === 1 ? 'Delete all warriors (1)?' : 'Delete all ' + n + ' warriors?') + '</div>' +
+    /* 13k KHO (Nam 12-05: «nút delete đổi tên thành move, rồi trong storage thì có nút delete nữa, mới là completely delete, cả 2 chỗ đều có 2 nút, a and all»):
+       con nằm kho = d.stored → biến khỏi danh sách (ô xanh) nhưng VẪN ở set.customs → trên bàn vẫn còn, vẫn đánh. Xoá hẳn chỉ làm trong kho. */
+    const live = set.customs.filter(d => !d.stored), box = set.customs.filter(d => d.stored);
+    if (pick.ask === 'all') {                     // trong kho: «Delete all warriors» = xoá hẳn mọi con TRONG KHO (con ở danh sách giữ nguyên)
+      const n = box.length;
+      rows.innerHTML = '<div class="pk-ask"><div class="q">' + (n === 1 ? 'Delete the 1 warrior in storage?' : 'Delete all ' + n + ' warriors in storage?') + '</div>' +
         '<div class="sub">They disappear from every board.</div><div class="acts"><button class="btn gold yes">✓ Yes</button><button class="btn no">✗ No</button></div></div>';
-      $('.yes', rows).addEventListener('click', () => { delAllCustoms(); pick.ask = null; paintPick(); });
+      $('.yes', rows).addEventListener('click', () => { delAllStored(); pick.ask = null; pick.del = false; paintPick(); });
       $('.no', rows).addEventListener('click', () => { pick.ask = null; paintPick(); });
     } else if (pick.ask) {                        // hỏi lại trước khi xoá hẳn 1 quân tự chế
       const d = pick.ask;
@@ -828,37 +871,52 @@
       // 13j (Nam 12-05): 1 danh sách theo màu đang chọn ở 2 nút White / Black (thay 2 hàng Trắng + Đen), không giới hạn số quân, có cả Vua
       const c = pickColor();
       const row = document.createElement('div'); row.className = 'pk-row';
-      if (pick.tab === 'normal') {
+      if (pick.store) {                           // 13k: trong kho — chạm 1 con = lấy ra lại danh sách; đang bật Delete a = hỏi xoá hẳn
+        rows.insertAdjacentHTML('beforeend', '<div class="pk-store-title">📦 Storage warriors (' + box.length + ')</div>');
+        row.classList.add('store-row');
+        for (const d of box) row.appendChild(pkBtn('<span class="tok tok-' + c + '">' + iconHTML(d, 44) + '</span>', d.name, () => {
+          if (pick.del) { pick.ask = d; paintPick(); return; }
+          delete d.stored; save(); sfx('select', 0.4); paintPick();
+        }, pick.del ? 'del' : ''));
+        if (!box.length) row.insertAdjacentHTML('beforeend', '<span class="pk-none">Storage is empty</span>');
+      } else if (pick.tab === 'normal') {
         for (const t of NORMAL) {
           if (t === 'p' && backRank(sq)) continue;
           row.appendChild(pkBtn(ICN[c + t] ? '<img alt="" src="' + ICN[c + t] + '">' : SYM[c][t], PNAMES[t], () => place(sq, { c, t })));
         }
       } else {
-        for (const d of set.customs) row.appendChild(pkBtn('<span class="tok tok-' + c + '">' + iconHTML(d, 44) + '</span>', d.name,
+        for (const d of live) row.appendChild(pkBtn('<span class="tok tok-' + c + '">' + iconHTML(d, 44) + '</span>', d.name,
           () => {
-            if (pick.del) { pick.ask = d; paintPick(); }
+            if (pick.mv) { d.stored = true; save(); sfx('select', 0.4); if (!set.customs.some(x => !x.stored)) pick.mv = false; paintPick(); }   // cất vào kho — bàn không đổi
             else if (pick.ren) openName('Rename', d.name, v => { d.name = v; save(); rebuildSetup(); paintSetup(); }, iconHTML(d, 40),
               () => { if (pick) { pick.ren = false; paintPick(); } });
             else place(sq, { c, t: 'x', id: d.id });
-          }, pick.del ? 'del' : (pick.ren ? 'ren' : '')));
+          }, pick.mv ? 'mv' : (pick.ren ? 'ren' : '')));
+        if (!live.length) row.insertAdjacentHTML('beforeend', '<span class="pk-none">' + (box.length ? 'No warriors here — make one, or open 📦 Storage' : 'No special warriors yet — make one') + '</span>');
       }
-      if (!row.children.length) row.insertAdjacentHTML('beforeend', '<span class="pk-none">No special warriors yet — make one</span>');
       rows.appendChild(row);
     }
     for (const b of $$('.pk-color .opt', pickEl)) b.classList.toggle('on', b.dataset.c === pickColor());
     $('.pk-color', pickEl).classList.toggle('hidden', !!pick.ask);
-    const noWarriors = pick.tab !== 'special' || !set.customs.length;
-    $('.pk-make', pickEl).classList.toggle('hidden', pick.tab !== 'special');
-    $('.pk-ren', pickEl).classList.toggle('hidden', noWarriors);
-    $('.pk-ren', pickEl).classList.toggle('on', !!pick.ren);
-    $('.pk-ren', pickEl).textContent = pick.ren ? '✗ Stop renaming' : '✏️ Rename a warrior';
-    $('.pk-del', pickEl).classList.toggle('hidden', noWarriors);
-    $('.pk-del', pickEl).classList.toggle('on', !!pick.del);
-    $('.pk-del', pickEl).textContent = pick.del ? '✗ Stop deleting' : '❌ Delete a warrior';
-    $('.pk-delall', pickEl).classList.toggle('hidden', noWarriors);
-    $('.pk-wall', pickEl).classList.toggle('hidden', isWall(sq));
-    $('.pk-remove', pickEl).classList.toggle('hidden', !p && !isWall(sq));
-    $('.pk-hint', pickEl).textContent = pick.del ? 'Tap a warrior to delete it' : (pick.ren ? 'Tap a warrior to rename it' : (pick.msg || ''));
+    $('.pk-tabs', pickEl).classList.toggle('hidden', pick.store);
+    segPaint($('.pk-color', pickEl)); segPaint($('.pk-tabs', pickEl));
+    /* 13k: nút xếp 3 cột — danh sách Special: Make · Rename · Wall / Move a · Move all · 📦 Storage / Remove.
+       Hết con trong danh sách → Rename / Move thành ô trống giữ chỗ (.ghost), Wall + Storage khỏi chạy chỗ. Trong kho: ← Back · Delete a · Delete all. */
+    const sp = pick.tab === 'special' && !pick.store, st = pick.store, A = n => $('.' + n, pickEl);
+    const show = (n, on, ghost) => { A(n).classList.toggle('hidden', !on); A(n).classList.toggle('ghost', !!(on && ghost)); };
+    show('pk-make', sp); show('pk-ren', sp, !live.length); show('pk-wall', !st && !isWall(sq));
+    show('pk-mv', sp, !live.length); show('pk-mvall', sp, !live.length); show('pk-store', sp);
+    show('pk-back', st); show('pk-del', st && box.length > 0); show('pk-delall', st && box.length > 0);
+    show('pk-remove', !st && (!!p || isWall(sq)));
+    A('pk-ren').classList.toggle('on', !!pick.ren); A('pk-ren').textContent = pick.ren ? '✗ Stop renaming' : '✏️ Rename a warrior';
+    A('pk-mv').classList.toggle('on', !!pick.mv); A('pk-mv').textContent = pick.mv ? '✗ Stop moving' : '📤 Move a warrior';
+    A('pk-del').classList.toggle('on', !!pick.del); A('pk-del').textContent = pick.del ? '✗ Stop deleting' : '❌ Delete a warrior';
+    A('pk-store').textContent = '📦 Storage warriors' + (box.length ? ' (' + box.length + ')' : '');
+    if (pick.ask) for (const n of ['pk-make', 'pk-ren', 'pk-wall', 'pk-mv', 'pk-mvall', 'pk-store', 'pk-back', 'pk-del', 'pk-delall', 'pk-remove']) show(n, false);
+    const hint = pick.del ? 'Tap a warrior to delete it forever' : pick.ren ? 'Tap a warrior to rename it' : pick.mv ? 'Tap a warrior to move it to storage'
+      : (st && box.length && !pick.msg) ? 'Tap a warrior to bring it back' : (pick.msg || '');
+    $('.pk-hint', pickEl).textContent = hint;
+    $('.pk-hint', pickEl).classList.toggle('ok', !pick.del && !pick.ren && !pick.msg && (pick.mv || st));
   }
   function place(sq, pc) {
     const cur = pieceAt(sq);   // 13j: thay / bỏ Vua CUỐI của một bên → chặn, báo ngay trong bảng (bảng che mất dòng báo ở bảng người chơi)
@@ -870,20 +928,26 @@
     for (const B of set.boards) B.pieces = B.pieces.filter(p => !(p.t === 'x' && p.id === id));
     sfx('select', 0.5); rebuildSetup(); paintSetup();
   }
-  function delAllCustoms() {                     // xoá hết quân tự chế: khỏi kho + khỏi MỌI bàn (Nam chọn, popup 12-04 khuya)
-    set.customs = []; curDef = 0;
-    for (const B of set.boards) B.pieces = B.pieces.filter(p => p.t !== 'x');
+  function delAllStored() {                      // 13k: xoá hẳn mọi con TRONG KHO: khỏi set.customs + khỏi MỌI bàn (trước 13k: xoá hết mọi con)
+    const ids = set.customs.filter(d => d.stored).map(d => d.id);
+    set.customs = set.customs.filter(d => !d.stored); curDef = 0;
+    for (const B of set.boards) B.pieces = B.pieces.filter(p => !(p.t === 'x' && ids.indexOf(p.id) >= 0));
     sfx('select', 0.5); rebuildSetup(); paintSetup();
   }
-  for (const b of $$('.pk-tabs .opt', pickEl)) b.addEventListener('click', () => { pick.tab = b.dataset.tab; pick.del = pick.ren = false; pick.ask = null; paintPick(); });
+  for (const b of $$('.pk-tabs .opt', pickEl)) b.addEventListener('click', () => { pick.tab = b.dataset.tab; pick.del = pick.ren = pick.mv = false; pick.ask = null; paintPick(); });
   // 13j: 2 nút White / Black — đổi màu cả danh sách; màu GIỮ cho mọi lần chạm ô sau, cả khi mở lại game (Nam: «cứ giữ màu đó, cho tới khi đổi màu»)
   for (const b of $$('.pk-color .opt', pickEl)) b.addEventListener('click', () => { set.setupColor = b.dataset.c; save(); sfx('select', 0.4); pick.msg = ''; paintPick(); });
   $('.pk-close', pickEl).addEventListener('click', closePick);
   $('.pk-wall', pickEl).addEventListener('click', () => place(pick.sq, 'wall'));
   $('.pk-remove', pickEl).addEventListener('click', () => place(pick.sq, null));
-  $('.pk-del', pickEl).addEventListener('click', () => { pick.del = !pick.del; pick.ren = false; pick.ask = null; paintPick(); });
-  $('.pk-ren', pickEl).addEventListener('click', () => { pick.ren = !pick.ren; pick.del = false; pick.ask = null; paintPick(); });
-  $('.pk-delall', pickEl).addEventListener('click', () => { pick.ask = 'all'; pick.del = pick.ren = false; paintPick(); });
+  $('.pk-del', pickEl).addEventListener('click', () => { pick.del = !pick.del; pick.ren = pick.mv = false; pick.ask = null; paintPick(); });
+  $('.pk-ren', pickEl).addEventListener('click', () => { pick.ren = !pick.ren; pick.del = pick.mv = false; pick.ask = null; paintPick(); });
+  $('.pk-delall', pickEl).addEventListener('click', () => { pick.ask = 'all'; pick.del = pick.ren = pick.mv = false; paintPick(); });
+  // 13k: Move a = bật chế độ cất từng con · Move all = cất hết danh sách (không hỏi lại: lấy ra được) · Storage / Back = vào / ra kho
+  $('.pk-mv', pickEl).addEventListener('click', () => { pick.mv = !pick.mv; pick.ren = pick.del = false; pick.ask = null; paintPick(); });
+  $('.pk-mvall', pickEl).addEventListener('click', () => { for (const d of set.customs) d.stored = true; save(); sfx('select', 0.5); pick.mv = pick.ren = false; paintPick(); });
+  $('.pk-store', pickEl).addEventListener('click', () => { pick.store = true; pick.mv = pick.ren = pick.del = false; pick.ask = null; pick.msg = ''; paintPick(); });
+  $('.pk-back', pickEl).addEventListener('click', () => { pick.store = false; pick.del = false; pick.ask = null; paintPick(); });
   $('.pk-make', pickEl).addEventListener('click', () => { pickBack = pick.sq; pickEl.classList.add('hidden'); openMaker(); });
   pickEl.addEventListener('pointerdown', ev => ev.stopPropagation());
   pickEl.addEventListener('click', ev => { if (ev.target === pickEl) closePick(); });
