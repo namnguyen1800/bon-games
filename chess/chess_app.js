@@ -12,6 +12,9 @@
      customs + layout: quân Bon tự chế + bàn đã xếp (tường…). */
   const DEF = { board: 'flat', style: 'warriors', fight: 'tilt', art: 'paint', death: 'random', battleLen: 'long', cutscene: 'toward', dice: 'off', diceIds: [], sound: 'on', ability: 'off', friendFight: 'self',
     setupColor: 'w',      // 13j: màu đang chọn trong bảng chọn quân lúc xếp bàn — giữ tới khi đổi (Nam 12-05)
+    // 13l ĐÁNH VỚI MÁY (Nam 12-05: «tạo NPC… chọn player là froggy, elo… list kéo lên kéo xuống, 600 – 2000, mỗi cái cách 100»).
+    // npcColor = màu NGƯỜI cầm: 'w' / 'b' / 'r' (ngẫu nhiên mỗi ván). Mình tự đặt: 4 em đều làm máy được, mở lần đầu 800, Trắng/Đen/ngẫu nhiên.
+    npc: 'off', npcFriend: 'froggy', npcElo: 800, npcColor: 'w',
     customs: [], layout: { walls: [], pieces: [], removed: [] } };
   const set = Object.assign({}, DEF);
   try { Object.assign(set, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { /* chỗ lưu bị chặn → dùng mặc định */ }
@@ -170,6 +173,8 @@
     else { view.setCfg({ view: set.board }); view.setStyle(set.style); }
   }
   function newGame() {
+    if (aiThinking) { aiThinking = false; aiGen++; }
+    pickAiSide(true);
     S = applyLayout(C.newGame());
     C.setupCards(S, diceBadges(), {}, diceGameCards());
     sel = -1; pendingPromo = null; mode = 'play'; selCard = null; reviveId = null; hideCardPop();
@@ -293,6 +298,7 @@
     renderTrays();
   }
   function tapCard(c, key) {
+    if (c === aiSide) return;                          // 13l: khay thẻ của máy — người không bấm hộ
     if (set.ability !== 'on') return;
     if (!view || !S || busy || view.playing || mode === 'select' || mode === 'setup' || pendingPromo) return;
     hideCardPop();
@@ -375,9 +381,12 @@
       $('.promo', P).classList.add('hidden');      // phong cấp giờ hiện bằng danh sách to giữa bàn (#promoList)
       if (over) {
         $('.flagmenu', P).classList.add('hidden'); $('.drawask', P).classList.add('hidden');
-        if (over.winner === c) { st.textContent = 'You win! 🏆'; P.classList.add('won'); }
+        if (over.winner === c) { st.textContent = c === aiSide ? npcName() + ' wins! 🏆' : 'You win! 🏆'; P.classList.add('won'); }
         else if (over.winner) st.textContent = ({ mate: 'Checkmate 😮', resign: 'You resigned', exposed: 'King exposed 😮', king: 'King fell 😮' })[over.reason] || 'You lost';
         else st.textContent = over.reason === 'stalemate' ? 'Draw — no moves' : 'Draw 🤝';
+      } else if (c === aiSide) {                       // 13l: bên máy — «Froggy is thinking…»
+        st.textContent = aiThinking ? npcName() + ' is thinking…' : (S.turn === c ? npcName() + '’s turn' : 'Waiting…');
+        if (S.turn === c) P.classList.add('turn');
       } else if (S.turn === c) {
         // 13j: bên còn từ 2 Vua không bị chiếu — Vua bị đe doạ thì chỉ NHẮC «King in danger!» (Nam: «vẫn nhắc, nhưng ko bắt chạy»)
         const chk = C.inCheck(S, c), dz = chk ? [] : C.kingsInDanger(S, c);
@@ -391,6 +400,88 @@
     const t = S.turn, ck = S.result || mode === 'setup' ? [] : (C.inCheck(S, t) ? [C.kingSq(S, t)] : C.kingsInDanger(S, t));
     view.setMarks({ check: ck });
     renderTrays();
+    paintNpcPanels();
+    setTimeout(maybeAI, 0);
+  }
+
+  /* ---------- 13l ĐÁNH VỚI MÁY ----------
+     aiSide = màu máy cầm trong ván này (null = 2 người). Máy nghĩ trong Web Worker (chess_ai.js) để hình không khựng;
+     mở bằng file:// (Chromium cấm Worker) → nghĩ ngay trên trang (khựng chừng 1–2 giây, chỉ lúc thử trên máy). */
+  let aiSide = null, aiThinking = false, aiWorker = null, aiReq = 0;
+  const aiLog = [];                                    // bộ thử đọc: mỗi nước máy đi { ply, move, ms, mode, depth }
+  const npcName = () => { const F = window.ChessFriends; const f = F && F.LIST.find(x => x.id === set.npcFriend); return f ? f.name : 'Computer'; };
+  function pickAiSide(fresh) {
+    if (set.npc !== 'on') { aiSide = null; return; }
+    let human = set.npcColor;
+    if (human === 'r') human = fresh || !aiSide ? (rand() < 0.5 ? 'w' : 'b') : (aiSide === 'w' ? 'b' : 'w');
+    aiSide = human === 'w' ? 'b' : 'w';
+  }
+  const WHO0 = {};
+  function paintNpcPanels() {
+    for (const c of ['w', 'b']) {
+      const P = panelOf(c), who = $('.who', P);
+      if (!(c in WHO0)) WHO0[c] = who.innerHTML;
+      const isAi = c === aiSide;
+      P.classList.toggle('ai', isAi);
+      if (isAi) {
+        const F = window.ChessFriends, src = F && F.isReady ? F.url(set.npcFriend, 64) : '';
+        const html = (src ? '<img class="npcface" alt="" src="' + src + '">' : '🤖') + ' ' + esc(npcName()) + ' <span class="npcelo">' + set.npcElo + '</span>';
+        if (who.dataset.npc !== html) { who.innerHTML = html; who.dataset.npc = html; }
+      } else if (who.dataset.npc) { who.innerHTML = WHO0[c]; delete who.dataset.npc; }
+      $('.flag', P).style.display = isAi ? 'none' : '';
+      $('.flagmenu .offer', P).style.display = aiSide ? 'none' : '';     // đánh với máy: không xin hoà (máy không trả lời)
+    }
+  }
+  const aiPending = new Map();
+  let aiGen = 0;
+  function getWorker() {
+    if (aiWorker !== null) return aiWorker;
+    try {
+      aiWorker = new Worker('chess_ai.js');
+      aiWorker.onmessage = e => { const d = e.data || {}, cb = aiPending.get(d.req); if (cb) { aiPending.delete(d.req); cb(d); } };
+      aiWorker.onerror = () => {                       // Worker không chạy được (vd Safari mở file://) → mọi việc đang chờ chuyển sang nghĩ trên trang
+        const cbs = Array.from(aiPending.values()); aiPending.clear();
+        try { aiWorker.terminate(); } catch (e) { /* bỏ qua */ }
+        aiWorker = false; cbs.forEach(cb => cb({ ok: false }));
+      };
+    } catch (e) { aiWorker = false; }
+    return aiWorker;
+  }
+  function aiThink(S0) {
+    return new Promise(res => {
+      const local = () => setTimeout(() => { const r = window.ChessAI.think(S0, { elo: set.npcElo }); r.mode = 'main'; res(r); }, 30);
+      const w = getWorker();
+      if (!w) { local(); return; }
+      const req = ++aiReq;
+      const to = setTimeout(() => { if (aiPending.delete(req)) local(); }, 20000);
+      aiPending.set(req, d => { clearTimeout(to); if (!d.ok) { local(); return; } d.mode = 'worker'; res(d); });
+      try { w.postMessage({ S: S0, elo: set.npcElo, req }); } catch (e) { aiPending.delete(req); clearTimeout(to); local(); }
+    });
+  }
+  function maybeAI() {
+    if (!aiSide || !S || S.result || mode !== 'play' || busy || aiThinking || S.turn !== aiSide || pendingPromo) return;
+    if (view && view.playing) return;
+    aiThinking = true;
+    const myS = S, t0 = Date.now(), gen = ++aiGen;
+    refresh();
+    aiThink(myS).then(r => {
+      setTimeout(() => {                               // nghĩ quá nhanh → vẫn chờ chút cho thấy «… is thinking…»
+        if (gen !== aiGen) return;                     // cài đặt máy vừa đổi / ván mới → bỏ kết quả cũ
+        aiThinking = false;
+        if (S !== myS || S.turn !== aiSide || mode !== 'play' || busy) { refresh(); return; }
+        const L = legalNow(), want = r.move ? JSON.stringify(r.move) : '';
+        let m = L.find(x => JSON.stringify(x) === want);
+        if (!m && L.length) { m = L[0]; aiLog.push({ ply: S.ply, err: 'nomatch', want }); }
+        if (!m) { refresh(); return; }
+        aiLog.push({ ply: S.ply, move: (m.from >= 0 ? C.sqName(m.from) : '') + (m.to >= 0 ? C.sqName(m.to) : '') + (m.promo || ''), k: m.k, ms: Date.now() - t0, mode: r.mode, depth: r.info && r.info.depth, side: aiSide, elo: set.npcElo });
+        doMove(m);
+      }, Math.max(0, 700 - (Date.now() - t0)));
+    });
+  }
+  function applyNpc() {                                // đổi cài đặt máy giữa ván: áp ngay
+    if (aiThinking) { aiThinking = false; aiGen++; }
+    pickAiSide(false);
+    refresh();
   }
   function hideDice() { for (const P of [pW, pB]) { const d = $('.dice', P); d.textContent = ''; d.classList.remove('win'); } }
   function showDice(side, value, tag) {
@@ -479,6 +570,7 @@
     if (!view || !S) return;
     if (view.playing) { view.skip(); return; }          // chạm lúc đang đánh / đổ xúc xắc → bỏ qua (Nam 11-21)
     if (busy) return;
+    if (aiSide && mode === 'play' && S.turn === aiSide && !S.result) return;   // 13l: tới lượt máy — chạm bàn không làm gì
     const sq = view.pick(e.clientX, e.clientY);
     if (mode === 'select') { toggleDicePiece(sq); return; }
     if (mode === 'setup') { setupDown(e, sq); return; }
@@ -594,9 +686,44 @@
       else if (k === 'death' || k === 'battleLen' || k === 'cutscene' || k === 'fight' || k === 'art' || k === 'friendFight') view.setCfg({ [k]: v });
       else if (k === 'dice') applyDiceToCurrent();
       else if (k === 'ability') applyAbility();
+      else if (k === 'npc' || k === 'npcColor' || k === 'npcFriend') { applyNpc(); paintNpcBox(); }
     });
   }
   $('#sSetup').addEventListener('click', () => { sheet.classList.add('hidden'); startSetup(); });
+  /* ---------- 13l ⚙ «Play vs computer»: chọn em · màu · bánh xe Elo (cuộn lên xuống, ô giữa = mức đang chọn) ---------- */
+  const ELOS = (window.ChessAI && window.ChessAI.ELOS) || [600, 700, 800, 900, 1000, 1100, 1200, 1300, 1400, 1500, 1600, 1700, 1800, 1900, 2000];
+  const wheel = $('#eloWheel'), wList = $('.ew-list', wheel);
+  for (const v of ELOS) { const b = document.createElement('div'); b.className = 'ew-item'; b.dataset.v = v; b.textContent = v; wList.appendChild(b); }
+  const itemH = () => (wList.firstElementChild ? wList.firstElementChild.getBoundingClientRect().height : 56) || 56;
+  function wheelTo(v, smooth) {
+    const i = Math.max(0, ELOS.indexOf(+v));
+    wList.scrollTo({ top: i * itemH(), behavior: smooth ? 'smooth' : 'auto' });
+    paintWheel(i);
+  }
+  function paintWheel(i) { $$('.ew-item', wList).forEach((el, j) => el.classList.toggle('on', j === i)); }
+  let wT = 0;
+  wList.addEventListener('scroll', () => {
+    const i = Math.max(0, Math.min(ELOS.length - 1, Math.round(wList.scrollTop / itemH())));
+    paintWheel(i);
+    clearTimeout(wT);
+    wT = setTimeout(() => {                            // cuộn dừng → lưu mức đang ở giữa
+      const v = ELOS[Math.max(0, Math.min(ELOS.length - 1, Math.round(wList.scrollTop / itemH())))];
+      if (v !== set.npcElo) { set.npcElo = v; save(); sfx('select', 0.35); refresh(); }
+    }, 140);
+  });
+  wList.addEventListener('click', e => { const it = e.target.closest('.ew-item'); if (it) wheelTo(it.dataset.v, true); });
+  function paintNpcBox() {
+    const box = $('#npcBox'), wasOff = box.classList.contains('off');
+    box.classList.toggle('off', set.npc !== 'on');
+    if (wasOff && set.npc === 'on') requestAnimationFrame(() => wheelTo(set.npcElo, false));   // bánh xe vừa hiện → về đúng mức đã lưu
+    const F = window.ChessFriends;
+    for (const o of $$('.npcf .opt', sheet)) {
+      const img = $('img', o), src = F && F.isReady ? F.url(o.dataset.v, 72) : '';
+      if (img && src && img.getAttribute('src') !== src) img.src = src;
+    }
+  }
+  $('#gear').addEventListener('click', () => { paintNpcBox(); requestAnimationFrame(() => wheelTo(set.npcElo, false)); });
+  if (window.ChessFriends && window.ChessFriends.ready) window.ChessFriends.ready.then(() => { paintNpcBox(); if (S) refresh(); });
   /* ---------- trận thử mấy em — CHỈ cho bộ thử (tools/test_friends.py): __chess.setDemoFriend(id) rồi __chess.friendDemo(true|false).
      Bản 13h (12-04): Nam chọn kiểu «Themselves» (chính em ra đánh) → bỏ phần «🐸 SAMPLE» khỏi ⚙ (nút xem thử + kiểu «chiến binh đỏ»),
      như lần bỏ battle sample ở 13d. Thắng = em tấn công chiến binh và thắng · Thua = chiến binh tấn công em và thắng. ---------- */
@@ -1084,6 +1211,10 @@
     cardPopLog: popLog, get selCard() { return selCard; }, tapCard, pickDead,
     holder: (c, key) => { const s = holderSq(c, key); return s >= 0 ? C.sqName(s) : null; }, reviveOn: (c, key) => reviveOn(c, key),
     blocked: n => blockedByShield(C.sqIdx(n)).map(C.sqName), get cardPopOn() { return !cardPopEl.classList.contains('hidden'); },
+    // 13l đánh với máy
+    get aiSide() { return aiSide; }, get aiThinking() { return aiThinking; }, aiLog, get aiWorker() { return aiWorker === null ? 'none' : aiWorker ? 'worker' : 'main'; },
+    setNpc(o) { Object.assign(set, o); save(); applyNpc(); paintNpcBox(); },
+    wheelTo: v => wheelTo(v, false),
     load(fen, cards, players, game) { S = C.fromFEN(fen); S.customDefs = set.customs.map(C.normDef); C.setupCards(S, cards || diceBadges(), players || {}, game || diceGameCards()); view.sync(S); refresh(); }
   };
 
