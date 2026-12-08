@@ -470,15 +470,21 @@
     const boardCam = new T.PerspectiveCamera(22, 1, 0.1, 100);
     const camTmp = new T.PerspectiveCamera(22, 1, 0.1, 100);
     let orient = 'portrait', viewMode = 'top', camSide = 'w';
+    // 13m (Nam 12-06 «sửa quay bàn khi cầm đen»): đánh với máy mà người cầm Đen → LẬT cả màn 180° (phía Đen nằm dưới, người cầm iPad
+    // như thường). Bàn + quân trong thế giới 3D giữ nguyên; chỉ máy quay + những thứ vẽ theo MÀN (hình quân phẳng, huy hiệu, cảnh đánh
+    // nhau) cộng thêm nửa vòng. 2 người chơi thì không bao giờ lật (iPad nằm giữa, Đen ngồi đầu kia).
+    let flip = false, faceSide = null;   // faceSide: đánh với máy → màu người chơi (trận luôn quay về người); 2 người = null
+    const FLIP = () => (flip ? Math.PI : 0);
     const isTilt = () => style !== 'flat' && (viewMode === 'tiltTurn' || viewMode === 'tiltFixed');
     function camPose() {
       if (!isTilt()) {
+        const fs = flip ? -1 : 1;
         camTmp.position.set(0, 26.2, 0);
-        camTmp.up.set(orient === 'portrait' ? 0 : -1, 0, orient === 'portrait' ? -1 : 0);
+        camTmp.up.set(orient === 'portrait' ? 0 : -fs, 0, orient === 'portrait' ? -fs : 0);
         camTmp.lookAt(0, 0, 0);
         return { pos: camTmp.position.clone(), quat: camTmp.quaternion.clone(), fov: style === 'flat' ? 19 : 22 };   // bàn phẳng không có khung gỗ → phóng to cho kín
       }
-      const side = viewMode === 'tiltFixed' ? 'w' : camSide, zs = side === 'w' ? 1 : -1;
+      const side = viewMode === 'tiltFixed' ? 'w' : (faceSide || camSide), zs = side === 'w' ? 1 : -1;   // 13m: đánh với máy → luôn phía người
       camTmp.position.set(0, 12.4, 11.0 * zs); camTmp.up.set(0, 1, 0); camTmp.lookAt(0, 0, 0.75 * zs);
       camTmp.rotateZ(viewerInfo(side).roll);
       return { pos: camTmp.position.clone(), quat: camTmp.quaternion.clone(), fov: 30 };
@@ -529,7 +535,7 @@
     }
 
     /* ---------- huy hiệu to quay về chủ quân (kiểu nhìn 'topBadge') ---------- */
-    const badgeRot = c => (orient === 'portrait' ? (c === 'w' ? 0 : Math.PI) : (c === 'w' ? -Math.PI / 2 : Math.PI / 2));
+    const badgeRot = c => (orient === 'portrait' ? (c === 'w' ? 0 : Math.PI) : (c === 'w' ? -Math.PI / 2 : Math.PI / 2)) + FLIP();
     function refreshIconBadges() {
       while (iconBadgeGrp.children.length) iconBadgeGrp.remove(iconBadgeGrp.children[0]);
       if (viewMode !== 'topBadge' || style === 'flat') return;
@@ -752,7 +758,7 @@
       refreshBadges(S);
       refreshWalls(S);
       refreshIconBadges();
-      if (S.turn !== camSide) { camSide = S.turn; if (viewMode === 'tiltTurn' && style !== 'flat') placeBoardCam(true); }
+      if (S.turn !== camSide) { camSide = S.turn; if (viewMode === 'tiltTurn' && style !== 'flat' && !faceSide) placeBoardCam(true); }   // 13m: đánh với máy → bàn đứng yên phía người
     }
     function rebuildPieces() { for (const id of Array.from(meshes.keys())) removePiece(id); if (lastState) sync(lastState); }
     function setStyle(st) {
@@ -911,7 +917,7 @@
     const cut = { active: false, mode: 'toward', blend: 0, views: [], shake: 0 };
     function viewerInfo(side) {   // hướng ngồi + độ xoay hình cho từng người
       const vec = new T.Vector3(0, 0, side === 'w' ? 1 : -1);
-      const roll = orient === 'portrait' ? (side === 'w' ? 0 : Math.PI) : (side === 'w' ? Math.PI / 2 : -Math.PI / 2);
+      const roll = (orient === 'portrait' ? (side === 'w' ? 0 : Math.PI) : (side === 'w' ? Math.PI / 2 : -Math.PI / 2)) + FLIP();
       return { vec, roll };
     }
 
@@ -2012,7 +2018,7 @@
       // khung như hình đích: máy quay thấp ngang ngực, hai người đánh chiếm ~nửa chiều cao khung
       // đo trên hình đích: chiến binh cao ~½ khung, chân tường ở ~62% từ trên → máy quay THẤP ngang gối, ngước nhẹ lên
       cam.position.set(0, 0.72, 5.6); cam.up.set(0, 1, 0); cam.lookAt(0, 1.08, 0);
-      const roll = side === 'side' ? (orient === 'portrait' ? Math.PI / 2 : 0) : viewerInfo(side).roll;
+      const roll = side === 'side' ? (orient === 'portrait' ? Math.PI / 2 : 0) + FLIP() : viewerInfo(side).roll;
       cam.rotateZ(roll);
       const rot90 = Math.abs(Math.abs(roll) - Math.PI / 2) < 0.01;
       const effA = rot90 ? 1 / aspect : aspect, d = 5.6;
@@ -2318,7 +2324,7 @@
       const glows = [A, D].map(f => glowAt(arena.scene, f.root.position.clone().add(new T.Vector3(f.root.position.x < 0 ? 0.5 : -0.5, 1.0, 0.25)), f.c === 'w' ? 0xfff1c4 : 0xffa070));
       const glowK = k => { for (const s of glows) { s.scale.setScalar(0.2 + 2.0 * k); s.material.opacity = Math.sin(Math.min(1, Math.max(0, k)) * Math.PI) * 0.7; } };   // bản 1: 3,4 / 0,95 → quầng cam phủ nửa khung
       if (mode === 'overlay') {
-        const roll = cfg.cutscene === 'side' ? (orient === 'portrait' ? Math.PI / 2 : 0) : viewerInfo(cap).roll;
+        const roll = cfg.cutscene === 'side' ? (orient === 'portrait' ? Math.PI / 2 : 0) + FLIP() : viewerInfo(cap).roll;
         const d = 30, h = 2 * d * Math.tan(cam.fov * Math.PI / 360);
         const mat = compPatch(new T.MeshBasicMaterial({ map: onB.rt.texture, toneMapped: false, depthTest: false, depthWrite: false, fog: false }), 0.85);
         const q = new T.Mesh(new T.PlaneGeometry(h * cam.aspect, h), mat);
@@ -3024,15 +3030,18 @@
       if (bm === 'overlay') await overlayPre(A0, D0);
       else if (bm === 'arena') await veilTo(1, 0.22);
       const gap = arenaGap(A0.t, D0.t, A0.c, D0.c);
+      // 13m: trận quay về phía NGƯỜI XEM — 2 người: người vừa ăn (như cũ) · đánh với máy: luôn người chơi (phía máy không ai ngồi;
+      // trước 13m máy ăn quân → cảnh lộn ngược với Bon)
+      const vw = faceSide || A0.c;
       // 11-29: đánh trên bàn → con tấn công đứng ĐÚNG phía nó tới (sideOf); chuyển cảnh (cảnh riêng) giữ con tấn công bên trái như cũ
-      const aS = bm === 'arena' ? -1 : sideOf(A0, D0, A0.c);
+      const aS = bm === 'arena' ? -1 : sideOf(A0, D0, vw);
       const A = fighterFrom(A0, aS * standOf(A0, gap)), D = fighterFrom(D0, -aS * standOf(D0, gap));
       addTag(A); addTag(D);                    // bảng tên trên đầu (Nam 12-04 khuya) — dựng trước boardIn: lúc đó root còn đúng cỡ gốc
-      enterArena(A0.c);
+      enterArena(vw);
       const stage = A.root.position.clone(), pd = D.root.position.clone();
       const dir = pd.clone().sub(stage).setY(0).normalize(), mid = stage.clone().lerp(pd, 0.5);
       if (bm === 'arena') await veilTo(0, 0.3);
-      else await boardIn(bm, A0, D0, A, D, A0.c, aS, gap);
+      else await boardIn(bm, A0, D0, A, D, vw, aS, gap);
       sfx('whoosh', 0.5);
       await Promise.all([lean(A, -0.16, 0.22), lean(D, -0.16, 0.22)]);
       await Promise.all([lean(A, 0, 0.18), lean(D, 0, 0.18)]);
@@ -3227,6 +3236,7 @@
     }
 
     function screenOf(sq) {           // toạ độ màn hình của tâm một ô (cho bộ thử bấm chuột thật)
+      boardCam.updateMatrixWorld();   // 13m: máy quay vừa đặt lại (lật màn) mà chưa vẽ khung nào → ma trận cũ; WebKit hay chưa kịp vẽ
       const v = sqV(sq).project(boardCam), r = canvas.getBoundingClientRect();
       return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height };
     }
@@ -3238,6 +3248,8 @@
       setCfg(c) { if (c.view) setView(c.view); const rest = Object.assign({}, c); delete rest.view; Object.assign(cfg, rest); },
       get cfg() { return Object.assign({ view: viewMode }, cfg); },
       setOrientation(o) { if (o !== orient) { orient = o; placeBoardCam(); refreshIconBadges(); refreshBadges(lastState); } }, get orientation() { return orient; },
+      setFlip(f) { f = !!f; if (f !== flip) { flip = f; placeBoardCam(); refreshIconBadges(); refreshBadges(lastState); } }, get flipped() { return flip; },
+      setFace(c) { c = c === 'w' || c === 'b' ? c : null; if (c !== faceSide) { faceSide = c; if (isTilt()) placeBoardCam(); } }, get faceSide() { return faceSide; },
       get iconsLoaded() { return ICON._ok || 0; }, get inArena() { return !!cut.arena; },
       fastForward() { if (playing) speed = 4; }, skip, get skipping() { return skipping; }, get playing() { return playing; },
       setBadges(on) { badgesOn = on; refreshBadges(lastState); },

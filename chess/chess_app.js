@@ -90,7 +90,7 @@
   const pW = $('#pW'), pB = $('#pB'), wrap = $('#boardWrap');
   const homeBtn = $('#homeBtn'), leaveEl = $('#leavePop');
   const panelOf = c => (c === 'w' ? pW : pB);
-  let view = null, orient = 'portrait';
+  let view = null, orient = 'portrait', flipped = false;   // flipped (13m): màn lật 180° — xem syncFlip
   function layout() {
     // bản 13: bảng chứa thêm khay thẻ (thẻ «Nhỏ» cao 140) → bảng tối thiểu 236 (trước 150). iPad dọc 820×1180: bàn 812 → 708.
     // Mode game «Thường» (không ability): không có khay thẻ → bảng tối thiểu về 150 như trước bản 13 (bàn iPad dọc 708 → 812).
@@ -100,10 +100,12 @@
     const ti = window.__topInset ? Math.round(window.__topInset()) : 0;
     const vw = window.innerWidth, vh = window.innerHeight - ti, minP = set.ability === 'on' ? 236 : 150;
     orient = vw >= vh * 1.05 ? 'landscape' : 'portrait';
+    // 13m: màn lật (đánh với máy, người cầm Đen) → 2 bảng đổi chỗ: bảng Đen (người) xuống dưới / sang trái, đọc xuôi; bảng máy lên đầu kia
+    const [nearP, farP] = flipped ? [pB, pW] : [pW, pB];
     if (orient === 'portrait') {
       const bs = Math.floor(Math.min(vw - 8, vh - 2 * minP)), ph = Math.floor((vh - bs) / 2);
       Object.assign(wrap.style, { left: Math.floor((vw - bs) / 2) + 'px', top: (ti + ph) + 'px', width: bs + 'px', height: bs + 'px' });
-      const parts = [[pB, ti, ph, 180], [pW, ti + ph + bs, vh - ph - bs, 0]];
+      const parts = [[farP, ti, ph, 180], [nearP, ti + ph + bs, vh - ph - bs, 0]];
       for (const [p, top, h, rot] of parts) {
         Object.assign(p.style, { left: '0px', top: top + 'px', width: vw + 'px', height: h + 'px' });
         Object.assign($('.pin', p).style, { width: vw + 'px', height: h + 'px', transform: `translate(-50%,-50%) rotate(${rot}deg)` });
@@ -111,7 +113,7 @@
     } else {
       const bs = Math.floor(Math.min(vh - 8, vw - 2 * minP)), pw = Math.floor((vw - bs) / 2);
       Object.assign(wrap.style, { left: pw + 'px', top: (ti + Math.floor((vh - bs) / 2)) + 'px', width: bs + 'px', height: bs + 'px' });
-      const parts = [[pW, 0, pw, 90], [pB, pw + bs, vw - pw - bs, -90]];
+      const parts = [[nearP, 0, pw, 90], [farP, pw + bs, vw - pw - bs, -90]];
       for (const [p, left, w, rot] of parts) {
         Object.assign(p.style, { left: left + 'px', top: ti + 'px', width: w + 'px', height: vh + 'px' });
         Object.assign($('.pin', p).style, { width: vh + 'px', height: w + 'px', transform: `translate(-50%,-50%) rotate(${rot}deg)` });
@@ -401,6 +403,7 @@
     view.setMarks({ check: ck });
     renderTrays();
     paintNpcPanels();
+    syncFlip();
     setTimeout(maybeAI, 0);
   }
 
@@ -415,6 +418,16 @@
     let human = set.npcColor;
     if (human === 'r') human = fresh || !aiSide ? (rand() < 0.5 ? 'w' : 'b') : (aiSide === 'w' ? 'b' : 'w');
     aiSide = human === 'w' ? 'b' : 'w';
+  }
+  // 13m (Nam 12-06 «sửa quay bàn khi cầm đen»): người cầm Đen đánh với máy → lật màn, phía Đen nằm dưới. Lúc xếp bàn thì KHÔNG lật
+  // (dải nút xếp bàn luôn ở bảng Trắng; xếp xong ✓ Done → ván mới → lật lại).
+  function syncFlip() {
+    if (view) view.setFace(aiSide ? (aiSide === 'w' ? 'b' : 'w') : null);   // trận đánh luôn quay về người chơi (phía máy không ai ngồi)
+    const f = aiSide === 'w' && mode !== 'setup';
+    if (f === flipped) return;
+    flipped = f;
+    if (view) view.setFlip(f);
+    layout();
   }
   const WHO0 = {};
   function paintNpcPanels() {
@@ -559,7 +572,7 @@
       b.addEventListener('click', ev => { ev.stopPropagation(); hidePromo(); doMove(m); });
       box.appendChild(b);
     }
-    const rot = orient === 'portrait' ? (c === 'w' ? 0 : 180) : (c === 'w' ? 90 : -90);
+    const rot = (orient === 'portrait' ? (c === 'w' ? 0 : 180) : (c === 'w' ? 90 : -90)) + (flipped ? 180 : 0);
     Object.assign(promoEl.style, { left: wrap.style.left, top: wrap.style.top, width: wrap.style.width, height: wrap.style.height, transform: 'rotate(' + rot + 'deg)' });
     promoEl.classList.remove('hidden');
   }
@@ -814,6 +827,7 @@
     mode = 'setup'; sel = -1; erasing = false;
     pW.classList.add('setup'); $('.setuprow', pW).classList.remove('hidden');
     pB.classList.add('setup', 'far');
+    syncFlip();
     rebuildSetup(); paintSetup();
   }
   function endSetup() {
@@ -1212,7 +1226,7 @@
     holder: (c, key) => { const s = holderSq(c, key); return s >= 0 ? C.sqName(s) : null; }, reviveOn: (c, key) => reviveOn(c, key),
     blocked: n => blockedByShield(C.sqIdx(n)).map(C.sqName), get cardPopOn() { return !cardPopEl.classList.contains('hidden'); },
     // 13l đánh với máy
-    get aiSide() { return aiSide; }, get aiThinking() { return aiThinking; }, aiLog, get aiWorker() { return aiWorker === null ? 'none' : aiWorker ? 'worker' : 'main'; },
+    get aiSide() { return aiSide; }, get flipped() { return flipped; }, get aiThinking() { return aiThinking; }, aiLog, get aiWorker() { return aiWorker === null ? 'none' : aiWorker ? 'worker' : 'main'; },
     setNpc(o) { Object.assign(set, o); save(); applyNpc(); paintNpcBox(); },
     wheelTo: v => wheelTo(v, false),
     load(fen, cards, players, game) { S = C.fromFEN(fen); S.customDefs = set.customs.map(C.normDef); C.setupCards(S, cards || diceBadges(), players || {}, game || diceGameCards()); view.sync(S); refresh(); }
