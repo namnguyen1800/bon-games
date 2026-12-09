@@ -665,6 +665,12 @@
      · 1400 ≈ sâu 3 + nhiễu 60 (~1355) · 1000 ≈ sâu 2 + nhiễu 150 + 8% đi bừa (~980) · 600: thua Stockfish 1320 cả 20 ván (sàn đo) → ƯỚC.
      Thang Elo của Stockfish là thang máy (CCRL), không phải thang người chơi online. Các nấc còn lại = nội suy, kiểm bằng đợt đo sau. */
   const LEVELS = {
+    // 13n (Nam 12-07: «Elo add 50, start from 200, 250, 300 … 2000»): 200–500 = dưới mọi thước đo → ƯỚC, chỉ cần dễ dần đều
+    // (nhiễu + xác suất đi bừa tăng dần). Nấc lẻ 50 (250, 650 …) không có dòng riêng — levelFor() lấy trung bình 2 nấc kề.
+    200: { depth: 1, noise: 500, blunder: 0.60, ms: 2000 },
+    300: { depth: 1, noise: 430, blunder: 0.50, ms: 2000 },
+    400: { depth: 1, noise: 380, blunder: 0.42, ms: 2000 },
+    500: { depth: 1, noise: 340, blunder: 0.36, ms: 2000 },
     600: { depth: 1, noise: 300, blunder: 0.30, ms: 2000 },
     700: { depth: 1, noise: 250, blunder: 0.22, ms: 2000 },
     800: { depth: 1, noise: 200, blunder: 0.15, ms: 2000 },
@@ -682,10 +688,16 @@
     2000: { depth: 64, noise: 0, blunder: 0, ms: 6000, nodes: 100000 }
   };
   function levelFor(elo) {
-    let k = Math.round((elo || 800) / 100) * 100;
-    k = Math.max(600, Math.min(2000, k));
-    return Object.assign({}, LEVELS[k]);
+    let k = Math.round((elo || 800) / 50) * 50;
+    k = Math.max(200, Math.min(2000, k));
+    if (LEVELS[k]) return Object.assign({}, LEVELS[k]);
+    const a = LEVELS[k - 50], b = LEVELS[k + 50];               // nấc lẻ: giữa 2 nấc chẵn
+    if (a.nodes && b.nodes) return Object.assign({}, b, { nodes: Math.round(Math.sqrt(a.nodes * b.nodes)) });
+    if (b.nodes) return Object.assign({}, a, { noise: a.noise / 2, blunder: a.blunder / 2 });   // 1650: chiều sâu 1600, bớt nửa nhiễu / đi bừa
+    return { depth: a.depth, noise: (a.noise + b.noise) / 2, blunder: (a.blunder + b.blunder) / 2, ms: Math.max(a.ms, b.ms) };
   }
+  const ELOS = [];
+  for (let e = 200; e <= 2000; e += 50) ELOS.push(e);
 
   /* think(S, {elo | level, seed}) → { move: nước chess_core, info } — luôn trả nước HỢP LỆ theo chess_core nếu còn nước */
   function think(S, o) {
@@ -726,7 +738,7 @@
   }
 
   return {
-    think, levelFor, LEVELS, ELOS: Object.keys(LEVELS).map(Number),
+    think, levelFor, LEVELS, ELOS,
     // cho bộ thử
     _build: build, _perft: perft, _search: searchBest, _eval: evaluate, _hasCards: hasCards, _match: matchCore,
     _make: make, _unmake: unmake, _rootMoves: rootMoves, _mulberry: mulberry

@@ -855,6 +855,32 @@
           sp.userData.pid = p.id; badgeGrp.add(sp);
         });
       }
+      // 13n (Nam 12-07: «Khi bị checkmate — hiện chữ "checkmate" on the king piece, which is on the board»): nhãn chữ ngay trên
+      // (mọi) Vua của bên bị chiếu hết. Bàn phẳng: nằm giữa ô, quay về chủ Vua (badgeRot + FLIP); bàn 3D: lơ lửng trên đầu Vua.
+      if (S.result && S.result.reason === 'mate' && S.result.winner) {
+        const loser = S.result.winner === 'w' ? 'b' : 'w';
+        for (let s = 0; s < 64; s++) {
+          const p = S.board[s];
+          if (!p || p.t !== 'k' || p.c !== loser) continue;
+          const sp = new T.Sprite(new T.SpriteMaterial({ map: mateTex(), transparent: true, depthWrite: false, depthTest: false, rotation: flat ? badgeRot(loser) : 0 }));
+          sp.scale.set(1.5, 1.5, 1); sp.renderOrder = 7;
+          sp.position.copy(flat ? sqV(s, TOP + 0.1) : sqV(s, (HEIGHT[p.t] || 1) + 0.45));
+          sp.userData.pid = p.id; sp.userData.mate = s; badgeGrp.add(sp);
+        }
+      }
+    }
+    let mateT = null;
+    function mateTex() {
+      if (mateT) return mateT;
+      mateT = canvasTex(512, (g, s) => {
+        const w = s * 0.96, h = s * 0.25, x = (s - w) / 2, y = (s - h) / 2, r = h * 0.3;
+        g.fillStyle = 'rgba(150,12,24,0.92)'; g.beginPath();
+        g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.fill();
+        g.strokeStyle = '#ffd36a'; g.lineWidth = 8; g.stroke();
+        g.font = `bold ${Math.round(h * 0.6)}px "Trebuchet MS","Segoe UI",sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillStyle = '#fff'; g.fillText('Checkmate', s / 2, s / 2 + h * 0.03);
+      });
+      return mateT;
     }
     function updateBadges() {
       for (const sp of badgeGrp.children) {
@@ -3253,6 +3279,7 @@
       get iconsLoaded() { return ICON._ok || 0; }, get inArena() { return !!cut.arena; },
       fastForward() { if (playing) speed = 4; }, skip, get skipping() { return skipping; }, get playing() { return playing; },
       setBadges(on) { badgesOn = on; refreshBadges(lastState); },
+      mateSquares() { return badgeGrp.children.filter(sp => sp.userData.mate != null && sp.visible !== false).map(sp => sp.userData.mate); },   // 13n: bộ thử
       get fps() { return fps; },
       get warmed() { return warm.done; },
       debug: {

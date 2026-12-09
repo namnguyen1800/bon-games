@@ -11,6 +11,7 @@
      phẳng lẫn bàn 3D) — 'arena' (chuyển cảnh) chỉ còn cho bộ thử (?fight= / setOpt) + đường dự phòng máy không có WebGL2.
      customs + layout: quân Bon tự chế + bàn đã xếp (tường…). */
   const DEF = { board: 'flat', style: 'warriors', fight: 'tilt', art: 'paint', death: 'random', battleLen: 'long', cutscene: 'toward', dice: 'off', diceIds: [], sound: 'on', ability: 'off', friendFight: 'self',
+    timer: 0,             // 13n: giây cho mỗi bên (0 = không giờ) — bánh xe ⏱ Timer trong ⚙
     setupColor: 'w',      // 13j: màu đang chọn trong bảng chọn quân lúc xếp bàn — giữ tới khi đổi (Nam 12-05)
     // 13l ĐÁNH VỚI MÁY (Nam 12-05: «tạo NPC… chọn player là froggy, elo… list kéo lên kéo xuống, 600 – 2000, mỗi cái cách 100»).
     // npcColor = màu NGƯỜI cầm: 'w' / 'b' / 'r' (ngẫu nhiên mỗi ván). Mình tự đặt: 4 em đều làm máy được, mở lần đầu 800, Trắng/Đen/ngẫu nhiên.
@@ -180,9 +181,12 @@
     S = applyLayout(C.newGame());
     C.setupCards(S, diceBadges(), {}, diceGameCards());
     sel = -1; pendingPromo = null; mode = 'play'; selCard = null; reviveId = null; hideCardPop();
+    clock = fullClock(); clkLast = performance.now();   // 13n: ván mới = đủ giờ
     view.sync(S);
     view.setMarks({ sel: -1, moves: [], last: null, check: -1, chosen: [] });
     hideDice(); refresh();
+    if (TK) TK.stop();
+    talk('start');                                      // 13o: có máy → em chào
   }
   function applyDiceToCurrent() {
     S.gameCards = diceGameCards();
@@ -384,7 +388,7 @@
       if (over) {
         $('.flagmenu', P).classList.add('hidden'); $('.drawask', P).classList.add('hidden');
         if (over.winner === c) { st.textContent = c === aiSide ? npcName() + ' wins! 🏆' : 'You win! 🏆'; P.classList.add('won'); }
-        else if (over.winner) st.textContent = ({ mate: 'Checkmate 😮', resign: 'You resigned', exposed: 'King exposed 😮', king: 'King fell 😮' })[over.reason] || 'You lost';
+        else if (over.winner) st.textContent = ({ mate: 'Checkmate 😮', resign: 'You resigned', exposed: 'King exposed 😮', king: 'King fell 😮', time: 'Time’s up ⏰' })[over.reason] || 'You lost';
         else st.textContent = over.reason === 'stalemate' ? 'Draw — no moves' : 'Draw 🤝';
       } else if (c === aiSide) {                       // 13l: bên máy — «Froggy is thinking…»
         st.textContent = aiThinking ? npcName() + ' is thinking…' : (S.turn === c ? npcName() + '’s turn' : 'Waiting…');
@@ -404,6 +408,7 @@
     renderTrays();
     paintNpcPanels();
     syncFlip();
+    paintClocks(); saveGame();                          // 13n
     setTimeout(maybeAI, 0);
   }
 
@@ -494,8 +499,29 @@
   function applyNpc() {                                // đổi cài đặt máy giữa ván: áp ngay
     if (aiThinking) { aiThinking = false; aiGen++; }
     pickAiSide(false);
+    if (!aiSide && TK) TK.stop();                      // 13o: tắt máy → em thôi nói, gỡ bong bóng
     refresh();
   }
+  /* ---------- 13o EM LÀM MÁY NÓI CHUYỆN (Nam 12-08, popup: «Bắt đầu ván, Bon ăn quân của em, Em ăn quân của Bon, Chiếu tướng và hết ván»
+     · giọng điệu «both random» · «tiếng và chữ, trong khu như trong truyện tranh»). Chọn câu, phát tiếng, vẽ bong bóng = chess_talk.js;
+     ở đây chỉ báo LÚC NÀO. Chỉ khi có máy (aiSide) và đang chơi — hai người chơi với nhau thì không ai nói. ---------- */
+  const TK = window.ChessTalk || null;
+  if (TK) TK.init({ ctx: () => SND.ctx, soundOn: () => set.sound === 'on' });
+  const humanSide = () => (aiSide === 'w' ? 'b' : 'w');
+  const sideCount = (st, c) => st.board.reduce((n, p) => n + (p && p.c === c ? 1 : 0), 0);
+  function talkMoment(before, after, chk) {           // sau 1 nước đi: hết ván > chiếu > ăn quân · null = im
+    if (!aiSide) return null;
+    if (after.result) return after.result.winner === aiSide ? 'aiWin' : after.result.winner === humanSide() ? 'bonWin' : 'draw';
+    if (chk) return after.turn === aiSide ? 'bonCheck' : 'aiCheck';   // bên bị chiếu = bên tới lượt
+    if (sideCount(before, aiSide) > sideCount(after, aiSide)) return 'bonCapture';
+    if (sideCount(before, humanSide()) > sideCount(after, humanSide())) return 'aiCapture';
+    return null;
+  }
+  function talk(moment) {
+    if (!TK || !moment || !aiSide || mode !== 'play') return null;
+    return TK.say(set.npcFriend, moment, panelOf(aiSide));
+  }
+  const talkEnd = () => { if (S && S.result) talk(talkMoment(S, S, false)); };   // hết ván không qua nước đi: đầu hàng / hết giờ
   function hideDice() { for (const P of [pW, pB]) { const d = $('.dice', P); d.textContent = ''; d.classList.remove('win'); } }
   function showDice(side, value, tag) {
     if (tag === 'tie') { for (const P of [pW, pB]) $('.dice', P).textContent = '🎲 ='; return; }
@@ -524,6 +550,7 @@
     const chk = R.ev.find(e => e.type === 'check' || e.type === 'danger');   // 13j: «danger» = Vua bị đe doạ khi còn từ 2 Vua (vòng đỏ do refresh vẽ)
     view.setMarks({ last: (m.k === 'mv' || m.k === 'sw') ? [m.from, m.to] : (m.k === 'rv' ? [m.to] : null) });
     if (S.result) sfx('fanfare', 0.9); else if (chk) sfx('check', 0.7);
+    talk(talkMoment(before, S, chk));                  // 13o: em làm máy nói (hết ván / chiếu / ăn quân)
     busy = false;
     refresh();
     if (S.pending) { sel = C.findSq(S, S.pending.id); markMoves(sel); }
@@ -583,8 +610,38 @@
     if (!view || !S) return;
     if (view.playing) { view.skip(); return; }          // chạm lúc đang đánh / đổ xúc xắc → bỏ qua (Nam 11-21)
     if (busy) return;
-    if (aiSide && mode === 'play' && S.turn === aiSide && !S.result) return;   // 13l: tới lượt máy — chạm bàn không làm gì
     const sq = view.pick(e.clientX, e.clientY);
+    if (mode === 'play' && boardDbl(sq)) return;          // 13n: nhấn đúp quân đặc biệt = xem Move / Attack (cả lúc máy đang nghĩ)
+    if (aiSide && mode === 'play' && S.turn === aiSide && !S.result) return;   // 13l: tới lượt máy — chạm bàn không làm gì
+    tapAt(sq, e);
+  }
+  let bTap = null;
+  function boardDbl(sq) {
+    const p = sq >= 0 && S ? S.board[sq] : null;
+    if (!p || p.t !== 'x') { if (bTap && bTap.timer) { clearTimeout(bTap.timer); const q = bTap.sq; bTap = null; tapAt(q); } else bTap = null; return false; }
+    const now = performance.now();
+    if (bTap && bTap.sq === sq && now - bTap.t < DBL_MS) {           // cú thứ 2: trả lựa chọn về như trước cú 1 rồi chỉ mở 2 ô xem
+      clearTimeout(bTap.timer); const sel0 = bTap.sel0; bTap = null;
+      sel = sel0 >= 0 && S.board[sel0] ? sel0 : -1;
+      if (sel >= 0) markMoves(sel); else view.setMarks({ sel: -1, moves: [] });
+      showXInfo(p.def, aiSide ? (aiSide === 'w' ? 'b' : 'w') : S.turn);
+      return true;
+    }
+    if (bTap && bTap.timer) { clearTimeout(bTap.timer); const q = bTap.sq; bTap = null; tapAt(q); }
+    const aiTurn = aiSide && S.turn === aiSide && !S.result;
+    const willMove = !aiTurn && !S.result && !pendingPromo && sel >= 0 && movesFrom(sel).some(m => m.to === sq);
+    bTap = { sq, t: now, sel0: sel, timer: null };
+    if (willMove) {                                   // cú này sẽ ăn quân → hoãn, chờ xem có cú thứ 2 không
+      bTap.timer = setTimeout(() => {
+        if (!bTap || bTap.sq !== sq) return;
+        bTap = null;
+        if (!busy && !(aiSide && S.turn === aiSide && !S.result)) tapAt(sq);
+      }, DBL_MS);
+      return true;
+    }
+    return false;
+  }
+  function tapAt(sq, e) {
     if (mode === 'select') { toggleDicePiece(sq); return; }
     if (mode === 'setup') { setupDown(e, sq); return; }
     // bản 13: đang gắn thẻ → chạm quân MÌNH để gắn / gỡ / dời; đang hồi sinh → chạm ô sáng để đặt quân
@@ -625,7 +682,7 @@
     $('.newg', P).addEventListener('click', () => newGame());
     $('.flag', P).addEventListener('click', () => $('.flagmenu', P).classList.toggle('hidden'));
     $('.flagmenu .close', P).addEventListener('click', () => $('.flagmenu', P).classList.add('hidden'));
-    $('.flagmenu .resign', P).addEventListener('click', () => { if (busy) return; S = C.resign(S, c); $('.flagmenu', P).classList.add('hidden'); sfx('fanfare', 0.8); refresh(); });
+    $('.flagmenu .resign', P).addEventListener('click', () => { if (busy) return; S = C.resign(S, c); $('.flagmenu', P).classList.add('hidden'); sfx('fanfare', 0.8); refresh(); talkEnd(); });
     $('.flagmenu .offer', P).addEventListener('click', () => { $('.flagmenu', P).classList.add('hidden'); $('.drawask', other).classList.remove('hidden'); });
     $('.drawask .yes', P).addEventListener('click', () => { S = C.agreeDraw(S); $('.drawask', P).classList.add('hidden'); refresh(); });
     $('.drawask .no', P).addEventListener('click', () => $('.drawask', P).classList.add('hidden'));
@@ -705,26 +762,96 @@
   $('#sSetup').addEventListener('click', () => { sheet.classList.add('hidden'); startSetup(); });
   /* ---------- 13l ⚙ «Play vs computer»: chọn em · màu · bánh xe Elo (cuộn lên xuống, ô giữa = mức đang chọn) ---------- */
   const ELOS = (window.ChessAI && window.ChessAI.ELOS) || [600, 700, 800, 900, 1000, 1100, 1200, 1300, 1400, 1500, 1600, 1700, 1800, 1900, 2000];
-  const wheel = $('#eloWheel'), wList = $('.ew-list', wheel);
-  for (const v of ELOS) { const b = document.createElement('div'); b.className = 'ew-item'; b.dataset.v = v; b.textContent = v; wList.appendChild(b); }
-  const itemH = () => (wList.firstElementChild ? wList.firstElementChild.getBoundingClientRect().height : 56) || 56;
-  function wheelTo(v, smooth) {
-    const i = Math.max(0, ELOS.indexOf(+v));
-    wList.scrollTo({ top: i * itemH(), behavior: smooth ? 'smooth' : 'auto' });
-    paintWheel(i);
+  // 13n: 1 khuôn bánh xe cho cả Elo lẫn Timer (cuộn lên xuống, ô giữa = mức đang chọn; cuộn dừng 140 ms → lưu)
+  function makeWheel(el, values, label, getV, setV) {
+    const list = $('.ew-list', el);
+    for (const v of values) { const b = document.createElement('div'); b.className = 'ew-item'; b.dataset.v = v; b.textContent = label(v); list.appendChild(b); }
+    const ih = () => (list.firstElementChild ? list.firstElementChild.getBoundingClientRect().height : 56) || 56;
+    const idx = () => Math.max(0, Math.min(values.length - 1, Math.round(list.scrollTop / ih())));
+    const paint = i => $$('.ew-item', list).forEach((x, j) => x.classList.toggle('on', j === i));
+    /* 12-08 (bộ thử 13n WebKit: mở ⚙ rồi bấm Set up board ngay → Timer tự về «No timer»; đo bằng máy ghi: 5/5 lần, chờ 400 ms thì 0/5):
+       trước đây MỌI lần cuộn đều hẹn 140 ms lưu nấc đang đứng — kể cả lần trình duyệt tự hít bánh xe về nấc đầu lúc ⚙ vừa hiện, kể cả lần
+       game tự cuộn tới mức đã lưu → ⚙ đóng trước khi game kịp cuộn là lưu nấc ĐẦU (Timer «No timer», Elo 200).
+       Giờ: chỉ NGƯỜI vuốt / lăn mới lưu (cờ user bật khi chạm / lăn trên bánh xe) · chạm 1 số = lưu ngay số đó · game tự cuộn (to) không
+       lưu và huỷ hẹn giờ đang chờ · cuộn lúc bánh xe đang ẩn (trình duyệt đưa về 0) bỏ qua · lưu nấc đọc lúc bánh xe còn hiện. */
+    let t = 0, lastI = -1, user = false;
+    function to(v, smooth) { clearTimeout(t); user = false; const i = Math.max(0, values.indexOf(+v)); list.scrollTo({ top: i * ih(), behavior: smooth ? 'smooth' : 'auto' }); paint(i); }
+    for (const type of ['pointerdown', 'touchstart', 'wheel']) list.addEventListener(type, () => { user = true; }, { passive: true });
+    list.addEventListener('scroll', () => {
+      if (!list.getClientRects().length) return;
+      lastI = idx(); paint(lastI); clearTimeout(t);
+      if (user) t = setTimeout(() => { const v = values[lastI]; if (v !== getV()) setV(v); }, 140);
+    });
+    list.addEventListener('click', e => { const it = e.target.closest('.ew-item'); if (!it) return; const v = +it.dataset.v; to(v, true); if (v !== getV()) setV(v); });
+    return { to };
   }
-  function paintWheel(i) { $$('.ew-item', wList).forEach((el, j) => el.classList.toggle('on', j === i)); }
-  let wT = 0;
-  wList.addEventListener('scroll', () => {
-    const i = Math.max(0, Math.min(ELOS.length - 1, Math.round(wList.scrollTop / itemH())));
-    paintWheel(i);
-    clearTimeout(wT);
-    wT = setTimeout(() => {                            // cuộn dừng → lưu mức đang ở giữa
-      const v = ELOS[Math.max(0, Math.min(ELOS.length - 1, Math.round(wList.scrollTop / itemH())))];
-      if (v !== set.npcElo) { set.npcElo = v; save(); sfx('select', 0.35); refresh(); }
-    }, 140);
-  });
-  wList.addEventListener('click', e => { const it = e.target.closest('.ew-item'); if (it) wheelTo(it.dataset.v, true); });
+  const wheel = $('#eloWheel');
+  const eloW = makeWheel(wheel, ELOS, v => v, () => set.npcElo, v => { set.npcElo = v; save(); sfx('select', 0.35); refresh(); });
+  const wheelTo = (v, smooth) => eloW.to(v, smooth);
+  // 13n (Nam 12-07: «add timer, roll như là elo: no timer, 1 mins, 5 min, 15 min, 20 min, 30 min, 1 hr, 2 hr, 5 hr, 10 hr, 1 day … 5 day»)
+  const TIMES = [0, 60, 300, 900, 1200, 1800, 3600, 7200, 18000, 36000, 86400, 172800, 259200, 345600, 432000];   // giây; 0 = không giờ
+  const timeLabel = v => !v ? 'No timer' : v < 3600 ? (v / 60) + ' min' : v < 86400 ? (v / 3600) + ' hr' : (v / 86400) + (v === 86400 ? ' day' : ' days');
+  const timeW = makeWheel($('#timeWheel'), TIMES, timeLabel, () => set.timer, v => { set.timer = v; save(); sfx('select', 0.35); applyTimer(); });
+
+  /* ---------- 13n ĐỒNG HỒ + LƯU VÁN (popup Nam 12-07: «Lưu ván, giờ chỉ chạy khi mở app») ----------
+     Mình tự đặt (đã ghi trong plan): mỗi bên 1 đồng hồ, chỉ trừ giờ bên TỚI LƯỢT; dừng lúc đang đánh nhau / chọn thẻ / xếp bàn / app ẩn;
+     hết giờ = thua. Ván đang chơi lưu ở khoá riêng (kể cả không bật giờ): mở lại app → chơi tiếp. New game / Set up / đổi bàn → ván mới. */
+  const GKEY = 'bon_chess_game_v1';
+  let clock = null, clkLast = performance.now(), lastSaveT = 0;   // clock = { w, b } mili-giây còn lại · null = không giờ
+  const fullClock = () => (set.timer ? { w: set.timer * 1000, b: set.timer * 1000 } : null);
+  function applyTimer() { clock = fullClock(); clkLast = performance.now(); paintClocks(); saveGame(); }   // đổi mức giờ → cả 2 bên về đủ giờ mới
+  function fmtClock(ms) {
+    const s = Math.ceil(Math.max(0, ms) / 1000), d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
+    const p = n => String(n).padStart(2, '0');
+    return d ? d + 'd ' + h + 'h ' + p(m) + 'm' : h ? h + ':' + p(m) + ':' + p(x) : m + ':' + p(x);
+  }
+  function paintClocks() {
+    for (const c of ['w', 'b']) {
+      const el = $('.clk', panelOf(c));
+      el.classList.toggle('hidden', !clock || mode === 'setup');
+      if (!clock) continue;
+      el.textContent = '⏱ ' + fmtClock(clock[c]);
+      el.classList.toggle('low', clock[c] < Math.min(10000, set.timer * 100));
+    }
+  }
+  const clockRuns = () => !!clock && !!S && !S.result && mode === 'play' && !busy && !(view && view.playing) && document.visibilityState === 'visible';
+  setInterval(() => {
+    const now = performance.now(), dt = Math.min(1000, now - clkLast);   // app ngủ / tab ẩn: không trừ phần giờ đó (giờ chỉ chạy khi mở app)
+    clkLast = now;
+    if (!clockRuns()) return;
+    const c = S.turn;
+    clock[c] -= dt;
+    if (clock[c] <= 0) {                               // hết giờ → bên đó thua
+      clock[c] = 0;
+      if (aiThinking) { aiThinking = false; aiGen++; }
+      S = Object.assign({}, S, { result: { winner: c === 'w' ? 'b' : 'w', reason: 'time' } });
+      sel = -1; pendingPromo = null; view.setMarks({ sel: -1, moves: [] });
+      sfx('fanfare', 0.8); refresh(); talkEnd(); return;
+    }
+    paintClocks();
+    if (now - lastSaveT > 5000) saveGame();
+  }, 200);
+  function saveGame() {
+    lastSaveT = performance.now();
+    if (!S || mode === 'setup') return;
+    try { localStorage.setItem(GKEY, JSON.stringify({ v: 1, S, clock, timer: set.timer, aiSide, board: set.cur, at: Date.now() })); } catch (e) { /* đầy / bị chặn → bỏ qua */ }
+  }
+  function restoreGame() {
+    let g = null;
+    try { g = JSON.parse(localStorage.getItem(GKEY) || 'null'); } catch (e) { g = null; }
+    if (!g || g.v !== 1 || !g.S || !Array.isArray(g.S.board) || g.S.board.length !== 64 || g.board !== set.cur) return false;
+    S = g.S;
+    clock = set.timer ? (g.clock && g.timer === set.timer ? g.clock : fullClock()) : null;
+    aiSide = set.npc === 'on' ? (g.aiSide || null) : null;
+    if (set.npc === 'on' && !aiSide) pickAiSide(true);
+    sel = -1; pendingPromo = null; mode = 'play'; selCard = null; reviveId = null;
+    view.sync(S);
+    view.setMarks({ sel: -1, moves: [], last: null, check: -1, chosen: [] });
+    hideDice(); clkLast = performance.now(); refresh();
+    return true;
+  }
+  document.addEventListener('visibilitychange', () => { clkLast = performance.now(); saveGame(); });
+  window.addEventListener('pagehide', saveGame);
   function paintNpcBox() {
     const box = $('#npcBox'), wasOff = box.classList.contains('off');
     box.classList.toggle('off', set.npc !== 'on');
@@ -735,7 +862,7 @@
       if (img && src && img.getAttribute('src') !== src) img.src = src;
     }
   }
-  $('#gear').addEventListener('click', () => { paintNpcBox(); requestAnimationFrame(() => wheelTo(set.npcElo, false)); });
+  $('#gear').addEventListener('click', () => { paintNpcBox(); requestAnimationFrame(() => { wheelTo(set.npcElo, false); timeW.to(set.timer, false); }); });
   if (window.ChessFriends && window.ChessFriends.ready) window.ChessFriends.ready.then(() => { paintNpcBox(); if (S) refresh(); });
   /* ---------- trận thử mấy em — CHỈ cho bộ thử (tools/test_friends.py): __chess.setDemoFriend(id) rồi __chess.friendDemo(true|false).
      Bản 13h (12-04): Nam chọn kiểu «Themselves» (chính em ra đánh) → bỏ phần «🐸 SAMPLE» khỏi ⚙ (nút xem thử + kiểu «chiến binh đỏ»),
@@ -825,8 +952,10 @@
   }
   function startSetup() {
     mode = 'setup'; sel = -1; erasing = false;
+    if (TK) TK.stop();                                  // 13o: xếp bàn → em thôi nói
     pW.classList.add('setup'); $('.setuprow', pW).classList.remove('hidden');
     pB.classList.add('setup', 'far');
+    try { localStorage.removeItem(GKEY); } catch (e) { /* bỏ qua */ }   // 13n: vào xếp bàn = bỏ ván dở (✓ Done → ván mới)
     syncFlip();
     rebuildSetup(); paintSetup();
   }
@@ -885,7 +1014,9 @@
   const pieceAt = sq => set.layout.pieces.find(p => p.sq === sq) || null;
   const isWall = sq => set.layout.walls.indexOf(sq) >= 0;
   const countOf = (c, t, skip) => set.layout.pieces.filter(p => p.c === c && p.t === t && p.sq !== skip).length;
-  const backRank = sq => (sq >> 3) === 0 || (sq >> 3) === 7;
+  // 13n (Nam 12-07: «khi xếp, thì có thể xếp lính ở đâu cũng được, và số lượng bao nhiêu cũng được»): bỏ luật cấm Tốt ở hàng đầu/cuối.
+  // Lõi: Tốt ở hàng đầu của mình đi 1 ô (không bước đôi); Tốt ở hàng cuối phía địch đứng im (không đi, không phong cấp).
+  const backRank = () => false;
   const lastKing = sq => { const p = pieceAt(sq); return !!p && p.t === 'k' && countOf(p.c, 'k', sq) === 0; };   // ô sq là Vua cuối của bên nó
   const NEED_KING = 'Each side needs a king';
   const toastSetup = m => ctoast('w', m);      // 13j: lúc xếp bàn chỉ báo ở bảng phía Trắng (bảng có nút xếp bàn)
@@ -982,7 +1113,49 @@
     paintPick(); pickEl.classList.remove('hidden');
     view.setMarks({ sel: sq, moves: [] });
   }
-  function closePick() { pick = null; pickEl.classList.add('hidden'); view.setMarks({ sel: -1, moves: [] }); }
+  function closePick() { flushTap(); pick = null; pickEl.classList.add('hidden'); view.setMarks({ sel: -1, moves: [] }); }   // 12-07: việc đang chờ nhấn đúp làm trước khi đóng
+  /* 13n (Nam 12-07: «đôi khi có 2 con cùng icon, nhưng kiểu đi và đánh khác nhau, ko phân biệt được… bấm vô sẽ hiện 2 ô moving and
+     attack nhỏ thôi… double tap thì sẽ hiện cái bảng này»; popup: cả trên bàn lúc chơi). Nhấn đúp CHỈ để xem: cú chạm đầu không được
+     làm quân đi / ăn / đặt / đóng bảng (góp ý ChatGPT) → chỗ nào cú chạm đầu đổi thế cờ thì hoãn DBL_MS chờ cú thứ hai. */
+  const DBL_MS = 320;                              // mốc thử: khoảng cách 2 cú chạm của nhấn đúp
+  const xinfo = $('#xinfo'), xiLog = [];           // xiLog: bộ thử đọc { name, move, attack } mỗi lần mở
+  function showXInfo(def, side) {
+    const d = C.normDef(def), cell = {};
+    for (const kind of ['move', 'attack']) {
+      const on = {};
+      for (const [df, dr, slide] of d[kind]) on[df + ',' + dr] = slide ? 2 : 1;
+      cell[kind] = on;
+      const g = $('.xg[data-g=' + kind + ']', xinfo); let h = '';
+      for (let dr = 2; dr >= -2; dr--) for (let df = -2; df <= 2; df++) {
+        const k = df + ',' + dr, st = on[k] || 0;
+        if (!df && !dr) h += '<span class="ctr">' + iconHTML(d, 24) + '</span>';
+        else h += '<span class="' + (st ? 'on' : '') + '" data-d="' + k + '">' + (st === 2 ? (ARW[k] || '') + '∞' : st ? (kind === 'move' ? '●' : '✕') : '') + '</span>';
+      }
+      g.innerHTML = h;
+    }
+    $('.xi-ic', xinfo).innerHTML = iconHTML(d, 34); $('.xi-nm', xinfo).textContent = d.name;
+    const c = side || 'w', rot = (orient === 'portrait' ? (c === 'w' ? 0 : 180) : (c === 'w' ? 90 : -90)) + (flipped ? 180 : 0);
+    $('.xi-card', xinfo).style.transform = 'rotate(' + rot + 'deg)';
+    xinfo.classList.remove('hidden');
+    xiLog.push({ name: d.name, move: Object.keys(cell.move).sort().join(' '), attack: Object.keys(cell.attack).sort().join(' '), rot });
+    sfx('select', 0.4);
+  }
+  const hideXInfo = () => xinfo.classList.add('hidden');
+  xinfo.addEventListener('click', hideXInfo);
+  // bảng chọn quân: chạm 1 lần = việc cũ (chạy sau DBL_MS), chạm 2 lần nhanh = chỉ xem
+  let pkTap = null;
+  // cú chạm đang chờ → làm NGAY (giống bàn cờ lúc chơi: chạm chỗ khác thì nước đang chờ đi trước). 12-07 (đo probe_fasttap): chọn con
+  // đặc biệt rồi bấm ✕ / chạm nền tối trong 0,32 s → bảng đóng trước, việc đang chờ thấy «bảng đã đóng» nên bỏ → quân KHÔNG được đặt.
+  function flushTap() { if (!pkTap) return; clearTimeout(pkTap.timer); const f = pkTap.fn; pkTap = null; f(); }
+  function dblOr(def, side, fn, instant) {         // instant(): đang ở chế độ lệnh (Move / Rename / Delete) → chạm = làm ngay, không chờ
+    return ev => {
+      ev && ev.stopPropagation && ev.stopPropagation();
+      if (instant && instant()) { if (pkTap) { clearTimeout(pkTap.timer); pkTap = null; } fn(); return; }
+      if (pkTap && pkTap.def === def) { clearTimeout(pkTap.timer); pkTap = null; showXInfo(def, side); return; }
+      flushTap();
+      pkTap = { def, fn, timer: setTimeout(() => { const f = pkTap && pkTap.fn; pkTap = null; if (f) f(); }, DBL_MS) };
+    };
+  }
   function pkBtn(icon, name, fn, cls) {
     const b = document.createElement('button'); b.className = 'pk-opt' + (cls ? ' ' + cls : '');
     b.innerHTML = '<span class="ic">' + icon + '</span><span class="nm">' + esc(name) + '</span>';
@@ -1015,10 +1188,11 @@
       if (pick.store) {                           // 13k: trong kho — chạm 1 con = lấy ra lại danh sách; đang bật Delete a = hỏi xoá hẳn
         rows.insertAdjacentHTML('beforeend', '<div class="pk-store-title">📦 Storage warriors (' + box.length + ')</div>');
         row.classList.add('store-row');
-        for (const d of box) row.appendChild(pkBtn('<span class="tok tok-' + c + '">' + iconHTML(d, 44) + '</span>', d.name, () => {
+        for (const d of box) row.appendChild(pkBtn('<span class="tok tok-' + c + '">' + iconHTML(d, 44) + '</span>', d.name, dblOr(d, 'w', () => {
+          if (!pick) return;
           if (pick.del) { pick.ask = d; paintPick(); return; }
           delete d.stored; save(); sfx('select', 0.4); paintPick();
-        }, pick.del ? 'del' : ''));
+        }, () => pick && pick.del), pick.del ? 'del' : ''));
         if (!box.length) row.insertAdjacentHTML('beforeend', '<span class="pk-none">Storage is empty</span>');
       } else if (pick.tab === 'normal') {
         for (const t of NORMAL) {
@@ -1027,12 +1201,13 @@
         }
       } else {
         for (const d of live) row.appendChild(pkBtn('<span class="tok tok-' + c + '">' + iconHTML(d, 44) + '</span>', d.name,
-          () => {
+          dblOr(d, 'w', () => {
+            if (!pick) return;                    // bảng đã đóng trong lúc chờ cú chạm thứ hai
             if (pick.mv) { d.stored = true; save(); sfx('select', 0.4); if (!set.customs.some(x => !x.stored)) pick.mv = false; paintPick(); }   // cất vào kho — bàn không đổi
             else if (pick.ren) openName('Rename', d.name, v => { d.name = v; save(); rebuildSetup(); paintSetup(); }, iconHTML(d, 40),
               () => { if (pick) { pick.ren = false; paintPick(); } });
             else place(sq, { c, t: 'x', id: d.id });
-          }, pick.mv ? 'mv' : (pick.ren ? 'ren' : '')));
+          }, () => pick && (pick.mv || pick.ren)), pick.mv ? 'mv' : (pick.ren ? 'ren' : '')));
         if (!live.length) row.insertAdjacentHTML('beforeend', '<span class="pk-none">' + (box.length ? 'No warriors here — make one, or open 📦 Storage' : 'No special warriors yet — make one') + '</span>');
       }
       rows.appendChild(row);
@@ -1220,14 +1395,16 @@
     endTurn() { return doMove({ k: 'end' }); },
     setOpt(k, v) { set[k] = v; save(); if (k === 'style' || k === 'board') applyLook(); else if (k === 'dice') applyDiceToCurrent(); else if (k === 'ability') applyAbility(); else view.setCfg({ [k]: v }); },
     get mode() { return mode; },
-    newGame, demo: (ta, td, m) => view.demo(ta, td, m, { dice: showDice }), friendDemo, get pickOpen() { return !!pick; }, get layout() { return set.layout; }, setDemoFriend: id => { demoFr = id; },
+    newGame, demo: (ta, td, m) => view.demo(ta, td, m, { dice: showDice }), friendDemo, get pickOpen() { return !!pick; }, get tapPending() { return !!pkTap; },get layout() { return set.layout; }, setDemoFriend: id => { demoFr = id; },
     // bản 13: thẻ luật
     cardPopLog: popLog, get selCard() { return selCard; }, tapCard, pickDead,
     holder: (c, key) => { const s = holderSq(c, key); return s >= 0 ? C.sqName(s) : null; }, reviveOn: (c, key) => reviveOn(c, key),
     blocked: n => blockedByShield(C.sqIdx(n)).map(C.sqName), get cardPopOn() { return !cardPopEl.classList.contains('hidden'); },
     // 13l đánh với máy
-    get aiSide() { return aiSide; }, get flipped() { return flipped; }, get aiThinking() { return aiThinking; }, aiLog, get aiWorker() { return aiWorker === null ? 'none' : aiWorker ? 'worker' : 'main'; },
+    get aiSide() { return aiSide; }, get flipped() { return flipped; }, get clock() { return clock; }, setClock(o) { clock = o; paintClocks(); }, saveGame, xiLog, get aiThinking() { return aiThinking; }, aiLog, get aiWorker() { return aiWorker === null ? 'none' : aiWorker ? 'worker' : 'main'; },
     setNpc(o) { Object.assign(set, o); save(); applyNpc(); paintNpcBox(); },
+    // 13o em nói chuyện: talk(lúc) ép em nói ngay (bộ thử) · talkMoment(trước, sau, chiếu) = hàm quyết định thật của game
+    talk: m => talk(m), talkMoment,
     wheelTo: v => wheelTo(v, false),
     load(fen, cards, players, game) { S = C.fromFEN(fen); S.customDefs = set.customs.map(C.normDef); C.setupCards(S, cards || diceBadges(), players || {}, game || diceGameCards()); view.sync(S); refresh(); }
   };
@@ -1242,7 +1419,7 @@
     /* chạm NGOÀI bàn (bảng hai đầu…) lúc đang đánh → bỏ qua. Cú chạm trên bàn đã do onTap lo — trước đây cú chạm
        ô đích vừa mở cảnh đánh vừa "lan" lên đây → cả trận bị tua ×4 (đo 11-21: 1,9 giây thay vì 5,9). */
     window.addEventListener('pointerdown', e => { if (e.target !== view.canvas && view && view.playing) view.skip(); });
-    newGame();
+    if (!restoreGame()) newGame();                       // 13n: có ván dở đã lưu → chơi tiếp
     $('#loading').classList.add('hidden');
     if (/[?&]fps\b/.test(location.search)) { const ver = $('#ver').textContent; setInterval(() => { $('#ver').textContent = ver + ' · ' + Math.round(view.fps) + ' fps'; }, 1000); }
     window.__chess.ready = true;

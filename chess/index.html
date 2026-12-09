@@ -19,6 +19,9 @@
   .row { display:flex; align-items:center; gap:12px; min-height:46px; }
   .who { font-size:20px; color:var(--sub); font-weight:700; letter-spacing:.5px; white-space:nowrap; }
   .who .pc { font-size:30px; vertical-align:-4px; }
+  .clk { font-size:24px; font-weight:800; font-variant-numeric:tabular-nums; color:#e8dcc8; background:rgba(0,0,0,.35); border:2px solid rgba(255,207,106,.35); border-radius:10px; padding:2px 10px; margin-right:8px; white-space:nowrap; }
+  .panel.turn .clk { border-color:var(--gold); color:#fff; }
+  .clk.low { color:#ff6b6b; border-color:#ff6b6b; }
   .status { font-size:30px; font-weight:800; white-space:nowrap; flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; }
   .panel.turn .status { color:var(--gold); text-shadow:0 0 14px rgba(255,207,106,.75); }
   .panel.check .status { color:#ff6b6b; text-shadow:0 0 14px rgba(255,80,80,.8); animation:pulse .7s ease-in-out infinite; }
@@ -61,19 +64,32 @@
   .npcf > .opt { display:flex; flex-direction:column; align-items:center; gap:2px; padding:6px 2px; font-size:13px; }
   .npcf > .opt img { width:46px; height:46px; object-fit:contain; }
   .npcf > .opt img:not([src]) { visibility:hidden; }
-  #eloWheel { position:relative; width:220px; margin:4px auto 0; }
-  #eloWheel .ew-list { height:168px; overflow-y:auto; scroll-snap-type:y mandatory; padding:56px 0; box-sizing:border-box; border-radius:16px; background:none; border:2px solid rgba(255,207,106,.35);
+  .wheel { position:relative; width:220px; margin:4px auto 0; }
+  .wheel .ew-list { height:168px; overflow-y:auto; scroll-snap-type:y mandatory; padding:56px 0; box-sizing:border-box; border-radius:16px; background:none; border:2px solid rgba(255,207,106,.35);
     -webkit-mask-image:linear-gradient(transparent, #000 30%, #000 70%, transparent); mask-image:linear-gradient(transparent, #000 30%, #000 70%, transparent); scrollbar-width:none; }
-  #eloWheel .ew-list::-webkit-scrollbar { display:none; }
-  #eloWheel .ew-item { height:56px; line-height:56px; text-align:center; scroll-snap-align:center; font-size:26px; font-weight:800; color:#a8977f; cursor:pointer; transition:color .15s, transform .15s; }
-  #eloWheel .ew-item.on { color:#2a1c08; transform:scale(1.12); }
-  #eloWheel::before { content:""; position:absolute; left:0; right:0; top:0; height:168px; border-radius:16px; background:rgba(0,0,0,.35); }
-  #eloWheel .ew-band { position:absolute; left:10px; right:10px; top:56px; height:56px; border-radius:14px; pointer-events:none;
+  .wheel .ew-list::-webkit-scrollbar { display:none; }
+  .wheel .ew-item { height:56px; line-height:56px; text-align:center; scroll-snap-align:center; font-size:26px; font-weight:800; color:#a8977f; cursor:pointer; transition:color .15s, transform .15s; }
+  .wheel .ew-item.on { color:#2a1c08; transform:scale(1.12); }
+  .wheel::before { content:""; position:absolute; left:0; right:0; top:0; height:168px; border-radius:16px; background:rgba(0,0,0,.35); }
+  .wheel .ew-band { position:absolute; left:10px; right:10px; top:56px; height:56px; border-radius:14px; pointer-events:none;
     background:linear-gradient(#ffe3a0,#f0b847); box-shadow:0 0 16px rgba(255,207,106,.7); }
-  #eloWheel .ew-list { position:relative; z-index:1; }
-  #eloWheel .ew-hint { text-align:center; font-size:13px; color:var(--sub); margin-top:4px; }
+  .wheel .ew-list { position:relative; z-index:1; }
+  .wheel .ew-hint { text-align:center; font-size:13px; color:var(--sub); margin-top:4px; }
   .panel .who img.npcface { width:40px; height:40px; object-fit:contain; vertical-align:-10px; }
   .panel .who .npcelo { font-size:.7em; color:var(--gold); margin-left:4px; }
+  /* 13o bong bóng truyện tranh (Nam 12-08 «trong khu như trong truyện tranh đang nói truyện»): con của .pin bảng MÁY (bảng đó xoay về
+     đầu kia) → tự xoay 180° là người chơi đọc xuôi. Đuôi ở cạnh PHẢI của bong bóng = phía ô tên + mặt em (chess_talk.js đặt chỗ). */
+  .talk { position:absolute; top:50%; z-index:6; transform:translateY(-50%) rotate(180deg); background:#fffdf5; color:#1d1610;
+    border:3px solid #1d1610; border-radius:26px; padding:10px 20px; box-shadow:0 5px 0 rgba(0,0,0,.35); pointer-events:none;
+    font:800 26px/1.2 "Chalkboard SE","Comic Sans MS","Marker Felt","Segoe UI",sans-serif; white-space:normal; overflow-wrap:anywhere;
+    animation:talkIn .22s cubic-bezier(.2,1.6,.4,1) both; }
+  .talk::before, .talk::after { content:""; position:absolute; top:50%; width:0; height:0; border-style:solid; }
+  .talk::before { right:-24px; margin-top:-13px; border-width:13px 0 13px 24px; border-color:transparent transparent transparent #1d1610; }
+  .talk::after { right:-17px; margin-top:-9px; border-width:9px 0 9px 17px; border-color:transparent transparent transparent #fffdf5; }
+  .talk.out { animation:talkOut .25s ease-in both; }
+  .pin:has(> .talk) .status { visibility:hidden; }   /* em đang nói: giấu dòng trạng thái bảng máy (dài hơn bong bóng → thò chữ ngược ra 2 mép) */
+  @keyframes talkIn { from { opacity:0; transform:translateY(-50%) rotate(180deg) scale(.5); } to { opacity:1; transform:translateY(-50%) rotate(180deg) scale(1); } }
+  @keyframes talkOut { to { opacity:0; transform:translateY(-50%) rotate(180deg) scale(.8); } }
   .panel.ai .tray { opacity:.55; pointer-events:none; }
   #sheet .acts { display:flex; flex-wrap:wrap; gap:10px; margin-top:18px; }
   .banner { position:fixed; left:50%; top:50%; transform:translate(-50%,-50%); z-index:15; background:rgba(20,16,12,.92); border:2px solid var(--gold); border-radius:18px; padding:14px 18px; display:flex; gap:12px; align-items:center; font-size:20px; font-weight:800; }
@@ -118,6 +134,20 @@
   .tok { display:inline-flex; align-items:center; justify-content:center; border-radius:50%; border:3px solid; }
   .tok-w { background:#f6f1e6; border-color:#4a3a2c; } .tok-b { background:#2b2521; border-color:#f0e2c8; }
   .tok img { width:88%; height:88%; }
+  /* 13n: nhấn đúp quân đặc biệt → 2 ô nhỏ Move / Attack (phân biệt 2 con cùng hình). Chạm đâu cũng đóng. */
+  #xinfo { position:fixed; inset:0; z-index:33; display:flex; align-items:center; justify-content:center; background:rgba(0,0,0,.25); }
+  #xinfo .xi-card { background:#201a16; border:2px solid var(--gold); border-radius:18px; padding:10px 14px 14px; box-shadow:0 10px 40px rgba(0,0,0,.6); }
+  #xinfo .xi-top { display:flex; align-items:center; justify-content:center; gap:8px; font-size:20px; font-weight:800; color:var(--txt); margin-bottom:8px; }
+  #xinfo .xi-ic { font-size:30px; line-height:1; }
+  #xinfo .xi-grids { display:flex; gap:16px; }
+  #xinfo .xi-g { text-align:center; font-weight:800; font-size:16px; margin-bottom:4px; color:#7fe08a; }
+  #xinfo .xi-grids > div:last-child .xi-g { color:#ff7b7b; }
+  #xinfo .xg { display:grid; grid-template-columns:repeat(5, 30px); grid-template-rows:repeat(5, 30px); gap:3px; }
+  #xinfo .xg span { display:flex; align-items:center; justify-content:center; border-radius:6px; border:2px solid rgba(255,255,255,.12); background:rgba(255,255,255,.05); font-size:14px; font-weight:800; color:var(--txt); }
+  #xinfo .xg span.ctr { background:#7a0f18; border-color:#ffcf6a; font-size:18px; }
+  #xinfo .xg span.ctr img { width:24px; height:24px; }
+  #xinfo .xg[data-g=move] span.on { background:rgba(70,200,90,.45); border-color:#7fe08a; }
+  #xinfo .xg[data-g=attack] span.on { background:rgba(230,60,60,.45); border-color:#ff7b7b; }
   #pickPop { position:fixed; inset:0; z-index:31; background:rgba(0,0,0,.5); display:flex; align-items:center; justify-content:center; }
   #pickPop .card { width:min(600px,96vw); max-height:92vh; overflow:auto; background:#201a16; border:2px solid var(--line); border-radius:22px; padding:14px 16px 18px; box-shadow:0 20px 60px rgba(0,0,0,.6); }
   .pk-head { display:flex; align-items:center; justify-content:space-between; } .pk-title { font-size:22px; font-weight:800; color:var(--gold); }
@@ -242,7 +272,7 @@
 <body>
 <div id="loading">Loading Bon's Chess…</div>
 <div class="panel" id="pB" data-side="b"><div class="frame"></div><div class="pin">
-  <div class="row"><div class="who"><span class="pc">♚</span> Black</div><div class="boards"><div class="blist"></div><button class="btn gold newb">+ New board</button><button class="btn nameb">✏️ Name board</button><button class="btn red delb">❌ Delete board</button><span class="delq"></span><button class="btn gold dyes">✓ Yes</button><button class="btn dno">✗ No</button></div><div class="status">Waiting…</div><div class="dice"></div><div class="caps"></div>
+  <div class="row"><div class="who"><span class="pc">♚</span> Black</div><div class="boards"><div class="blist"></div><button class="btn gold newb">+ New board</button><button class="btn nameb">✏️ Name board</button><button class="btn red delb">❌ Delete board</button><span class="delq"></span><button class="btn gold dyes">✓ Yes</button><button class="btn dno">✗ No</button></div><div class="status">Waiting…</div><div class="clk hidden"></div><div class="dice"></div><div class="caps"></div>
     <button class="btn endturn hidden">End turn ✓</button>
     <button class="btn newg gold hidden">New game</button>
     <button class="btn flag">🏳</button></div>
@@ -257,8 +287,10 @@
 </div></div>
 <div id="boardWrap"><div id="board3d"></div></div>
 <div id="cardPop" class="hidden"></div>
+<div id="xinfo" class="hidden"><div class="xi-card"><div class="xi-top"><span class="xi-ic"></span><span class="xi-nm"></span></div>
+  <div class="xi-grids"><div><div class="xi-g">Move</div><div class="xg" data-g="move"></div></div><div><div class="xi-g">Attack</div><div class="xg" data-g="attack"></div></div></div></div></div>
 <div class="panel" id="pW" data-side="w"><div class="frame"></div><div class="pin">
-  <div class="row"><div class="who"><span class="pc">♔</span> White</div><div class="boards"><div class="blist"></div><button class="btn gold newb">+ New board</button><button class="btn nameb">✏️ Name board</button><button class="btn red delb">❌ Delete board</button><span class="delq"></span><button class="btn gold dyes">✓ Yes</button><button class="btn dno">✗ No</button></div><div class="status">Your turn</div><div class="dice"></div><div class="caps"></div>
+  <div class="row"><div class="who"><span class="pc">♔</span> White</div><div class="boards"><div class="blist"></div><button class="btn gold newb">+ New board</button><button class="btn nameb">✏️ Name board</button><button class="btn red delb">❌ Delete board</button><span class="delq"></span><button class="btn gold dyes">✓ Yes</button><button class="btn dno">✗ No</button></div><div class="status">Your turn</div><div class="clk hidden"></div><div class="dice"></div><div class="caps"></div>
     <button class="btn endturn hidden">End turn ✓</button>
     <button class="btn newg gold hidden">New game</button>
     <button class="btn flag">🏳</button></div>
@@ -274,7 +306,7 @@
 
 <button id="gear" title="Settings">⚙</button>
 <button id="homeBtn" class="hidden" title="Bon's Games" aria-label="Bon's Games">🏠</button>
-<div id="ver">v13m</div>
+<div id="ver">v13o</div>
 <div id="leavePop" class="hidden"></div>
 <div id="dragGhost" class="hidden"></div>
 <div id="pickPop" class="hidden"><div class="card">
@@ -301,8 +333,10 @@
     <div class="grp">You play</div>
     <div class="opts seg" data-k="npcColor"><button class="opt" data-v="w">♔ White</button><button class="opt" data-v="b">♚ Black</button><button class="opt" data-v="r">🎲 Random</button></div>
     <div class="grp">Level (Elo) — scroll up or down</div>
-    <div id="eloWheel"><div class="ew-band"></div><div class="ew-list"></div><div class="ew-hint">easy ↑ · ↓ hard</div></div>
+    <div id="eloWheel" class="wheel"><div class="ew-band"></div><div class="ew-list"></div><div class="ew-hint">easy ↑ · ↓ hard</div></div>
   </div>
+  <div class="grp">⏱ Timer — scroll up or down</div>
+  <div id="timeWheel" class="wheel"><div class="ew-band"></div><div class="ew-list"></div><div class="ew-hint">each player gets this much time</div></div>
   <div class="grp">Board</div>
   <div class="opts seg" data-k="board"><button class="opt" data-v="flat">Flat — like chess.com</button><button class="opt" data-v="tiltTurn">3D tilted — turns to each player (warrior pieces)</button></div>
   <div class="grp">Battle length</div>
@@ -362,6 +396,8 @@ if (/[?&]stress\b/.test(location.search) && window.CHESS_SPR) {
   const t = setInterval(() => { if (window.__chess && __chess.view && __chess.view.warmed) { v.textContent = v.textContent.replace('…', ' ✓ all loaded'); clearInterval(t); } }, 500);
 }</script>
 <script src="chess_view.js"></script>
+<script src="assets/talk_sounds.js"></script>
+<script src="chess_talk.js"></script>
 <script src="chess_app.js"></script>
 </body>
 </html>
