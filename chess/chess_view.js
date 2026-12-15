@@ -3043,6 +3043,28 @@
       if ((VAL[dt] || 1) > (VAL[at] || 1)) n += 1;
       return Math.min(4, n);
     }
+    // 12-13 (bản 13p): ⚙ Battle length «Off — no battle» (Nam, Notion «Chess»): ăn quân NGAY như cờ thường, không dựng chiến binh.
+    // Thẻ 🎲 vẫn quyết thắng thua (luật ở chess_core không đổi) — Nam: «ăn luôn: nhưng hiện số như hiện tại» → chỉ hiện số trên 2 bảng.
+    async function quickBattle(b, follow, hooks) {
+      hooks = hooks || {};
+      const A0 = meshes.get(b.a), D0 = meshes.get(b.d);
+      if (!A0 || !D0) return;
+      if (b.mode === 'dice' && hooks.dice) {
+        const rolls = b.rolls && b.rolls.length ? b.rolls : [[2, 1]], last = rolls[rolls.length - 1];
+        sfx('dice', 0.6);
+        hooks.dice(A0.c, last[0], null); hooks.dice(D0.c, last[1], null);
+        hooks.dice(b.winner === 'a' ? A0.c : D0.c, Math.max(last[0], last[1]), 'win');
+      }
+      const dieEv = follow.find(e => e.type === 'die'), mvA = follow.find(e => e.type === 'move' && e.id === A0.id);
+      const aDies = !!(dieEv && dieEv.id === A0.id);
+      if (mvA && !aDies) await animMove(A0.id, mvA.from, mvA.to);     // con tấn công thắng trượt vào ô (sync cuối lượt ẩn con bị ăn)
+      if (dieEv) {
+        const M = aDies ? A0 : D0;
+        burst(M.root.position.clone().setY(0.4), 24, M.c === 'w' ? 0xfff1c4 : 0xffa070, 0.6);
+        sfx('poof', 0.7);
+        M.root.visible = false;
+      } else if (follow.some(e => e.type === 'hit' || e.type === 'bounce')) { sfx('punch', 0.7); await wait(0.25); }
+    }
     async function runBattle(b, follow, Sb, hooks) {
       hooks = hooks || {};
       const A0 = meshes.get(b.a), D0 = meshes.get(b.d);
@@ -3082,19 +3104,22 @@
         const dA = makeDie(A.c, K), dD = makeDie(D.c, K);
         // xúc xắc rơi PHÍA TRƯỚC mỗi con (về phía máy quay) — bản đầu rơi sau lưng quân, ảnh chụp bắt được
         const camP = cut.views[0].to.pos, camDir = camP.clone().sub(mid).setY(0).normalize();
-        const landA = stage.clone().addScaledVector(camDir, 0.62 * K).addScaledVector(dir, -0.12 * K);
-        const landD = pd.clone().addScaledVector(camDir, 0.62 * K).addScaledVector(dir, 0.12 * K);
+        // 12-13 (bản 13p, Nam Notion «Chess»: «The dice out of screen. roll at Middle. Overlaps pieces is fine») — bản cũ rơi trước MỖI con
+        // (gần máy quay) → con đứng mép thì xúc xắc to + bị cắt nửa ngoài màn (ảnh chụp 12-13). Giờ 2 viên lăn vào GIỮA 2 con, cạnh nhau
+        const landA = mid.clone().addScaledVector(camDir, 0.25 * K).addScaledVector(dir, -0.24 * K);
+        const landD = mid.clone().addScaledVector(camDir, 0.25 * K).addScaledVector(dir, 0.24 * K);
         dA.visible = dD.visible = false;
         await strike(A, D, { block: true });
         const rolls = b.rolls && b.rolls.length ? b.rolls : [[2, 1]];
         for (let i = 0; i < rolls.length; i++) {
           const [va, vd] = rolls[i];
           dA.visible = true;
-          await rollDie(dA, stage.clone().setY(0.9 * K), landA, va);
+          // 13p: tung từ khoảng giữa con mình và chỗ rơi (bản cũ tung từ ngay chỗ con đứng → con đứng mép thì khung đầu viên xúc xắc ra ngoài màn)
+          await rollDie(dA, landA.clone().lerp(stage, 0.35).setY(0.9 * K), landA, va);
           hooks.dice && hooks.dice(A.c, va, null);
           await Promise.all([shield(D, true, 0.15), lean(D, -0.15, 0.15)]);
           dD.visible = true;
-          await rollDie(dD, pd.clone().setY(0.9 * K), landD, vd);
+          await rollDie(dD, landD.clone().lerp(pd, 0.35).setY(0.9 * K), landD, vd);
           hooks.dice && hooks.dice(D.c, vd, null);
           await Promise.all([shield(D, false, 0.15), lean(D, 0, 0.15)]);
           if (va === vd) { sfx('select', 0.7); await wait(0.45); dA.visible = dD.visible = false; hooks.dice && hooks.dice(null, 0, 'tie'); }
@@ -3166,7 +3191,8 @@
             const follow = [];
             let j = i + 1;
             while (j < ev.length && ['die', 'hit', 'bounce', 'move'].indexOf(ev[j].type) >= 0 && !(ev[j].type === 'move' && ev[j].castle)) { follow.push(ev[j]); j++; }
-            await runBattle(e, follow, Sb, hooks);
+            if (cfg.battleLen === 'off') await quickBattle(e, follow, hooks);
+            else await runBattle(e, follow, Sb, hooks);
             i = j - 1;
           } else if (e.type === 'move') {
             await animMove(e.id, e.from, e.to, e.castle);
@@ -3284,6 +3310,7 @@
       get warmed() { return warm.done; },
       debug: {
         meshes, scene, renderer: R, boardCam, cut, tweens, arena, wallGrp, iconBadgeGrp, warm,
+        fxGrp,                     // 12-13 (bản 13p) tools/test_13p.py tìm 2 viên xúc xắc, chiếu lên màn xem có nằm giữa / trong màn
         onB, PP, sprUni,           // mẫu đánh trên bàn 11-29 (tools/test_tren_ban.py)
         finFor,                    // 11-25 luật đòn kết theo con thắng — bộ thử lấy mẫu: Tốt, Xe, Hậu, Tượng bốc ngẫu nhiên đâm(thúc)/chém đôi, Vua/Mã chém đôi
         deathFor,                  // 12-04 kiểu chết mỗi trận (cfg.death 'random' → bốc 1 trong 3) — tools/test_mode_game.py lấy mẫu

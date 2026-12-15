@@ -99,7 +99,8 @@
     // dời xuống (Nam 11-23 «kéo thấp xuống 1 chút … áp cho tất cả game»). __topInset do publish_bon_games.py chèn vào bản đưa lên Bon game;
     // bản nguồn / link thử chess-test không có → ti = 0, bố cục y như cũ.
     const ti = window.__topInset ? Math.round(window.__topInset()) : 0;
-    const vw = window.innerWidth, vh = window.innerHeight - ti, minP = set.ability === 'on' ? 236 : 150;
+    // 12-13 (bản 13p): Nam «Ability mode: board bigger, card smaller» → thẻ 140 → 96 (index.html --cardH), bảng 236 → 192 (iPad dọc: bàn 708 → 796)
+    const vw = window.innerWidth, vh = window.innerHeight - ti, minP = set.ability === 'on' ? 192 : 150;
     orient = vw >= vh * 1.05 ? 'landscape' : 'portrait';
     // 13m: màn lật (đánh với máy, người cầm Đen) → 2 bảng đổi chỗ: bảng Đen (người) xuống dưới / sang trái, đọc xuôi; bảng máy lên đầu kia
     const [nearP, farP] = flipped ? [pB, pW] : [pW, pB];
@@ -137,6 +138,9 @@
   }
   /* ---------- ván cờ ---------- */
   let S = null, sel = -1, busy = false, pendingPromo = null, mode = 'play';
+  // 12-13 (bản 13p, Nam Notion «Chess»: «Undo button. when we playing» + popup «Lùi tới đầu ván»): mỗi nước = 1 ván cũ trên chồng.
+  // Ván (S) không bao giờ bị sửa tại chỗ (chess_core.play trả ván MỚI) → giữ tham chiếu là đủ. Ván mới / mở lại ván đã lưu / xếp bàn → chồng rỗng.
+  let hist = [], diceGen = 0;
   function diceGameCards() {
     if (set.dice === 'off') return [];
     return [{ kind: 'dice', apply: set.dice, ids: set.dice === 'select' ? set.diceIds.slice() : [] }];
@@ -178,7 +182,7 @@
   function newGame() {
     if (aiThinking) { aiThinking = false; aiGen++; }
     pickAiSide(true);
-    S = applyLayout(C.newGame());
+    S = applyLayout(C.newGame()); hist = [];
     C.setupCards(S, diceBadges(), {}, diceGameCards());
     sel = -1; pendingPromo = null; mode = 'play'; selCard = null; reviveId = null; hideCardPop();
     clock = fullClock(); clkLast = performance.now();   // 13n: ván mới = đủ giờ
@@ -383,6 +387,7 @@
       P.classList.remove('turn', 'check', 'won');
       $('.newg', P).classList.toggle('hidden', !over);
       $('.flag', P).classList.toggle('hidden', !!over);
+      $('.undo', P).classList.toggle('dim', !hist.length);
       $('.endturn', P).classList.toggle('hidden', !(S.pending && S.turn === c && !over));
       $('.promo', P).classList.add('hidden');      // phong cấp giờ hiện bằng danh sách to giữa bàn (#promoList)
       if (over) {
@@ -496,6 +501,24 @@
       }, Math.max(0, 700 - (Date.now() - t0)));
     });
   }
+  /* 12-13 (bản 13p) ↩ Undo — lùi 1 nước, bấm tiếp thì lùi tiếp tới đầu ván. Đánh với máy: lùi luôn nước máy vừa đáp → về lượt người chơi
+     (máy đang nghĩ → huỷ nước đang nghĩ, chỉ lùi nước của người). Đang diễn trận / xếp bàn → không làm gì. Đồng hồ giữ nguyên, không trả giờ. */
+  function undo() {
+    if (!hist.length || busy || (view && view.playing) || mode !== 'play') return false;
+    if (aiThinking) { aiThinking = false; aiGen++; }
+    let prev = hist.pop();
+    while (aiSide && prev.turn === aiSide && hist.length) prev = hist.pop();
+    S = prev;
+    sel = -1; selCard = null; reviveId = null; hideCardPop();
+    if (pendingPromo) { pendingPromo = null; hidePromo(); }
+    view.sync(S);
+    view.setMarks({ sel: -1, moves: [], last: null, check: -1, chosen: [] });
+    hideDice();
+    if (TK) TK.stop();
+    sfx('whoosh', 0.5);
+    refresh();
+    return true;
+  }
   function applyNpc() {                                // đổi cài đặt máy giữa ván: áp ngay
     if (aiThinking) { aiThinking = false; aiGen++; }
     pickAiSide(false);
@@ -543,6 +566,7 @@
     busy = true; sel = -1; pendingPromo = null;
     view.setMarks({ sel: -1, moves: [] });
     const before = S, R = C.play(S, m, { rng: rand });
+    hist.push(before);
     hideDice();
     refreshDuring(R.S);
     await view.play(R.ev, before, R.S, { dice: showDice });
@@ -557,7 +581,9 @@
     // bản 13: thẻ bật khi luật của thẻ vừa chạy (sau khi cảnh đi / đánh xong) — mọi thẻ trong TCARD
     const pk = popFor(before, R, m);
     if (pk) showCardPop(pk.c, pk.key);
-    setTimeout(() => { if (!busy) hideDice(); }, 2600);
+    // 13p: hẹn giờ của nước TRƯỚC không được xoá số của nước sau (battle Off ăn quân < 2,6 s → số mới bị xoá ngay)
+    const dg = ++diceGen;
+    setTimeout(() => { if (!busy && dg === diceGen) hideDice(); }, 2600);
   }
   /* thẻ nào vừa chạy luật trong nước này → { c, key } (null = không thẻ nào). Thứ tự: KHI…THÌ… vừa bật → đổi chỗ → hồi sinh → mất 1 mạng → được đi tiếp.
      Thẻ lõi không có src (vd bộ thử nạp thẳng thẻ) → coi là thẻ ⭐ cùng loại như trước bản 13. */
@@ -682,9 +708,10 @@
     $('.newg', P).addEventListener('click', () => newGame());
     $('.flag', P).addEventListener('click', () => $('.flagmenu', P).classList.toggle('hidden'));
     $('.flagmenu .close', P).addEventListener('click', () => $('.flagmenu', P).classList.add('hidden'));
-    $('.flagmenu .resign', P).addEventListener('click', () => { if (busy) return; S = C.resign(S, c); $('.flagmenu', P).classList.add('hidden'); sfx('fanfare', 0.8); refresh(); talkEnd(); });
+    $('.undo', P).addEventListener('click', () => undo());
+    $('.flagmenu .resign', P).addEventListener('click', () => { if (busy) return; hist.push(S); S = C.resign(S, c); $('.flagmenu', P).classList.add('hidden'); sfx('fanfare', 0.8); refresh(); talkEnd(); });
     $('.flagmenu .offer', P).addEventListener('click', () => { $('.flagmenu', P).classList.add('hidden'); $('.drawask', other).classList.remove('hidden'); });
-    $('.drawask .yes', P).addEventListener('click', () => { S = C.agreeDraw(S); $('.drawask', P).classList.add('hidden'); refresh(); });
+    $('.drawask .yes', P).addEventListener('click', () => { hist.push(S); S = C.agreeDraw(S); $('.drawask', P).classList.add('hidden'); refresh(); });
     $('.drawask .no', P).addEventListener('click', () => $('.drawask', P).classList.add('hidden'));
     for (const b of $$('.promo .btn', P)) b.addEventListener('click', () => { if (!pendingPromo) return; const m = pendingPromo.find(x => x.promo === b.dataset.p); if (m) doMove(m); });
   }
@@ -840,7 +867,7 @@
     let g = null;
     try { g = JSON.parse(localStorage.getItem(GKEY) || 'null'); } catch (e) { g = null; }
     if (!g || g.v !== 1 || !g.S || !Array.isArray(g.S.board) || g.S.board.length !== 64 || g.board !== set.cur) return false;
-    S = g.S;
+    S = g.S; hist = [];
     clock = set.timer ? (g.clock && g.timer === set.timer ? g.clock : fullClock()) : null;
     aiSide = set.npc === 'on' ? (g.aiSide || null) : null;
     if (set.npc === 'on' && !aiSide) pickAiSide(true);
@@ -910,7 +937,7 @@
   let tool = 'wall', team = 'w', curDef = 0;
   const START = C.newGame();          // biết ô nào lúc đầu ván có quân
   function rebuildSetup() {
-    S = applyLayout(C.newGame()); C.setupCards(S, diceBadges(), {}, diceGameCards());
+    S = applyLayout(C.newGame()); hist = []; C.setupCards(S, diceBadges(), {}, diceGameCards());
     view.sync(S); view.setMarks({ sel: -1, moves: [], last: null, check: -1, chosen: [] }); save();
   }
   function useBoard(i) {                // i = boards.length → bàn mới, bắt đầu như cờ thường
@@ -1406,7 +1433,8 @@
     // 13o em nói chuyện: talk(lúc) ép em nói ngay (bộ thử) · talkMoment(trước, sau, chiếu) = hàm quyết định thật của game
     talk: m => talk(m), talkMoment,
     wheelTo: v => wheelTo(v, false),
-    load(fen, cards, players, game) { S = C.fromFEN(fen); S.customDefs = set.customs.map(C.normDef); C.setupCards(S, cards || diceBadges(), players || {}, game || diceGameCards()); view.sync(S); refresh(); }
+    undo: () => undo(), get histLen() { return hist.length; },
+    load(fen, cards, players, game) { S = C.fromFEN(fen); hist = []; S.customDefs = set.customs.map(C.normDef); C.setupCards(S, cards || diceBadges(), players || {}, game || diceGameCards()); view.sync(S); refresh(); }
   };
 
   function boot() {

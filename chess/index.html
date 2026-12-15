@@ -198,7 +198,8 @@
   #promoList .pl-opt .ic img { width:72px; height:72px; display:block; }
   #promoList .pl-opt .nm { font-size:17px; font-weight:800; }
   /* ---------- bản 13 (12-03): khay thẻ luật — theo mẫu THE_LUAT_MAU.html Nam «ok»: «chữ trên thẻ» · thẻ «Nhỏ» · thẻ bật 2 bản · 1,5 giây ---------- */
-  :root { --cardH:140px; }
+  /* 12-13 (bản 13p, Nam Notion «Chess»: «Ability mode: board bigger, card smaller») thẻ 140 → 96; bảng tối thiểu 236 → 192 (chess_app.js layout) */
+  :root { --cardH:96px; }
   .row.tray { gap:10px; align-items:flex-end; min-height:calc(var(--cardH) + 12px); padding-top:10px; }
   .tcard { position:relative; flex:none; height:var(--cardH); width:calc(var(--cardH) * 198 / 302); cursor:pointer; transition:transform .18s ease; }
   .tcard img { width:100%; height:100%; display:block; border-radius:8px; box-shadow:0 5px 14px rgba(0,0,0,.6); pointer-events:none; }
@@ -215,7 +216,8 @@
   .row.rvpick button img { width:100%; height:100%; display:block; }
   .row.rvpick button.x { background:rgba(255,255,255,.08); color:var(--txt); font-size:24px; font-weight:800; }
   .panel.setup .row.tray, .panel.setup .row.rvpick, .panel.selecting .row.tray, .panel.selecting .row.rvpick { display:none; }
-  .panel.setup .caps, .panel.setup .flag { display:none; }   /* trước bản 13 hai thứ này nằm ở dòng r2 (ẩn lúc dựng ván) — giữ nguyên hành vi */
+  .panel.setup .caps, .panel.setup .flag, .panel.setup .undo, .panel.ai .undo { display:none; }
+  .btn.undo.dim { opacity:.4; }   /* 12-13 (bản 13p): chưa có nước nào để lùi */   /* trước bản 13 hai thứ này nằm ở dòng r2 (ẩn lúc dựng ván) — giữ nguyên hành vi */
   .ctoast { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); background:rgba(16,12,9,.96); border:2px solid var(--gold); color:#fff; font-size:20px; font-weight:800;
             padding:9px 16px; border-radius:14px; white-space:nowrap; z-index:6; opacity:0; transition:opacity .2s; pointer-events:none; box-shadow:0 8px 24px rgba(0,0,0,.6); }
   .ctoast.on { opacity:1; }
@@ -275,6 +277,7 @@
   <div class="row"><div class="who"><span class="pc">♚</span> Black</div><div class="boards"><div class="blist"></div><button class="btn gold newb">+ New board</button><button class="btn nameb">✏️ Name board</button><button class="btn red delb">❌ Delete board</button><span class="delq"></span><button class="btn gold dyes">✓ Yes</button><button class="btn dno">✗ No</button></div><div class="status">Waiting…</div><div class="clk hidden"></div><div class="dice"></div><div class="caps"></div>
     <button class="btn endturn hidden">End turn ✓</button>
     <button class="btn newg gold hidden">New game</button>
+    <button class="btn undo">↩ Undo</button>
     <button class="btn flag">🏳</button></div>
   <div class="row r2 tray"></div>
   <div class="row rvpick hidden"></div>
@@ -293,6 +296,7 @@
   <div class="row"><div class="who"><span class="pc">♔</span> White</div><div class="boards"><div class="blist"></div><button class="btn gold newb">+ New board</button><button class="btn nameb">✏️ Name board</button><button class="btn red delb">❌ Delete board</button><span class="delq"></span><button class="btn gold dyes">✓ Yes</button><button class="btn dno">✗ No</button></div><div class="status">Your turn</div><div class="clk hidden"></div><div class="dice"></div><div class="caps"></div>
     <button class="btn endturn hidden">End turn ✓</button>
     <button class="btn newg gold hidden">New game</button>
+    <button class="btn undo">↩ Undo</button>
     <button class="btn flag">🏳</button></div>
   <div class="row r2 tray"></div>
   <div class="row rvpick hidden"></div>
@@ -306,7 +310,7 @@
 
 <button id="gear" title="Settings">⚙</button>
 <button id="homeBtn" class="hidden" title="Bon's Games" aria-label="Bon's Games">🏠</button>
-<div id="ver">v13o</div>
+<div id="ver">v13p</div>
 <div id="leavePop" class="hidden"></div>
 <div id="dragGhost" class="hidden"></div>
 <div id="pickPop" class="hidden"><div class="card">
@@ -340,7 +344,7 @@
   <div class="grp">Board</div>
   <div class="opts seg" data-k="board"><button class="opt" data-v="flat">Flat — like chess.com</button><button class="opt" data-v="tiltTurn">3D tilted — turns to each player (warrior pieces)</button></div>
   <div class="grp">Battle length</div>
-  <div class="opts seg" data-k="battleLen"><button class="opt" data-v="long">Long — blocks back and forth</button><button class="opt" data-v="short">Short — one round</button></div>
+  <div class="opts seg" data-k="battleLen"><button class="opt" data-v="long">Long — blocks back and forth</button><button class="opt" data-v="short">Short — one round</button><button class="opt" data-v="off">Off — no battle</button></div>
   <div class="grp">Close-up</div>
   <div class="opts seg" data-k="cutscene"><button class="opt" data-v="toward">Faces the player who captured</button><button class="opt" data-v="side">Side view</button></div>
   <div class="grp">🎲 Dice card</div>
