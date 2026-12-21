@@ -112,14 +112,15 @@
   const FIRE_V = 600, FIRE_CD = 0.36, ROCK_CD = 0.5, SWORD_CD = 0.42, SWORD_REACH = 78;
   const BOSS_R = 60, BOSS_HP = 5, BOSS_TRIG = 10 * 32, RAGE_K = 1.6, WIND_MAX = 110;
   // Đợt 4: nhiều loại boss. Bon chọn trong bảng "Pick a boss!" (Nam chọn 11-14: giống bảng chọn baby). Boss trong màn: { t: 'boss', id } — không có id = Vua Sấm (save cũ y nguyên)
-  const BOSS_KINDS = ['thunder', 'rock', 'dino', 'whale', 'robot', 'bee', 'owl', 'ice', 'dragon', 'octo']; // đủ 10 boss
-  const BOSS_NAME = { thunder: 'Thunder King', rock: 'Rock Giant', dino: 'Twister Dino', whale: 'Wind Whale', robot: 'Magnet Robot', bee: 'Queen Bee', owl: 'Night Owl', ice: 'Ice Queen', dragon: 'Lava Dragon', octo: 'Big Octopus' };
-  const GROUND_BOSS = { rock: 1, dino: 1, robot: 1, dragon: 1, octo: 1 }; // boss đứng trên đất (đặt lơ lửng thì rơi xuống)
-  const REST_BOSS = { rock: 1, dino: 1, whale: 1, robot: 1, bee: 1, owl: 1, ice: 1, dragon: 1, octo: 1 }; // boss chỉ đánh trúng được lúc nó nghỉ (Vua Sấm thì lúc nào tới được là đánh được)
+  const BOSS_KINDS = ['thunder', 'rock', 'dino', 'whale', 'robot', 'bee', 'owl', 'ice', 'dragon', 'octo', 'kong']; // đủ 10 boss + Gorilla King (12-20)
+  const MAX_BOSS = 3; // 12-16 (Nam: "hơn 1 boss trong 1 màn"): tối đa 3 con / màn (mốc thử — iPad nặng)
+  const BOSS_NAME = { thunder: 'Thunder King', rock: 'Rock Giant', dino: 'Twister Dino', whale: 'Wind Whale', robot: 'Magnet Robot', bee: 'Queen Bee', owl: 'Night Owl', ice: 'Ice Queen', dragon: 'Lava Dragon', octo: 'Big Octopus', kong: 'Gorilla King' };
+  const GROUND_BOSS = { rock: 1, dino: 1, robot: 1, dragon: 1, octo: 1, kong: 1 }; // boss đứng trên đất (đặt lơ lửng thì rơi xuống)
+  const REST_BOSS = { rock: 1, dino: 1, whale: 1, robot: 1, bee: 1, owl: 1, ice: 1, dragon: 1, octo: 1, kong: 1 }; // boss chỉ đánh trúng được lúc nó nghỉ (Vua Sấm thì lúc nào tới được là đánh được)
   const FLY_BOSS = { whale: 1, bee: 1, owl: 1, ice: 1 }; // boss bay lơ lửng ở độ cao Bon đặt (pha 'hover'), lúc nghỉ thì hạ xuống ngang tầm baby
   const FLY_UP = 5 * 32; // boss bay (cả Vua Sấm) vào Play thì bay cao hơn mặt đất dưới nó TỐI ĐA chừng này (Nam chọn 11-16 qua 2 vòng xem ảnh: đặt cao quá thì khuất khỏi khung camera → "thấp hơn nữa" → 5 ô cho CẢ 5 con, biết rằng baby nhảy ngay dưới bụng sẽ đụng thân bị hất và chém tới được Vua Sấm)
-  const WAIT_HINT = { rock: 'Wait till it sits down!', dino: 'Wait till it gets dizzy!', whale: 'Wait till it gets tired!', robot: 'Wait till its tummy opens!', bee: 'Wait till she hugs her hive!', owl: 'Wait till it lands!', ice: 'Wait till she sneezes!', dragon: 'Wait till it coughs!', octo: 'Wait till the arm lies down!' };
-  const INTRO_HINT = { rock: 'Hit it when it sits down!', dino: 'Hit it when it gets dizzy!', whale: 'Hit it when it gets tired!', robot: 'Hit it when its tummy opens!', bee: 'Hit her when she hugs her hive!', owl: 'Hit it when it lands!', ice: 'Hit her after she sneezes!', dragon: 'Hit it when it coughs!', octo: 'Hit it when its arm lies down!' };
+  const WAIT_HINT = { rock: 'Wait till it sits down!', dino: 'Wait till it gets dizzy!', whale: 'Wait till it gets tired!', robot: 'Wait till its tummy opens!', bee: 'Wait till she hugs her hive!', owl: 'Wait till it lands!', ice: 'Wait till she sneezes!', dragon: 'Wait till it coughs!', octo: 'Wait till the arm lies down!', kong: 'Wait till he sits down!' };
+  const INTRO_HINT = { rock: 'Hit it when it sits down!', dino: 'Hit it when it gets dizzy!', whale: 'Hit it when it gets tired!', robot: 'Hit it when its tummy opens!', bee: 'Hit her when she hugs her hive!', owl: 'Hit it when it lands!', ice: 'Hit her after she sneezes!', dragon: 'Hit it when it coughs!', octo: 'Hit it when its arm lies down!', kong: 'Hit him when he sits down!' };
   // Người Đá (ý ChatGPT, mình chọn bản sửa 11-14): đi chậm tới gần → nhấc chân (bóng báo chỗ đá rơi) → dậm → đá rơi đúng chỗ đã báo → ngồi xoa chân = LÚC ĐÁNH ĐƯỢC
   const ROCK_WALK_V = 70, ROCK_WARN = 1.0, ROCK_REST = 3.2, ROCK_DROP_H = 8 * 32, ROCK_LOOT_T = 8; // mốc thử
   // Khủng Long Lốc Xoáy (ý ChatGPT, bản sửa 11-14): đi tới gần → lấy đà (vòng xoáy báo chỗ nó sẽ lao tới, CHỐT từ lúc báo) → xoay lao 1 đoạn ngắn tới đúng chỗ đó → chóng mặt ngồi xuống = LÚC ĐÁNH ĐƯỢC
@@ -148,6 +149,9 @@
   // Bạch Tuộc Khổng Lồ (ý ChatGPT, bản sửa 11-14): ngồi YÊN trong bồn nước riêng của nó (là 1 phần hình của boss — KHÔNG dâng nước ngập màn) → bọt nổi + vòng báo dưới chân baby
   // (CHỐT từ lúc báo) → 1 xúc tu đập xuống đúng vòng đó (trúng = hất, KHÔNG về Start) → xúc tu nằm yên đủ lâu = LÚC ĐÁNH ĐƯỢC; đánh trúng thì đầu cúi xuống, cho đánh thêm 1 lúc.
   const OCTO_WARN = 1.0, OCTO_SLAM = 0.3, OCTO_REACH = 8 * 32, OCTO_R = 46, OCTO_REST = 3.2, OCTO_BONUS = 1.5; // mốc thử
+  // Gorilla King (Nam xin 12-16: khỉ đột mặt Bon): đi tới gần → đấm ngực + vòng sáng báo chỗ sẽ đáp (= dưới chân baby lúc báo, CHỐT) → nhảy vòng cung tới đó dậm đất
+  // (đứng trong vòng mà không nhảy lên = bị hất, KHÔNG về Start) → ngồi thở = LÚC ĐÁNH ĐƯỢC. Né = chạy khỏi vòng, hoặc nhảy đúng lúc nó đáp.
+  const KONG_WALK_V = 75, KONG_WARN = 1.1, KONG_AIR = 0.75, KONG_REACH = 7 * 32, KONG_H = 105, KONG_HALF = 92, KONG_REST = 3.2; // mốc thử
   let dusk = 0; // mức chạng vạng (0 = ban ngày, 1 = chạng vạng nhất — vẫn sáng rõ, chỉ ngả tím ấm); chỉ là CẢNH, không đổi luật
   let honey = [], honeyK = 1; // vũng mật của Ong Chúa · hệ số tốc độ đi của baby (1 = bình thường; đứng trong vũng mật = chậm lại)
   let gustV = 0; // tốc độ luồng gió của Cá Voi đang đẩy baby (px/giây, có dấu; 0 = không có gió) — tính lại mỗi bước
@@ -191,8 +195,8 @@
     L.objs.forEach(norm);
     const stars = L.objs.filter(o => o.t === 'star');
     if (stars.length > 1) { const keep = stars.reduce((a, b) => (b.x > a.x ? b : a)); L.objs = L.objs.filter(o => o.t !== 'star' || o === keep); }
-    const bosses = L.objs.filter(o => o.t === 'boss'); // mỗi màn tối đa 1 boss
-    if (bosses.length > 1) L.objs = L.objs.filter(o => o.t !== 'boss' || o === bosses[0]);
+    const bs = L.objs.filter(o => o.t === 'boss'); // mỗi màn tối đa MAX_BOSS con
+    if (bs.length > MAX_BOSS) L.objs = L.objs.filter(o => o.t !== 'boss' || bs.indexOf(o) < MAX_BOSS);
     for (const o of L.objs) if (o.t === 'boss' && !(BOSS_KINDS.indexOf(o.id) > 0)) delete o.id; // Vua Sấm / loại lạ = không có id
     if (L.hitMode !== 'bounce') delete L.hitMode; // luật của màn (bảng Rules): hitMode 'bounce' hoặc không có (= kill) · bossStar true hoặc không có
     if (!L.bossStar) delete L.bossStar;
@@ -417,21 +421,33 @@
   // màn dài: camX = chỗ đang xem (px). Play: tự chạy theo baby. Build/Draw: nút ◀ ▶ + tự cuộn khi vẽ/kéo sát mép.
   function levelW() { return level.cols * CELL; }
   function maxCam() { return Math.max(0, levelW() - WW); }
-  function setCam(x) { camX = clamp(x, 0, maxCam()); }
+  // 12-16 (Nam: "Nhìn xa thấy cả map"): zoomAll = thu hình cho thấy trọn màn, chỉ ở Build/Draw. zoomK() = tỉ lệ (1 = bình thường).
+  // Điểm (sx, sy) trên khung → chỗ trong màn: scrX / scrY. Đang nhìn xa thì chỗ xem cố định: màn nằm giữa theo chiều ngang, đáy màn chạm thanh dưới.
+  let zoomAll = false, zoomBack = null;
+  function zoomFit() { return Math.min(1, WW / levelW(), ROWS / (level.rows || ROWS)); }
+  function zoomK() { return zoomAll && mode !== 'play' ? zoomFit() : 1; }
+  function scrX(sx) { return sx / zoomK() + camX; }
+  function scrY(sy) { return BAR + (sy - BAR) / zoomK() + camY; }
+  function setCam(x) { const z = zoomK(); camX = z < 1 ? (levelW() - WW / z) / 2 : clamp(x, 0, maxCam()); }
   // màn cao: camY = cuộn dọc (px, ≤ 0: âm = đang nhìn lên trên). Màn cao 1 màn hình thì camY luôn 0.
   function topRow() { return ROWS - (level.rows || ROWS); }      // ô cao nhất (0 / -18 / -36)
   function levelTop() { return BAR + topRow() * CELL; }          // mép trên màn (toạ độ màn chơi)
   function minCamY() { return topRow() * CELL; }
-  function setCamY(y) { camY = clamp(y, minCamY(), 0); }
+  function setCamY(y) { const z = zoomK(); camY = z < 1 ? (LVB - BAR) * (1 - 1 / z) : clamp(y, minCamY(), 0); }
+  function toggleZoom() {
+    if (zoomAll) { zoomAll = false; const b = zoomBack || { x: 0, y: 0 }; setCam(b.x); setCamY(b.y); }
+    else { if (zoomFit() >= 1) return; zoomBack = { x: camX, y: camY }; zoomAll = true; setCam(0); setCamY(0); }
+    drag = null; noise('click');
+  }
 
   let solids = [], hazards = [], springs = [], starObjs = [], wingObjs = [], noDraw = [], waters = [];
   function waterAt(x, y) { for (const w of waters) if (inRect(x, y, w.r)) return w; return null; }
   let enemies = []; // con enemy đang đi trong Play (tạo lại từ level.objs mỗi lần rebuild / baby về Start)
   function rebuild() {
-    solids = []; hazards = []; springs = []; starObjs = []; wingObjs = []; noDraw = []; waters = []; weaponObjs = []; bossObj = null;
+    solids = []; hazards = []; springs = []; starObjs = []; wingObjs = []; noDraw = []; waters = []; weaponObjs = []; bossObj = null; bossObjs = [];
     for (const o of level.objs) {
       if (KINDS[o.t].wp) { weaponObjs.push(o); continue; }
-      if (o.t === 'boss') { if (!bossObj) bossObj = o; continue; }
+      if (o.t === 'boss') { if (!bossObj) bossObj = o; bossObjs.push(o); continue; }
       const r = rectOf(o);
       if (o.t === 'block') solids.push({ k: 'r', x: r.x, y: r.y, w: r.w, h: r.h });
       else if (o.t === 'water') { waters.push({ o: o, r: r }); noDraw.push({ t: 'water', r: hazardVis(o) }); } // bơi được, nhưng vẫn không vẽ nét lên nước
@@ -617,7 +633,9 @@
   let gotWing = new Set(), bumps = 0; // wing đã nhặt (hiện lại khi baby về Start) · số lần bị enemy hất (không tính là thua)
   let particles = [];
   // Đợt 3 — trạng thái đánh nhau (dựng lại mỗi lần rebuild: đổi mode / sửa màn; baby về Start thì GIỮ vũ khí + tim boss)
+  let bossObjs = [], bosses = []; // 12-16: mọi boss của màn; `boss` = con đang được để ý (đang đánh + gần baby nhất) — bảng tim, bộ thử, hình 3D dựa vào nó
   let weaponObjs = [], bossObj = null, weaponList = [], autoRock = null, palPage = 0;
+  let bag = [], taken = new Set(); // 12-16 (Nam): món lượm xong biến mất khỏi màn, cất vào túi (đá: mỗi đống = 1 viên, có thể trùng) · nút Switch đổi món đang cầm
   let weapon = null, atkCd = 0, atkKey = false, shots = [], slashT = 0, slashDir = 1, boss = null, bolts = [], wind = { dir: 0, t: 2, str: 0 }, storm = 0, rage = false, lockT = 0, noWpT = 0;
   let fightN = { fired: 0, kills: 0, bounces: 0, bossHits: 0, zaps: 0 };
   let drops = [], loot = [], clangT = 0; // Đợt 4 — Người Đá: đá rơi (có bóng báo trước) · đá rơi xong nằm lại cho baby nhặt · nhắc "đợi nó ngồi xuống"
@@ -644,6 +662,7 @@
   function setMode(m) {
     if (stroke) endStroke();
     if (overlay === 'win') overlay = null; // đổi mode / đổi màn thì khung khen tự đóng
+    if (m === 'play' && zoomAll) { zoomAll = false; const b = zoomBack || { x: 0, y: 0 }; camX = b.x; camY = b.y; } // Play luôn cỡ thường
     mode = m; sel = null; drag = null;
     rebuild(); respawn();
     got = new Set(); won = false; wonT = 0; ouches = 0; bumps = 0; hero.rode = false; hero.usedSpring = false; hero.usedWing = false; hero.swam = false;
@@ -655,7 +674,7 @@
   }
   function loadSlot(i) {
     save.cur = i; level = save.slots[i]; persist();
-    undoStack = []; tool = null; camX = 0; camY = 0;
+    undoStack = []; tool = null; zoomAll = false; camX = 0; camY = 0;
     palPage = 0;
     setMode(isSample(i) ? 'draw' : 'build');
   }
@@ -809,7 +828,7 @@
       const s = starObjs[i], cx = (s.x + 0.5) * CELL, cy = BAR + (s.y + 0.5) * CELL;
       if ((b.x - cx) * (b.x - cx) + (b.y - cy) * (b.y - cy) < (RC + 16) * (RC + 16)) {
         if (!starLocked()) collect(i); // màn có boss: phải hạ boss thì star mới mở khoá (Nam chọn 11-14)
-        else if (lockT <= 0) { showHint('Beat the boss to unlock the star!'); lockT = 2.5; tone(220, 0.15, 'square', 0.08, 160); }
+        else if (lockT <= 0) { showHint(bossLeft() > 1 ? 'Beat all the bosses to unlock the star!' : 'Beat the boss to unlock the star!'); lockT = 2.5; tone(220, 0.15, 'square', 0.08, 160); }
       }
     }
     for (let i = 0; i < wingObjs.length; i++) {
@@ -833,18 +852,19 @@
   // Luật (Nam chốt 11-14): vũ khí nào cũng đánh được boss · boss chạm / sét đánh trúng = baby bị hất văng, KHÔNG về Start · màn có boss thì star bị khoá tới khi hạ boss
   // · boss thua = hết giận, ở lại ăn mừng · vũ khí trúng enemy: mặc định Kill (biến mất tới khi baby về Start), bật ô Bounce thì chỉ bị hất đi.
   function hasBoss() { return !!bossObj || !!level.bossStar; }
-  function bossHome() { // boss đặt trong Build: tâm ô 3×3 của nó · công tắc "boss canh star": lơ lửng phía trên, hơi lệch trái star
+  function bossHome(bossObj) { // boss đặt trong Build: tâm ô 3×3 của nó · công tắc "boss canh star": lơ lửng phía trên, hơi lệch trái star
     if (bossObj) { const x = (bossObj.x + 1.5) * CELL, y = BAR + (bossObj.y + 1.5) * CELL; return { x: x, y: y, tx: x, ty: y }; }
     const s = starObjs[0]; if (!s) return null;
     const sx = (s.x + 0.5) * CELL, sy = BAR + (s.y + 0.5) * CELL;
     return { x: clamp(sx - 3 * CELL, BOSS_R, levelW() - BOSS_R), y: Math.max(levelTop() + BOSS_R, sy - 6.5 * CELL), tx: sx, ty: sy };
   }
-  function newBoss() {
-    const h = hasBoss() ? bossHome() : null; if (!h) return null;
+  function newBoss(bossObj) {
+    const h = bossHome(bossObj); if (!h) return null;
     const kind = bossObj ? (bossObj.id || 'thunder') : 'thunder'; // công tắc "boss canh star" = Vua Sấm
     const B = { kind: kind, state: 'sleep', t: 0, x: h.x, y: h.y, hx: h.x, hy: h.y, tx: h.tx, ty: h.ty, hp: BOSS_HP, hurtT: 0, atkT: 2.4, n: 0,
       phase: 'hover', pt: 0, diveT: 1.8, diveX: 0, diveY: 0, misses: 0, hitDive: false, gloatT: 0 };
     if (GROUND_BOSS[kind]) { B.phase = 'walk'; B.restT = kind === 'dino' ? DINO_REST : ROCK_REST; B.hitRest = false; } // Build hiện đúng chỗ Bon đặt; vào Play nó rơi xuống đất (bossStep)
+    if (kind === 'kong') { B.restT = KONG_REST; B.lpX = B.x; B.lpY = B.y + BOSS_R; B.x0 = B.x; B.y0 = B.y; } // lpX / lpY = giữa vòng sẽ đáp xuống (chốt lúc báo)
     if (kind === 'whale') { B.restT = WHALE_REST; B.hitRest = false; B.gustDir = 1; } // Cá Voi bay lơ lửng ở độ cao Bon đặt (pha 'hover' như Vua Sấm)
     if (kind === 'octo') { B.tx = B.x; B.ty = B.y; B.bowed = false; } // Bạch Tuộc: tx / ty = chỗ xúc tu đập xuống (chốt lúc báo); bowed = đã cúi đầu cho đánh thêm trong lượt nghỉ này
     if (kind === 'dragon') { B.flX = B.x; B.flY = B.y; B.wet = false; } // Rồng: flX / flY = giữa dải đất sẽ phun lửa (chốt lúc báo)
@@ -854,20 +874,35 @@
     return B;
   }
   function bossOpen(B) { return !REST_BOSS[B.kind] || B.phase === 'rest'; } // lúc đánh trúng được: Vua Sấm = lúc nào cũng được (tới được khi nó sà xuống) · các boss khác = lúc nó nghỉ
-  function bossClang(x, y) { // đánh trúng lúc boss chưa hở: không mất tim, nhắc nhẹ (không chê)
+  function newBosses() {
+    const L = (bossObjs.length ? bossObjs : level.bossStar ? [null] : []).map(newBoss).filter(Boolean);
+    L.forEach((B, i) => { B.i = i; }); return L;
+  }
+  function bossLeft() { return bosses.reduce((n, B) => n + (B.state !== 'happy' ? 1 : 0), 0); }
+  function focusBoss() { // con đang đánh gần baby nhất; chưa con nào dậy thì con đang ngủ gần nhất; thua hết thì con gần nhất
+    let best = null, bs = Infinity;
+    for (const B of bosses) { const s = Math.hypot(B.x - hero.x, B.y - hero.y) + (B.state === 'happy' ? 2e6 : B.state === 'sleep' ? 1e6 : 0); if (s < bs) { bs = s; best = B; } }
+    boss = best;
+  }
+  function bossClang(x, y, B) { // đánh trúng lúc boss chưa hở: không mất tim, nhắc nhẹ (không chê)
     fx('clang', x, y); tone(1400, 0.06, 'square', 0.05);
-    if (clangT <= 0) { showHint((boss && WAIT_HINT[boss.kind]) || WAIT_HINT.rock); clangT = 3; }
+    if (clangT <= 0) { showHint(WAIT_HINT[B.kind] || WAIT_HINT.rock); clangT = 3; }
   }
   function resetFight() {
     drops = []; loot = []; clangT = 0; gustV = 0; honey = []; honeyK = 1; dusk = 0;
-    weapon = null; atkCd = 0; shots = []; slashT = 0; bolts = []; boss = newBoss(); wind = { dir: 0, t: 2, str: 0 }; storm = 0; rage = false; lockT = 0; noWpT = 0;
+    weapon = null; bag = []; taken = new Set(); atkCd = 0; shots = []; slashT = 0; bolts = []; bosses = newBosses(); focusBoss(); wind = { dir: 0, t: 2, str: 0 }; storm = 0; rage = false; lockT = 0; noWpT = 0;
     fightN = { fired: 0, kills: 0, bounces: 0, bossHits: 0, zaps: 0 };
     // màn có boss mà Bon quên đặt vũ khí → tự có đống đá cạnh Start (star bị khoá thì phải luôn có cách hạ boss)
     const s = startObj();
     autoRock = (!weaponObjs.length && hasBoss() && s) ? { t: 'rocks', x: clamp(s.x + 2, 0, level.cols - 1), y: s.y, w: 1, h: 1, auto: true } : null;
     weaponList = autoRock ? [autoRock] : weaponObjs;
   }
-  function starLocked() { return !!boss && boss.state !== 'happy'; }
+  function starLocked() { return bossLeft() > 0; } // phải hạ HẾT boss thì star mới mở
+  function bagKinds() { return ['gun', 'sword', 'rocks'].filter(k => bag.indexOf(k) >= 0); } // các loại đang có trong túi (đá nhiều viên vẫn tính 1 loại)
+  function swapWeapon() { // nút Switch (12-16): đổi sang loại kế trong túi
+    const ks = bagKinds(); if (ks.length < 2) return;
+    weapon = ks[(ks.indexOf(weapon) + 1) % ks.length]; noise('click'); fx('weapon', hero.x, hero.y - 10);
+  }
   function attack() {
     if (atkCd > 0 || won) return;
     const b = hero, d = b.dir || 1;
@@ -875,14 +910,17 @@
     fightN.fired++; b.flapT = 0.15;
     if (weapon === 'gun') { // súng lửa: cục lửa bay thẳng tới khi đụng tường
       shots.push({ k: 'fire', x: b.x + d * RC, y: b.y - 2, vx: d * FIRE_V, vy: 0, life: 2.5 }); atkCd = FIRE_CD; tone(520, 0.12, 'sawtooth', 0.1, 180); fx('shoot', b.x + d * RC, b.y - 2);
-    } else if (weapon === 'rocks') { // đá: ném vòng cung, ném hoài (Nam chọn "lượm một lần, ném hoài")
+    } else if (weapon === 'rocks') { // đá: ném vòng cung; mỗi đống lượm được 1 viên, ném là hết (Nam 12-16, thay "ném hoài" 11-14)
       shots.push({ k: 'rock', x: b.x + d * RC * 0.6, y: b.y - 12, vx: d * 430 + b.vx * 0.3, vy: -560, life: 3 }); atkCd = ROCK_CD; tone(300, 0.1, 'triangle', 0.12, 150);
+      bag.splice(bag.indexOf('rocks'), 1);
+      if (bag.indexOf('rocks') < 0) { weapon = bag[0] || null; if (!weapon && starLocked() && !weaponList.some(it => !taken.has(it)) && !loot.length) showHint('Out of rocks! Add more weapons in Build'); }
     } else { // kiếm: chém sát trước mặt, mạnh (boss mất 2 tim)
       atkCd = SWORD_CD; slashT = 0.22; slashDir = d; tone(900, 0.12, 'sawtooth', 0.08, 300); fx('slash', b.x + d * 44, b.y, d);
       for (const e of enemies) { if (e.gone) continue; const dx = (e.x - b.x) * d; if (dx > -10 && dx < SWORD_REACH + e.rc && Math.abs(e.y - b.y) < 40 + e.rc) hitEnemy(e, d); }
-      const B = boss;
-      if (B && B.state === 'fight' && B.hurtT <= 0) { const dx = (B.x - b.x) * d; if (dx > -BOSS_R && dx < SWORD_REACH + BOSS_R && Math.abs(B.y - b.y) < BOSS_R + 40) { if (bossOpen(B)) hitBoss(B.x - d * BOSS_R * 0.6, B.y, 2); else bossClang(B.x - d * BOSS_R * 0.6, B.y); } }
-      if (octoArm(B)) { const ax = (B.tx - b.x) * d; if (ax > -OCTO_R && ax < SWORD_REACH + OCTO_R && Math.abs(B.ty - 18 - b.y) < 60) hitBoss(B.tx, B.ty - 18, 2); } // Bạch Tuộc: chém vào xúc tu đang nằm cũng trúng
+      for (const B of bosses) {
+      if (B.state === 'fight' && B.hurtT <= 0) { const dx = (B.x - b.x) * d; if (dx > -BOSS_R && dx < SWORD_REACH + BOSS_R && Math.abs(B.y - b.y) < BOSS_R + 40) { if (bossOpen(B)) hitBoss(B.x - d * BOSS_R * 0.6, B.y, 2, B); else bossClang(B.x - d * BOSS_R * 0.6, B.y, B); } }
+      if (octoArm(B)) { const ax = (B.tx - b.x) * d; if (ax > -OCTO_R && ax < SWORD_REACH + OCTO_R && Math.abs(B.ty - 18 - b.y) < 60) hitBoss(B.tx, B.ty - 18, 2, B); } // Bạch Tuộc: chém vào xúc tu đang nằm cũng trúng
+      }
     }
   }
   function hitEnemy(e, s) {
@@ -892,14 +930,14 @@
       e.gone = true; tone(660, 0.18, 'triangle', 0.12, 1320); fightN.kills++; fx('enemy_poof', e.x, e.y);
     }
   }
-  function hitBoss(x, y, dmg) {
-    const B = boss; B.hp = Math.max(0, B.hp - dmg); B.hurtT = 0.45; B.hitDive = true; B.hitRest = true; fightN.bossHits++; shakeT = 0.15;
+  function hitBoss(x, y, dmg, B) {
+    B.hp = Math.max(0, B.hp - dmg); B.hurtT = 0.45; B.hitDive = true; B.hitRest = true; fightN.bossHits++; shakeT = 0.15;
     if (B.kind === 'owl') B.duskT = Math.max(0.1, B.duskT - 0.25); // Cú: mỗi lần trúng thì trời sáng ấm hơn một nấc
     if (B.kind === 'octo' && B.phase === 'rest' && !B.bowed) { B.bowed = true; B.pt += OCTO_BONUS; } // Bạch Tuộc: trúng lần đầu trong lượt nghỉ → cúi đầu, cho đánh thêm 1 lúc
     tone(180, 0.2, 'square', 0.12, 90); fx('hit_boss', x, y);
     if (B.hp <= 0) { // thua = hết giận, ở lại ăn mừng cùng baby; star mở khoá; trời quang lại
-      B.state = 'happy'; B.t = 0; rage = false; bolts = []; drops = []; B.swarm = 0; B.sbOn = 0;
-      showHint('You did it! The boss is your friend now!');
+      B.state = 'happy'; B.t = 0; rage = bosses.some(q => q.kind === 'thunder' && q.state === 'fight'); bolts = bolts.filter(L => L.by !== B.i); drops = drops.filter(D => D.by !== B.i); B.swarm = 0; B.sbOn = 0;
+      const left = bossLeft(); showHint(!left ? (bosses.length > 1 ? 'You did it! All the bosses are your friends now!' : 'You did it! The boss is your friend now!') : left === 1 ? 'One new friend! 1 boss to go!' : 'One new friend! ' + left + ' bosses to go!');
       tone(523, 0.14, 'triangle', 0.12); tone(659, 0.14, 'triangle', 0.12, 0, 0.14); tone(784, 0.22, 'triangle', 0.12, 0, 0.28);
       fx('boss_happy', B.x, B.y);
     }
@@ -907,19 +945,30 @@
   function castBolt(B) { // sét: vòng sáng báo trước ở mặt đất 0.85 giây (chỗ đánh chốt từ lúc báo), rồi mới giáng
     const b = hero, x = clamp(Math.random() < 0.65 ? b.x + b.vx * 0.35 : B.x + (Math.random() - 0.5) * 16 * CELL, 40, levelW() - 40);
     const gy = groundBelow(x, Math.min(B.y, b.y - 60));
-    const L = { x: x, y: gy < 1e8 ? gy : LVB, warn: 0.85, strike: 0, phase: 'warn' };
+    const L = { x: x, y: gy < 1e8 ? gy : LVB, warn: 0.85, strike: 0, phase: 'warn', by: B.i };
     bolts.push(L); tone(1200, 0.08, 'square', 0.05); fx('bolt_warn', L.x, L.y);
   }
+  let windBoss = null;
   function bossStep(dt) {
-    const B = boss, b = hero;
-    const thunder = !!B && B.kind === 'thunder';
-    storm = approach(storm, thunder && (B.state === 'intro' || B.state === 'fight') ? 1 : 0, dt * 0.7); // Vua Sấm: trời tối dần khi boss dậy, quang lại khi boss thua
-    if (!thunder || B.state !== 'fight') { wind.dir = 0; wind.str = approach(wind.str, 0, 400 * dt); }
-    dusk = approach(dusk, B && B.kind === 'owl' && (B.state === 'intro' || B.state === 'fight') ? B.duskT : 0, dt * 0.7); // Cú: chạng vạng khi cú dậy, sáng dần khi bị đánh trúng, ban ngày khi cú thua
+    const up = (k) => bosses.filter(B => B.kind === k && (B.state === 'intro' || B.state === 'fight'));
+    storm = approach(storm, up('thunder').length ? 1 : 0, dt * 0.7); // Vua Sấm: trời tối dần khi boss dậy, quang lại khi boss thua
+    windBoss = bosses.find(B => B.kind === 'thunder' && B.state === 'fight') || null; // 2 Vua Sấm thì chỉ 1 con thổi gió
+    if (!windBoss) { wind.dir = 0; wind.str = approach(wind.str, 0, 400 * dt); }
+    dusk = approach(dusk, up('owl').reduce((m, B) => Math.max(m, B.duskT), 0), dt * 0.7); // Cú: chạng vạng khi cú dậy, sáng dần khi bị đánh trúng, ban ngày khi cú thua
     gustV = 0; honeyK = 1;
     for (const H of honey) { H.life -= dt; if (hero.grounded && Math.abs(hero.x - H.x) < 46 && Math.abs(hero.y + RC - H.y) < 24) honeyK = HONEY_K; } // vũng mật: tự tan sau vài giây; đứng trong đó thì đi chậm lại
     honey = honey.filter(H => H.life > 0);
-    if (!B) return;
+    for (const B of bosses) oneBossStep(B, dt);
+    // hai boss đang đi / đang bay mà dính vào nhau → tách nhẹ ra, để Bon thấy rõ từng con (Bạch Tuộc ngồi trong bồn thì đứng yên)
+    const free = B => B.state === 'fight' && (B.phase === 'walk' || B.phase === 'hover') && B.kind !== 'octo';
+    for (let i = 0; i < bosses.length; i++) for (let j = i + 1; j < bosses.length; j++) {
+      const P = bosses[i], Q = bosses[j]; if (P.state === 'sleep' || Q.state === 'sleep' || Math.abs(P.y - Q.y) > BOSS_R * 1.6 || Math.abs(P.x - Q.x) > BOSS_R * 2.3) continue;
+      const s = P.x === Q.x ? -1 : Math.sign(P.x - Q.x);
+      for (const m of [[P, s], [Q, -s]]) if (free(m[0])) { const nx = clamp(m[0].x + m[1] * 110 * dt, BOSS_R, levelW() - BOSS_R); if (!GROUND_BOSS[m[0].kind] || !solidAt(nx + m[1] * BOSS_R, m[0].y)) m[0].x = nx; }
+    }
+  }
+  function oneBossStep(B, dt) {
+    const b = hero, thunder = B.kind === 'thunder';
     B.t += dt; if (B.hurtT > 0) B.hurtT -= dt; if (B.gloatT > 0) B.gloatT -= dt;
     if (GROUND_BOSS[B.kind]) { const g0 = groundBelow(B.x, B.y - BOSS_R); B.y = approach(B.y, (g0 < 1e8 ? g0 : LVB) - BOSS_R, 600 * dt); } // Người Đá / Khủng Long đứng trên đất: đặt lơ lửng thì rơi xuống đất ngay dưới chỗ đặt
     else { // boss bay: Build hiện đúng chỗ Bon đặt; vào Play thì độ cao bay bị hạ xuống tối đa FLY_UP trên mặt đất (để không bay khuất khỏi khung hình), đang ngủ / đang thức dậy thì lướt xuống chỗ đó
@@ -952,9 +1001,10 @@
     if (B.kind === 'ice') { iceStep(B, dt); return; }
     if (B.kind === 'dragon') { dragonStep(B, dt); return; }
     if (B.kind === 'octo') { octoStep(B, dt); return; }
-    wind.t -= dt;
+    if (B.kind === 'kong') { kongStep(B, dt); return; }
+    if (B === windBoss) { wind.t -= dt;
     if (wind.t <= 0) { wind.t = 2.5 + Math.random() * 2; wind.dir = [-1, 0, 1][Math.floor(Math.random() * 3)]; fx('wind', b.x, b.y, wind.dir); }
-    wind.str = approach(wind.str, wind.dir ? WIND_MAX : 0, 300 * dt);
+    wind.str = approach(wind.str, wind.dir ? WIND_MAX : 0, 300 * dt); }
     if (B.phase === 'hover') {
       B.x = approach(B.x, clamp(clamp(b.x, B.hx - 9 * CELL, B.hx + 9 * CELL), BOSS_R, levelW() - BOSS_R), 150 * dt);
       B.y = approach(B.y, B.hy, 420 * dt);
@@ -986,7 +1036,7 @@
       if (B.atkT <= 0) { // nhấc chân: bóng hiện ngay chỗ baby đang đứng — chỗ đá rơi CHỐT từ lúc này
         B.phase = 'lift'; B.pt = ROCK_WARN; B.n++;
         const x = clamp(b.x, 40, levelW() - 40), gy = groundBelow(x, b.y - 40);
-        drops.push({ x: x, y: gy < 1e8 ? gy : LVB, phase: 'warn', warn: ROCK_WARN, w0: ROCK_WARN, fy: 0, vy: 0 });
+        drops.push({ x: x, y: gy < 1e8 ? gy : LVB, phase: 'warn', warn: ROCK_WARN, w0: ROCK_WARN, fy: 0, vy: 0, by: B.i });
         tone(330, 0.12, 'triangle', 0.08); tone(330, 0.12, 'triangle', 0.08, 0, 0.3); fx('rock_lift', x, gy < 1e8 ? gy : LVB); showHint('Run away from the shadow!');
       }
     } else if (B.phase === 'lift') {
@@ -1051,7 +1101,7 @@
     } else if (B.phase === 'blow') { // thổi: baby đứng trong luồng (trước miệng nó, dài 10 ô, ngang tầm nó) thì bị ĐẨY ra xa — không đau, không về Start
       B.y = approach(B.y, lowY, 520 * dt); B.pt -= dt;
       const d = (b.x - B.x) * B.gustDir;
-      if (d > 0 && d < WHALE_LEN && Math.abs(b.y - B.y) < 110 && !won) { gustV = B.gustDir * WHALE_PUSH; if (!B.blew) { B.blew = true; fightN.zaps++; say(b.id, 'dizzy', 0.8); fx('whale_hit', b.x, b.y, B.gustDir); } }
+      if (d > 0 && d < WHALE_LEN && Math.abs(b.y - B.y) < 110 && !won) { gustV += B.gustDir * WHALE_PUSH; if (!B.blew) { B.blew = true; fightN.zaps++; say(b.id, 'dizzy', 0.8); fx('whale_hit', b.x, b.y, B.gustDir); } }
       if (B.pt <= 0) goRest(B);
     } else { B.y = approach(B.y, lowY, 520 * dt); restStep(B, dt); }
     bodyStep(B, dt);
@@ -1072,7 +1122,7 @@
     } else if (B.phase === 'pull') { // hút: baby trong vùng 8 ô (ngang tầm) bị kéo NHẸ về phía Robot — chậm hơn tốc độ đi của baby nên đi ngược lại vẫn thoát
       B.pt -= dt;
       const d = b.x - B.x;
-      if (Math.abs(d) < ROBOT_RANGE && Math.abs(b.y - B.y) < 120 && !won) { gustV = -Math.sign(d) * ROBOT_PULL_V; if (!B.pulled) { B.pulled = true; fightN.zaps++; say(b.id, 'dizzy', 0.8); } }
+      if (Math.abs(d) < ROBOT_RANGE && Math.abs(b.y - B.y) < 120 && !won) { gustV += -Math.sign(d) * ROBOT_PULL_V; if (!B.pulled) { B.pulled = true; fightN.zaps++; say(b.id, 'dizzy', 0.8); } }
       if (B.pt <= 0) goRest(B);
     } else restStep(B, dt);
     bodyStep(B, dt);
@@ -1196,9 +1246,35 @@
     } else restStep(B, dt);
     bodyStep(B, dt);
   }
-  function robotPullsRock(s) { // lúc Robot mở nắp bụng: đá ném lọt vào vùng nam châm bị kéo thẳng vào bụng
-    const B = boss;
-    return s.k === 'rock' && !!B && B.kind === 'robot' && B.state === 'fight' && B.phase === 'rest' && (s.x - B.x) * (s.x - B.x) + (s.y - B.y) * (s.y - B.y) < ROBOT_RANGE * ROBOT_RANGE;
+  function kongStep(B, dt) { // Gorilla King: đi → đấm ngực (vòng sáng báo chỗ đáp) → nhảy vòng cung tới đó, dậm đất → ngồi thở (đánh được) → đi
+    const b = hero;
+    if (B.phase === 'walk') { // đi về phía baby (không ra khỏi vùng quanh chỗ đặt), đứng lại khi còn cách một quãng
+      const tx = clamp(clamp(b.x, B.hx - 9 * CELL, B.hx + 9 * CELL), BOSS_R, levelW() - BOSS_R);
+      if (Math.abs(tx - B.x) > BOSS_R + 120) { const nx = approach(B.x, tx, KONG_WALK_V * dt); if (!solidAt(nx + Math.sign(tx - B.x) * BOSS_R, B.y)) B.x = nx; }
+      B.atkT -= dt;
+      if (B.atkT <= 0) { // đấm ngực: chỗ đáp = ngay dưới chân baby (xa quá thì chỉ nhảy 7 ô) — CHỐT từ lúc này
+        B.phase = 'chest'; B.pt = KONG_WARN; B.n++; B.stung = false;
+        B.lpX = clamp(clamp(b.x, B.x - KONG_REACH, B.x + KONG_REACH), BOSS_R, levelW() - BOSS_R); const gy = groundBelow(B.lpX, b.y - 10); B.lpY = gy < 1e8 ? gy : LVB;
+        for (let i = 0; i < 5; i++) tone(i % 2 ? 120 : 95, 0.12, 'triangle', 0.13, 70, i * 0.2); // thùm thụp đấm ngực
+        fx('kong_chest', B.x, B.y); showHint('Run away from the circle!');
+      }
+    } else if (B.phase === 'chest') {
+      B.pt -= dt; if (B.pt <= 0) { B.phase = 'leap'; B.pt = KONG_AIR; B.x0 = B.x; B.y0 = B.y; tone(180, 0.5, 'sine', 0.09, 420); fx('kong_leap', B.x, B.y + BOSS_R); }
+    } else if (B.phase === 'leap') { // bay qua đầu: chưa chạm đất thì không đau
+      B.pt -= dt; const k = clamp(1 - B.pt / KONG_AIR, 0, 1);
+      B.x = B.x0 + (B.lpX - B.x0) * k; B.y = B.y0 + (B.lpY - BOSS_R - B.y0) * k - Math.sin(Math.PI * k) * KONG_H;
+      if (k >= 1) {
+        B.y = B.lpY - BOSS_R; shakeT = 0.28; tone(65, 0.4, 'square', 0.14, 38); fx('kong_land', B.x, B.lpY);
+        const dx = b.x - B.x; // đứng trong vòng sát đất = bị hất; đang nhảy cao hơn 1 ô rưỡi lúc nó đáp thì thoát
+        if (Math.abs(dx) < KONG_HALF && b.y > B.lpY - RC - 48 && b.y < B.lpY + 20 && b.hurtT <= 0 && b.ouchT <= 0 && !won) { bump({ x: B.x }, dx || (B.x0 > B.x ? -1 : 1)); b.hurtT = 1.0; B.stung = true; fightN.zaps++; }
+        goRest(B);
+      }
+      return;
+    } else restStep(B, dt);
+    bodyStep(B, dt);
+  }
+  function robotPullsRock(s) { // lúc Robot mở nắp bụng: đá ném lọt vào vùng nam châm bị kéo thẳng vào bụng → trả về con Robot đang hút
+    return s.k === 'rock' && bosses.find(B => B.kind === 'robot' && B.state === 'fight' && B.phase === 'rest' && (s.x - B.x) * (s.x - B.x) + (s.y - B.y) * (s.y - B.y) < ROBOT_RANGE * ROBOT_RANGE);
   }
   function dropStep(dt) { // đá rơi: báo bằng bóng → rơi thẳng xuống đúng chỗ đã báo → trúng baby = hất văng (KHÔNG về Start) → nằm lại thành đá nhặt
     const b = hero;
@@ -1209,51 +1285,54 @@
         if (D.fy >= D.y - 14) {
           D.phase = 'done'; shakeT = 0.18; tone(90, 0.3, 'square', 0.12, 50); fx('rock_land', D.x, D.y);
           const dx = b.x - D.x;
-          if (Math.abs(dx) < 46 && b.y > D.y - 150 && b.y < D.y + 40 && b.hurtT <= 0 && b.ouchT <= 0 && !won) { bump({ x: D.x }, boss ? (b.x >= boss.x ? 1 : -1) : (dx || 1)); b.hurtT = 1.0; fightN.zaps++; } // hất RA XA boss (không văng vào thân nó)
+          if (Math.abs(dx) < 46 && b.y > D.y - 150 && b.y < D.y + 40 && b.hurtT <= 0 && b.ouchT <= 0 && !won) { bump({ x: D.x }, bosses[D.by] ? (b.x >= bosses[D.by].x ? 1 : -1) : (dx || 1)); b.hurtT = 1.0; fightN.zaps++; } // hất RA XA boss (không văng vào thân nó)
           loot.push({ x: D.x, y: D.y - 14, life: ROCK_LOOT_T }); if (loot.length > 3) loot.shift();
         }
       }
     }
     drops = drops.filter(D => D.phase !== 'done');
-    for (const L of loot) { // đá nằm lại: baby tay không chạm vào = cầm đá (đang cầm món khác thì để yên, khỏi đổi ngang)
+    for (const L of loot) { // đá nằm lại: chạm vào = thêm 1 viên vào túi (tay không thì cầm luôn; đang cầm món khác thì giữ món đó)
       L.life -= dt;
-      if (!weapon && (b.x - L.x) * (b.x - L.x) + (b.y - L.y) * (b.y - L.y) < (RC + 18) * (RC + 18)) { weapon = 'rocks'; L.life = 0; noise('wing'); fx('weapon', L.x, L.y); showHint('Rocks! Hold Attack to throw'); }
+      if (L.life > 0 && (b.x - L.x) * (b.x - L.x) + (b.y - L.y) * (b.y - L.y) < (RC + 18) * (RC + 18)) { bag.push('rocks'); L.life = 0; noise('wing'); fx('weapon', L.x, L.y); if (!weapon) { weapon = 'rocks'; showHint('Rocks! Tap Attack to throw'); } }
     }
     loot = loot.filter(L => L.life > 0);
   }
   function fightStep(dt) { // gọi trong physStep (mỗi 1/120 giây lúc Play)
     const b = hero;
     if (atkCd > 0) atkCd -= dt; if (lockT > 0) lockT -= dt; if (noWpT > 0) noWpT -= dt; if (slashT > 0) slashT -= dt; if (clangT > 0) clangT -= dt;
-    for (const it of weaponList) { // chạm là cầm; đang cầm món khác thì đổi (món vẫn nằm đó để đổi lại)
+    for (const it of weaponList) { // chạm là lượm: món biến mất khỏi màn, vào túi, thành món đang cầm (Nam 12-16) · về Start vẫn giữ túi; Play lại từ Build / ↺ thì mọi món hiện lại
+      if (taken.has(it)) continue;
       const cx = (it.x + 0.5) * CELL, cy = BAR + (it.y + 0.5) * CELL;
-      if (weapon !== it.t && (b.x - cx) * (b.x - cx) + (b.y - cy) * (b.y - cy) < (RC + 18) * (RC + 18)) {
-        weapon = it.t; noise('wing'); fx('weapon', cx, cy);
-        showHint(it.t === 'gun' ? 'Fire gun! Hold Attack to shoot' : it.t === 'sword' ? 'Sword! Hold Attack to slash' : 'Rocks! Hold Attack to throw');
+      if ((b.x - cx) * (b.x - cx) + (b.y - cy) * (b.y - cy) < (RC + 18) * (RC + 18)) {
+        taken.add(it); bag.push(it.t); weapon = it.t; noise('wing'); fx('weapon', cx, cy);
+        showHint(it.t === 'gun' ? 'Fire gun! Hold Attack to shoot' : it.t === 'sword' ? 'Sword! Hold Attack to slash' : 'Rocks! Tap Attack to throw');
       }
     }
     let held = atkKey; ptrs.forEach(p => { if (p.role === 'attack') held = true; });
     if (held) attack(); // giữ nút = đánh theo nhịp
     for (const s of shots) {
       s.life -= dt; if (s.k === 'rock') s.vy += GRAV * 0.9 * dt;
-      if (robotPullsRock(s)) { const dx = boss.x - s.x, dy = boss.y + 15 - s.y, dd = Math.hypot(dx, dy) || 1; s.vx = dx / dd * ROBOT_ROCK_V; s.vy = dy / dd * ROBOT_ROCK_V; } // bay thẳng vào bụng, hết rơi
+      const rb = robotPullsRock(s);
+      if (rb) { const dx = rb.x - s.x, dy = rb.y + 15 - s.y, dd = Math.hypot(dx, dy) || 1; s.vx = dx / dd * ROBOT_ROCK_V; s.vy = dy / dd * ROBOT_ROCK_V; } // bay thẳng vào bụng, hết rơi
       s.x += s.vx * dt; s.y += s.vy * dt;
       if (s.x < 0 || s.x > levelW() || s.y > LVB + 80) { s.life = 0; continue; }
       if (solidAt(s.x, s.y)) { s.life = 0; fx('shot_end', s.x, s.y, s.k); continue; }
       let hitE = null;
       for (const e of enemies) { if (e.gone) continue; const r = e.rc + 12; if ((s.x - e.x) * (s.x - e.x) + (s.y - e.y) * (s.y - e.y) < r * r) { hitE = e; break; } }
       if (hitE) { s.life = 0; hitEnemy(hitE, s.vx >= 0 ? 1 : -1); continue; }
-      const B = boss;
-      if (B && B.state === 'fight' && B.hurtT <= 0 && (s.x - B.x) * (s.x - B.x) + (s.y - B.y) * (s.y - B.y) < (BOSS_R + 10) * (BOSS_R + 10)) { s.life = 0; if (bossOpen(B)) hitBoss(s.x, s.y, 1); else bossClang(s.x, s.y); }
-      if (s.life > 0 && octoArm(B) && Math.abs(s.x - B.tx) < OCTO_R && Math.abs(s.y - (B.ty - 18)) < 34) { s.life = 0; hitBoss(s.x, s.y, 1); } // Bạch Tuộc: bắn / ném trúng xúc tu đang nằm
+      for (const B of bosses) { if (s.life <= 0) break;
+      if (B.state === 'fight' && B.hurtT <= 0 && (s.x - B.x) * (s.x - B.x) + (s.y - B.y) * (s.y - B.y) < (BOSS_R + 10) * (BOSS_R + 10)) { s.life = 0; if (bossOpen(B)) hitBoss(s.x, s.y, 1, B); else bossClang(s.x, s.y, B); }
+      if (s.life > 0 && octoArm(B) && Math.abs(s.x - B.tx) < OCTO_R && Math.abs(s.y - (B.ty - 18)) < 34) { s.life = 0; hitBoss(s.x, s.y, 1, B); } // Bạch Tuộc: bắn / ném trúng xúc tu đang nằm
+      }
     }
     shots = shots.filter(s => s.life > 0);
-    bossStep(dt);
+    bossStep(dt); focusBoss();
     dropStep(dt);
     for (const L of bolts) {
       if (L.phase === 'warn') {
         L.warn -= dt;
         if (L.warn <= 0) {
-          L.phase = 'strike'; L.strike = 0.32; tone(90, 0.5, 'sawtooth', 0.14, 40); fx('bolt', L.x, L.y, boss ? { fromX: boss.x, fromY: boss.y } : null);
+          L.phase = 'strike'; L.strike = 0.32; tone(90, 0.5, 'sawtooth', 0.14, 40); fx('bolt', L.x, L.y, bosses[L.by] ? { fromX: bosses[L.by].x, fromY: bosses[L.by].y } : null);
           const dx = b.x - L.x;
           if (Math.abs(dx) < 52 && b.y > L.y - 150 && b.y < L.y + 40 && b.hurtT <= 0 && b.ouchT <= 0 && !won) { bump({ x: L.x }, dx || 1); b.hurtT = 1.0; fightN.zaps++; }
         }
@@ -1279,8 +1358,25 @@
       for (const q of [[-9, 6, 9], [8, 7, 8], [0, -5, 9]]) { ctx.beginPath(); ctx.arc(q[0], q[1], q[2], 0, TAU); ctx.fill(); ctx.stroke(); }
     }
   }
+  function kongPose(B, t, mini) { // 12-20: dáng Gorilla King theo việc nó đang làm — dùng chung 2D + 3D (world.js gọi qua window.SF_KONG_POSE). Tên dáng = ô trong boss_kong_face.js
+    const alt = function (a, b, hz) { return Math.floor(t * hz) % 2 ? b : a; }; // 2 dáng xen nhau (đi, đấm ngực, nhảy mừng)
+    if (B.state === 'sleep') return 'sleep';
+    if (B.state === 'happy') return alt('happy1', 'happy2', 3);
+    if (mini) return 'happy1';
+    if (B.state === 'intro') return B.t < 0.55 ? 'panic' : alt('chest1', 'chest2', 7);
+    if (B.hurtT > 0) return 'hurt';
+    if (B.phase === 'rest') return 'rest';
+    if (B.phase === 'leap') return 'leap';
+    if (B.phase === 'chest') return alt('chest1', 'chest2', 7);
+    if (B.gloatT > 0) return 'scheme';
+    if (B.hp === 1) return 'panic';
+    return alt('walk1', 'walk2', 3.2);
+  }
+  window.SF_KONG_POSE = kongPose;
+  let kongIm = null;
+  function kongImg() { const F0 = window.SF_KONG_FACE; if (!F0) return null; if (!kongIm) { kongIm = new Image(); kongIm.src = F0.src; } return kongIm.complete && kongIm.width ? kongIm : null; }
   function drawBoss2D(B, t, mini) { // mây đội vương miện, vẽ quanh gốc toạ độ, bán kính ~BOSS_R (mini = ô ở thanh món / nút Boss level: không tim, không chữ)
-    const asleep = B.state === 'sleep', happy = B.state === 'happy', warn = B.state === 'fight' && (B.phase === 'warn' || B.phase === 'lift' || B.phase === 'windup' || B.phase === 'puff' || B.phase === 'charge' || B.phase === 'buzz' || B.phase === 'hoot' || B.phase === 'wand' || B.phase === 'glow' || B.phase === 'bubble');
+    const asleep = B.state === 'sleep', happy = B.state === 'happy', warn = B.state === 'fight' && (B.phase === 'warn' || B.phase === 'lift' || B.phase === 'windup' || B.phase === 'puff' || B.phase === 'charge' || B.phase === 'buzz' || B.phase === 'hoot' || B.phase === 'wand' || B.phase === 'glow' || B.phase === 'bubble' || B.phase === 'chest');
     ctx.save(); ctx.translate(warn ? Math.sin(t * 60) * 4 : 0, happy ? -Math.abs(Math.sin(t * 6)) * 16 : asleep ? Math.sin(t * 1.6) * 3 : 0);
     if (B.kind === 'rock') { // Người Đá: tảng đá tròn có rêu trên đầu, 2 tay 2 chân cục đá (ngồi nghỉ thì thấp xuống)
       const sit = B.state === 'fight' && B.phase === 'rest' ? 14 : 0; ctx.translate(0, sit);
@@ -1289,6 +1385,17 @@
       for (const q of [[0, 4, 50], [-26, -20, 30], [24, -22, 30]]) { ctx.beginPath(); ctx.arc(q[0], q[1], q[2], 0, TAU); ctx.fill(); }
       ctx.fillStyle = '#65a30d'; ctx.beginPath(); ctx.ellipse(0, -44, 34, 12, 0, 0, TAU); ctx.fill();
       ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.arc(14, -52, 5, 0, TAU); ctx.fill();
+    } else if (B.kind === 'kong') { // Gorilla King: tranh NGUYÊN CON ChatGPT vẽ (boss_kong_face.js, 12 dáng, Nam chọn 12-20); ảnh chưa nạp thì vẽ tay đơn giản
+      const im = kongImg();
+      if (im) { const F0 = window.SF_KONG_FACE, f = kongPose(B, t, mini), i = Math.max(0, F0.order.indexOf(f)), w = im.width / F0.cols, h = im.height / F0.rows, H2 = 2.6 * BOSS_R / F0.stand, W2 = H2 * F0.aspect;
+        if (B.hurtT > 0 && Math.floor(t * 20) % 2) ctx.globalAlpha = 0.55; // trúng đòn: nhấp nháy
+        ctx.drawImage(im, (i % F0.cols) * w, Math.floor(i / F0.cols) * h, w, h, -W2 / 2, BOSS_R + F0.foot * H2 - H2, W2, H2); ctx.globalAlpha = 1;
+        if (warn && !mini) text('!', 0, -118, 44, '#ef4444'); if (asleep && !mini) text('Z', 70, -40 + Math.sin(t * 2 + 1) * 4, 32, '#475569'); ctx.restore(); return; }
+      const fight = B.state === 'fight', sit = fight && B.phase === 'rest', chest = fight && B.phase === 'chest', up = fight && B.phase === 'leap' || happy;
+      ctx.translate(0, sit ? 12 : 0); ctx.fillStyle = B.hurtT > 0 ? '#fecaca' : '#5a3524';
+      for (const s of [-1, 1]) { ctx.beginPath(); ctx.ellipse(s * 28, 50, 17, 12, 0, 0, TAU); ctx.fill(); ctx.save(); ctx.translate(s * 46, 0); ctx.rotate(chest ? s * (0.9 + Math.sin(t * 26) * 0.2 * s) : up ? -s * 2.4 : -s * 0.25); ctx.beginPath(); ctx.ellipse(0, 28, 15, 34, 0, 0, TAU); ctx.fill(); ctx.restore(); }
+      ctx.beginPath(); ctx.ellipse(0, 16, 50, 42, 0, 0, TAU); ctx.fill(); ctx.fillStyle = '#d9925a'; ctx.beginPath(); ctx.ellipse(0, 28, 29, 24, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#5a3524'; ctx.beginPath(); ctx.arc(0, -14, 48, 0, TAU); ctx.fill(); ctx.fillStyle = '#e8a46c'; ctx.beginPath(); ctx.ellipse(0, -4, 38, 36, 0, 0, TAU); ctx.fill();
     } else if (B.kind === 'dino') { // Khủng Long Lốc Xoáy: thân tròn xanh lá, 3 gai cam trên lưng, đuôi, bụng kem (chóng mặt ngồi thì thấp xuống; đang xoay thì có vệt gió quanh người)
       const spin = B.state === 'fight' && B.phase === 'spin'; ctx.translate(0, B.state === 'fight' && B.phase === 'rest' ? 14 : 0);
       ctx.fillStyle = '#f59e0b'; for (const q of [[-26, -50], [0, -60], [26, -50]]) { ctx.beginPath(); ctx.moveTo(q[0] - 11, q[1] + 14); ctx.lineTo(q[0], q[1] - 12); ctx.lineTo(q[0] + 11, q[1] + 14); ctx.closePath(); ctx.fill(); }
@@ -1381,26 +1488,9 @@
     }
     ctx.restore();
   }
-  function drawFight2D(t) { // đường vẽ 2D dự phòng (máy không có hình 3D): toạ độ màn chơi, đang nằm trong phép dời camX/camY
-    if (storm > 0.01) { ctx.fillStyle = 'rgba(15,23,42,' + (0.38 * storm) + ')'; ctx.fillRect(camX, BAR + camY, WW, LVB - BAR); }
-    if (autoRock) { ctx.save(); ctx.translate((autoRock.x + 0.5) * CELL, BAR + (autoRock.y + 0.5) * CELL); ctx.globalAlpha = mode === 'play' && weapon === 'rocks' ? 0.35 : 1; drawWeaponIcon('rocks'); ctx.restore(); }
-    const S0 = starObjs[0];
-    if (S0 && starLocked()) { // ổ khoá trên star
-      ctx.save(); ctx.translate((S0.x + 0.5) * CELL, BAR + (S0.y + 0.5) * CELL);
-      ctx.lineWidth = 5; ctx.strokeStyle = '#475569'; ctx.beginPath(); ctx.arc(0, -6, 9, Math.PI, 0); ctx.stroke();
-      rr(-13, -6, 26, 21, 5); ctx.fillStyle = '#64748b'; ctx.fill(); ctx.fillStyle = '#f1f5f9'; ctx.beginPath(); ctx.arc(0, 3, 4, 0, TAU); ctx.fill(); ctx.restore();
-    }
-    for (const L of bolts) {
-      if (L.phase === 'warn') { ctx.fillStyle = 'rgba(253,224,71,' + (0.3 + 0.3 * Math.sin(t * 25)) + ')'; ctx.beginPath(); ctx.ellipse(L.x, L.y - 3, 44, 10, 0, 0, TAU); ctx.fill(); }
-      else if (boss) { ctx.strokeStyle = '#fef9c3'; ctx.lineWidth = 6; ctx.lineJoin = 'round'; ctx.beginPath(); ctx.moveTo(boss.x, boss.y);
-        for (let i = 1; i < 6; i++) ctx.lineTo(boss.x + (L.x - boss.x) * i / 6 + (Math.random() - 0.5) * 36, boss.y + (L.y - boss.y) * i / 6);
-        ctx.lineTo(L.x, L.y); ctx.stroke(); }
-    }
-    for (const D of drops) { // Người Đá: bóng báo chỗ đá rơi + tảng đá đang rơi
-      ctx.fillStyle = 'rgba(30,41,59,' + (0.25 + 0.2 * Math.sin(t * 20)) + ')'; ctx.beginPath(); ctx.ellipse(D.x, D.y - 3, 40, 9, 0, 0, TAU); ctx.fill();
-      if (D.phase === 'fall') { ctx.fillStyle = '#9a8f80'; ctx.strokeStyle = '#57534e'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(D.x, D.fy, 22, 0, TAU); ctx.fill(); ctx.stroke(); }
-    }
-    for (const L of loot) { ctx.save(); ctx.translate(L.x, L.y); ctx.globalAlpha = Math.min(1, L.life); drawWeaponIcon('rocks'); ctx.restore(); }
+  function drawBossFx2D(boss, t) {
+    if (boss.kind === 'kong' && boss.state === 'fight' && (boss.phase === 'chest' || boss.phase === 'leap')) { ctx.strokeStyle = 'rgba(249,115,22,' + (0.55 + 0.35 * Math.sin(t * 18)) + ')'; ctx.lineWidth = 6; ctx.beginPath(); ctx.ellipse(boss.lpX, boss.lpY - 3, KONG_HALF, 14, 0, 0, TAU); ctx.stroke(); } // Gorilla King: vòng báo chỗ đáp
+    // 1 con boss + hiệu ứng báo / ra chiêu của nó (12-20: màn có thể nhiều boss → gọi cho từng con)
     if (boss && boss.kind === 'dino' && boss.state === 'fight' && (boss.phase === 'windup' || boss.phase === 'spin')) { // Khủng Long: vòng xoáy trên đất báo chỗ nó sẽ lao tới
       ctx.strokeStyle = 'rgba(22,163,74,' + (0.5 + 0.3 * Math.sin(t * 20)) + ')'; ctx.lineWidth = 5; ctx.lineCap = 'round';
       for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.ellipse(boss.spinX, boss.y + BOSS_R - 3, 46 - i * 13, 11 - i * 3, 0, t * 9 + i * 2, t * 9 + i * 2 + 4.4); ctx.stroke(); }
@@ -1421,13 +1511,11 @@
       if (boss.phase === 'wand') { ctx.fillStyle = 'rgba(56,189,248,' + (0.45 + 0.4 * Math.sin(t * 16)) + ')'; for (let x = boss.x; (x - boss.sbEnd) * boss.sbDir <= 0; x += boss.sbDir * 26) { ctx.beginPath(); ctx.arc(x, boss.sbY + ICE_BALL_R - 4, 5, 0, TAU); ctx.fill(); } }
       if (boss.sbOn) { ctx.save(); ctx.translate(boss.sbX, boss.sbY); ctx.rotate(boss.sbX / ICE_BALL_R); ctx.fillStyle = '#f8fafc'; ctx.strokeStyle = '#bae6fd'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, ICE_BALL_R, 0, TAU); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.moveTo(-14, -6); ctx.lineTo(10, 12); ctx.moveTo(4, -16); ctx.lineTo(-8, 14); ctx.stroke(); ctx.restore(); }
     }
-    if (dusk > 0.01) { ctx.fillStyle = 'rgba(91,33,182,' + (0.14 * dusk) + ')'; ctx.fillRect(camX, BAR + camY, WW, LVB - BAR); } // Cú: chạng vạng tím nhạt (không tối đen)
     if (boss && boss.kind === 'owl' && boss.state === 'fight' && (boss.phase === 'hoot' || boss.phase === 'swoop')) { // Cú: vệt chấm báo đường lao + vòng tròn dưới chân chỗ nó sẽ đáp
       const a = 0.45 + 0.4 * Math.sin(t * 16), gy = boss.tgY + BOSS_R + 1; ctx.fillStyle = 'rgba(167,139,250,' + a + ')';
       if (boss.phase === 'hoot') for (let i = 1; i < 10; i++) { const k = i / 10; ctx.beginPath(); ctx.arc(boss.x + (boss.tgX - boss.x) * k, boss.y + (boss.tgY - boss.y) * k, 5, 0, TAU); ctx.fill(); }
       ctx.strokeStyle = 'rgba(139,92,246,' + a + ')'; ctx.lineWidth = 5; ctx.beginPath(); ctx.ellipse(boss.tgX, gy, 44, 10, 0, 0, TAU); ctx.stroke();
     }
-    for (const H of honey) { ctx.fillStyle = 'rgba(245,158,11,' + Math.min(0.85, H.life) + ')'; ctx.beginPath(); ctx.ellipse(H.x, H.y - 3, 40, 8, 0, 0, TAU); ctx.fill(); } // vũng mật
     if (boss && boss.kind === 'bee' && boss.state === 'fight') {
       if (boss.phase === 'buzz') { ctx.fillStyle = 'rgba(234,179,8,' + (0.5 + 0.4 * Math.sin(t * 16)) + ')'; for (let x = boss.x; (x - boss.pathX) * boss.pathDir <= 0; x += boss.pathDir * 24) { ctx.beginPath(); ctx.arc(x, boss.pathY, 5, 0, TAU); ctx.fill(); } } // chấm vàng báo đường bay
       if (boss.swarm) for (let i = 0; i < 3; i++) { const a = t * 9 + i * TAU / 3, x = boss.swX + Math.cos(a) * 16, y = boss.swY + Math.sin(a) * 10; ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.arc(x, y, 9, 0, TAU); ctx.fill(); ctx.fillStyle = '#1f2937'; ctx.fillRect(x - 2, y - 9, 4, 18); } // 3 chú ong
@@ -1443,6 +1531,30 @@
       for (let i = 0; i < 5; i++) { const x = boss.x + d * (BOSS_R + 20 + ((i * 52 + (blow ? t * 420 : t * 90)) % (WHALE_LEN - BOSS_R - 30))), y = boss.y + 30; ctx.beginPath(); ctx.moveTo(x - d * 12, y - 14); ctx.lineTo(x, y); ctx.lineTo(x - d * 12, y + 14); ctx.stroke(); }
     }
     if (boss) { ctx.save(); ctx.translate(boss.x, boss.y); drawBoss2D(boss, t, false); ctx.restore(); }
+  }
+  function drawFight2D(t) { // đường vẽ 2D dự phòng (máy không có hình 3D): toạ độ màn chơi, đang nằm trong phép dời camX/camY
+    if (storm > 0.01) { ctx.fillStyle = 'rgba(15,23,42,' + (0.38 * storm) + ')'; ctx.fillRect(camX, BAR + camY, WW, LVB - BAR); }
+    if (autoRock && !(mode === 'play' && taken.has(autoRock))) { ctx.save(); ctx.translate((autoRock.x + 0.5) * CELL, BAR + (autoRock.y + 0.5) * CELL); drawWeaponIcon('rocks'); ctx.restore(); }
+    const S0 = starObjs[0];
+    if (S0 && starLocked()) { // ổ khoá trên star
+      ctx.save(); ctx.translate((S0.x + 0.5) * CELL, BAR + (S0.y + 0.5) * CELL);
+      ctx.lineWidth = 5; ctx.strokeStyle = '#475569'; ctx.beginPath(); ctx.arc(0, -6, 9, Math.PI, 0); ctx.stroke();
+      rr(-13, -6, 26, 21, 5); ctx.fillStyle = '#64748b'; ctx.fill(); ctx.fillStyle = '#f1f5f9'; ctx.beginPath(); ctx.arc(0, 3, 4, 0, TAU); ctx.fill(); ctx.restore();
+    }
+    for (const L of bolts) {
+      if (L.phase === 'warn') { ctx.fillStyle = 'rgba(253,224,71,' + (0.3 + 0.3 * Math.sin(t * 25)) + ')'; ctx.beginPath(); ctx.ellipse(L.x, L.y - 3, 44, 10, 0, 0, TAU); ctx.fill(); }
+      else if (bosses[L.by]) { const boss = bosses[L.by]; ctx.strokeStyle = '#fef9c3'; ctx.lineWidth = 6; ctx.lineJoin = 'round'; ctx.beginPath(); ctx.moveTo(boss.x, boss.y);
+        for (let i = 1; i < 6; i++) ctx.lineTo(boss.x + (L.x - boss.x) * i / 6 + (Math.random() - 0.5) * 36, boss.y + (L.y - boss.y) * i / 6);
+        ctx.lineTo(L.x, L.y); ctx.stroke(); }
+    }
+    for (const D of drops) { // Người Đá: bóng báo chỗ đá rơi + tảng đá đang rơi
+      ctx.fillStyle = 'rgba(30,41,59,' + (0.25 + 0.2 * Math.sin(t * 20)) + ')'; ctx.beginPath(); ctx.ellipse(D.x, D.y - 3, 40, 9, 0, 0, TAU); ctx.fill();
+      if (D.phase === 'fall') { ctx.fillStyle = '#9a8f80'; ctx.strokeStyle = '#57534e'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(D.x, D.fy, 22, 0, TAU); ctx.fill(); ctx.stroke(); }
+    }
+    for (const L of loot) { ctx.save(); ctx.translate(L.x, L.y); ctx.globalAlpha = Math.min(1, L.life); drawWeaponIcon('rocks'); ctx.restore(); }
+    if (dusk > 0.01) { ctx.fillStyle = 'rgba(91,33,182,' + (0.14 * dusk) + ')'; ctx.fillRect(camX, BAR + camY, WW, LVB - BAR); } // Cú: chạng vạng tím nhạt (không tối đen)
+    for (const H of honey) { ctx.fillStyle = 'rgba(245,158,11,' + Math.min(0.85, H.life) + ')'; ctx.beginPath(); ctx.ellipse(H.x, H.y - 3, 40, 8, 0, 0, TAU); ctx.fill(); } // vũng mật
+    for (const q of bosses) drawBossFx2D(q, t);
     for (const s of shots) {
       if (s.k === 'fire') { ctx.fillStyle = '#fb923c'; ctx.beginPath(); ctx.arc(s.x, s.y, 12, 0, TAU); ctx.fill(); ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.arc(s.x, s.y, 6, 0, TAU); ctx.fill(); }
       else { ctx.fillStyle = '#94a3b8'; ctx.strokeStyle = '#475569'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(s.x, s.y, 9, 0, TAU); ctx.fill(); ctx.stroke(); }
@@ -1450,10 +1562,15 @@
     if (slashT > 0) { ctx.strokeStyle = 'rgba(255,255,255,' + (slashT / 0.22) + ')'; ctx.lineWidth = 8; ctx.lineCap = 'round'; ctx.beginPath(); ctx.arc(hero.x, hero.y, 58, slashDir > 0 ? -1.1 : Math.PI - 1.1, slashDir > 0 ? 1.1 : Math.PI + 1.1); ctx.stroke(); }
   }
   function drawBossHud() { // tên + tim của boss, giữa màn, ngay dưới ô chữ nhắc (vẽ 2D cho cả hai đường vẽ)
-    const B = boss; if (!B || mode !== 'play' || (B.state !== 'intro' && B.state !== 'fight')) return;
-    rr(WW / 2 - 150, BAR + 62, 300, 50, 16); ctx.fillStyle = 'rgba(15,23,42,0.55)'; ctx.fill();
-    text(BOSS_NAME[B.kind].toUpperCase(), WW / 2 - 66, BAR + 88, 17, '#fde68a');
-    for (let i = 0; i < BOSS_HP; i++) text('♥', WW / 2 + 18 + i * 25, BAR + 88, 24, i < B.hp ? '#ef4444' : 'rgba(255,255,255,0.3)');
+    if (mode !== 'play') return;
+    const L = bosses.filter(B => B.state === 'intro' || B.state === 'fight'); // nhiều boss dậy cùng lúc → mỗi con 1 bảng, xếp cạnh nhau theo vị trí trái → phải
+    L.sort((p, q) => p.i - q.i);
+    L.forEach(function(B, k) {
+      const mx = WW / 2 + (k - (L.length - 1) / 2) * 312;
+      rr(mx - 150, BAR + 62, 300, 50, 16); ctx.fillStyle = 'rgba(15,23,42,0.55)'; ctx.fill();
+      text(BOSS_NAME[B.kind].toUpperCase(), mx - 66, BAR + 88, 17, '#fde68a');
+      for (let i = 0; i < BOSS_HP; i++) text('♥', mx + 18 + i * 25, BAR + 88, 24, i < B.hp ? '#ef4444' : 'rgba(255,255,255,0.3)');
+    });
   }
   function drawRules() { // bảng luật của màn (mở từ ô "Rules" ở trang 2 thanh món)
     panel(202, 130, 620, 470);
@@ -1532,7 +1649,7 @@
   }
   const NO_DRAW_MSG = { spike: "Can't draw on spikes!", fire: "Can't draw on fire!", water: "Can't draw on water!", start: 'Leave room for your baby!', edge: '' };
   function sayNo(why, x, y) { // x, y = toạ độ trong màn chơi; chữ báo hiện theo vị trí trên màn hình
-    if (NO_DRAW_MSG[why]) { flash = { text: NO_DRAW_MSG[why], x: x - camX, y: y - camY, t: 1.2 }; noise('nope'); }
+    if (NO_DRAW_MSG[why]) { flash = { text: NO_DRAW_MSG[why], x: (x - camX) * zoomK(), y: BAR + (y - BAR - camY) * zoomK(), t: 1.2 }; noise('nope'); }
     if (why !== 'edge') for (const z of noDraw) if (z.t === why && inRect(x, y, z.r, 30)) anim.set(z, 0.5);
   }
   function beginStroke(x, y) {
@@ -1601,47 +1718,125 @@
     level.cols += COLS;
     for (const o of level.objs) if (o.t === 'block' && o.x + o.w === old) { o.w += COLS; if (o.y + o.h === ROWS) floor = true; }
     if (!floor) level.objs.push({ t: 'block', x: old, y: ROWS - 2, w: COLS, h: 2 });
-    sel = null; afterEdit(); setCam(maxCam()); noise('place');
+    sel = null; afterEdit(); setCam(maxCam()); setCamY(camY); noise('place');
+  }
+  // 12-16 (Nam: "Cắt bớt map"): bỏ 1 màn hình bên phải, ngược với Map Expand. Món nằm hẳn trong phần cắt mất theo; khối/hồ/gai vắt qua mép thì ngắn lại;
+  // Start / Star luôn phải có → dời vào sát mép mới (chỗ trống gần nhất phía trên); nét vẽ bị cắt đúng ở mép. Undo lấy lại hết, kể cả nét.
+  function cutLine(L, xm) { // nét [x, y, x, y…] → các khúc nằm bên trái xm
+    const out = []; let cur = [];
+    for (let i = 0; i + 1 < L.length; i += 2) {
+      const x = L[i], y = L[i + 1], ins = x <= xm;
+      if (i > 0) { const px = L[i - 2], py = L[i - 1], pin = px <= xm; if (pin !== ins) { const ye = py + (y - py) * (xm - px) / (x - px); cur.push(xm, ye); if (pin) { out.push(cur); cur = []; } } }
+      if (ins) cur.push(x, y);
+    }
+    if (cur.length) out.push(cur);
+    return out.filter(c => c.length >= 4 && Math.hypot(c[c.length - 2] - c[0], c[c.length - 1] - c[1]) + c.length > 6);
+  }
+  function makeShorter() {
+    if (level.cols <= COLS) return;
+    const before = JSON.parse(snapshot()); before.lines = JSON.parse(JSON.stringify(level.lines));
+    const n = level.cols - COLS, keep = []; level.cols = n;
+    const must = o => o.t === 'start' || o.t === 'star';
+    for (const o of level.objs) {
+      if (o.x >= n && !must(o)) continue;
+      if (o.x < n && o.x + o.w > n && KINDS[o.t].rw && !KINDS[o.t].sq) o.w = n - o.x;
+      keep.push(o);
+    }
+    level.objs = keep;
+    for (const o of keep) if (o.x + o.w > n) {
+      const m = must(o); fitObj(o); if (!m) continue;
+      if (o.t === 'start') o.x = Math.max(0, n - 3); // Start đứng cách Star 2 ô khi cả hai cùng bị dời
+      const busy = () => keep.some(q => q !== o && q.t !== 'water' && o.x < q.x + q.w && q.x < o.x + o.w && o.y < q.y + q.h && q.y < o.y + o.h);
+      const y0 = o.y; while (busy() && o.y > topRow()) o.y--; if (busy()) o.y = y0;
+    }
+    const xm = n * CELL - LW / 2; level.lines = level.lines.reduce((a, L) => a.concat(cutLine(L, xm)), []);
+    before.linesAfter = JSON.parse(JSON.stringify(level.lines)); pushUndo(JSON.stringify(before));
+    if (zoomFit() >= 1) zoomAll = false;
+    sel = null; afterEdit(); setCam(maxCam()); setCamY(camY); noise('click'); showHint('Map is smaller. Tap Undo to get it back');
   }
   // nút ▲ cạnh "Map Expand": nới màn LÊN CAO thêm 1 màn hình (trời trống phía trên, Bon tự xây lên), tối đa gấp ba; màn hình cuộn lên phần mới
   function makeTaller() {
     if (level.rows >= MAX_ROWS) return;
     pushUndo(snapshot());
     level.rows += ROWS;
-    sel = null; afterEdit(); setCamY(minCamY()); noise('place');
+    sel = null; afterEdit(); setCam(camX); setCamY(minCamY()); noise('place');
   }
   // Play: máy quay dọc giữ baby ở ~55% chiều cao màn chơi (màn 1 tầng thì luôn 0)
   function playCamY() { return hero.y - (BAR + (LVB - BAR) * 0.55); }
   function placeAt(x, y) {
     const k = KINDS[tool], before = snapshot();
     let gx = Math.floor(x / CELL), gy = Math.floor((y - BAR) / CELL);
-    if (tool === 'start' || tool === 'star' || tool === 'boss') { // chỉ có 1 → đặt cái mới = dời cái cũ (boss: đổi luôn sang con vừa chọn)
+    if (tool === 'boss' && level.objs.filter(o => o.t === 'boss').length >= MAX_BOSS) { showHint(MAX_BOSS + ' bosses is the most! Delete one first'); noise('nope'); return; }
+    if (tool === 'start' || tool === 'star') { // chỉ có 1 → đặt cái mới = dời cái cũ (boss: từ 12-16 đặt được nhiều con)
       const s = level.objs.find(o => o.t === tool);
-      if (s) { s.x = gx; s.y = gy; if (tool === 'boss') setBossId(s, bossPick); fitObj(s); sel = s; pushUndo(before); afterEdit(); noise('place'); return; }
+      if (s) { s.x = gx; s.y = gy; fitObj(s); sel = s; pushUndo(before); afterEdit(); noise('place'); return; }
     }
     const o = { t: tool, x: gx, y: gy, w: k.w, h: k.h };
     if (tool === 'boss') setBossId(o, bossPick);
     fitObj(o); level.objs.push(o); sel = o; pushUndo(before); afterEdit(); noise('place');
-    if (tool === 'enemy') showHint('Drag the blue dot to make it bigger');
+    if (tool === 'enemy') showHint('Tap + at the top to make it bigger');
   }
   function setBossId(o, id) { if (id && id !== 'thunder') o.id = id; else delete o.id; }
   function afterEdit() { rebuild(); respawn(); persist(); }
-  function buildDown(id, x, y) {
-    if (sel) {
-      const dp = delPos(sel);
-      if (canDelete(sel) && Math.hypot(x - dp.x, y - dp.y) < 22) {
-        pushUndo(snapshot()); level.objs.splice(level.objs.indexOf(sel), 1); sel = null; afterEdit(); noise('click'); return;
-      }
-      if (KINDS[sel.t].rot) {
-        const rp = rotPos(sel);
-        if (Math.hypot(x - rp.x, y - rp.y) < 22) { rotateObj(sel); return; }
-      }
-      if (canRW(sel) || canRH(sel)) {
-        const hp = handlePos(sel);
-        if (Math.hypot(x - hp.x, y - hp.y) < 24) { drag = { id: id, kind: 'resize', o: sel, before: snapshot(), changed: false }; return; }
-      }
+  // 12-16 (Nam): chạm món = chỉ kéo đi; nút Xoá / to-nhỏ hiện TO ở giữa phía trên màn chơi, chạm chỗ khác thì mất (thay nút × + chấm kéo nhỏ sát món)
+  const SELBAR = { y: BAR + 8, h: 68, gap: 10 };
+  function selButtons() {
+    if (mode !== 'build' || !sel || overlay || level.objs.indexOf(sel) < 0) return [];
+    const o = sel, k = KINDS[o.t], out = [];
+    if (canDelete(o)) out.push({ id: 'del', w: 136 });
+    if (k.sq) out.push({ id: 'big', w: 84 }, { id: 'small', w: 84 }); // enemy: luôn vuông 1–3 ô
+    else {
+      if (canRW(o)) out.push({ id: 'w+', w: 84 }, { id: 'w-', w: 84 });
+      if (canRH(o)) out.push({ id: 'h+', w: 84 }, { id: 'h-', w: 84 });
     }
-    const o = objAt(x, y);
+    if (k.rot) out.push({ id: 'rot', w: 84 });
+    const tot = out.reduce((s, b) => s + b.w, 0) + SELBAR.gap * Math.max(0, out.length - 1); let x = Math.round(WW / 2 - tot / 2);
+    for (const b of out) { b.x = x; b.y = SELBAR.y; b.h = SELBAR.h; x += b.w + SELBAR.gap; }
+    return out;
+  }
+  // đổi cỡ bằng nút: dài/ngắn giữ mép TRÁI, cao/thấp giữ mép DƯỚI (khối/hồ/enemy đứng trên đất thì cao lên trời, không lún xuống đất)
+  function sizeObj(o, id) {
+    const k = KINDS[o.t], before = snapshot(), w0 = o.w, h0 = o.h, x0 = o.x, y0 = o.y;
+    if (id === 'del') { if (!canDelete(o)) return; pushUndo(before); level.objs.splice(level.objs.indexOf(o), 1); sel = null; afterEdit(); noise('click'); return; }
+    if (id === 'rot') { rotateObj(o); return; }
+    let nw = o.w, nh = o.h;
+    if (id === 'big' || id === 'small') nw = nh = clamp(o.w + (id === 'big' ? 1 : -1), 1, k.sq);
+    else if (id === 'w+') nw = o.w + 1; else if (id === 'w-') nw = Math.max(1, o.w - 1);
+    else if (id === 'h+') nh = o.h + 1; else if (id === 'h-') nh = Math.max(1, o.h - 1);
+    o.y -= nh - o.h; o.w = nw; o.h = nh; fitObj(o);
+    if (o.w === w0 && o.h === h0 && o.x === x0 && o.y === y0) { noise('click'); return; } // đụng mép / đã nhỏ nhất: không đổi gì
+    pushUndo(before); afterEdit(); noise('place');
+  }
+  function drawSelBar() {
+    const bs = selButtons(); if (!bs.length) return;
+    for (const b of bs) {
+      const red = b.id === 'del', green = b.id === 'rot';
+      button(b.x, b.y, b.w, b.h, red ? '#fee2e2' : green ? '#dcfce7' : '#eff6ff', red ? '#ef4444' : green ? '#16a34a' : '#3b82f6', function() { if (sel) sizeObj(sel, b.id); });
+      const cx = b.x + b.w / 2, cy = b.y + b.h / 2, col = red ? '#b91c1c' : green ? '#15803d' : '#1d4ed8';
+      ctx.save(); ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      if (red) { // thùng rác + chữ Delete
+        const tx = b.x + 26; ctx.beginPath(); ctx.moveTo(tx - 11, cy - 9); ctx.lineTo(tx + 11, cy - 9); ctx.moveTo(tx - 4, cy - 13); ctx.lineTo(tx + 4, cy - 13); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(tx - 8, cy - 5); ctx.lineTo(tx - 6, cy + 13); ctx.lineTo(tx + 6, cy + 13); ctx.lineTo(tx + 8, cy - 5); ctx.stroke();
+        text('Delete', b.x + 46, cy + 1, 21, col, 'left', '800');
+      } else if (green) { // ↻
+        ctx.beginPath(); ctx.arc(cx, cy, 16, -Math.PI * 0.35, Math.PI * 1.25); ctx.stroke();
+        const ea = -Math.PI * 0.35, ex = cx + Math.cos(ea) * 16, ey = cy + Math.sin(ea) * 16;
+        ctx.beginPath(); ctx.moveTo(ex + 8, ey - 2); ctx.lineTo(ex - 5, ey - 10); ctx.lineTo(ex - 2, ey + 6); ctx.closePath(); ctx.fill();
+      } else {
+        const plus = b.id === 'w+' || b.id === 'h+' || b.id === 'big', ax = cx - 12;
+        if (b.id[0] === 'w') { ctx.beginPath(); ctx.moveTo(ax - 18, cy); ctx.lineTo(ax + 18, cy); ctx.moveTo(ax - 11, cy - 7); ctx.lineTo(ax - 18, cy); ctx.lineTo(ax - 11, cy + 7); ctx.moveTo(ax + 11, cy - 7); ctx.lineTo(ax + 18, cy); ctx.lineTo(ax + 11, cy + 7); ctx.stroke(); }
+        else if (b.id[0] === 'h') { ctx.beginPath(); ctx.moveTo(ax, cy - 20); ctx.lineTo(ax, cy + 20); ctx.moveTo(ax - 7, cy - 13); ctx.lineTo(ax, cy - 20); ctx.lineTo(ax + 7, cy - 13); ctx.moveTo(ax - 7, cy + 13); ctx.lineTo(ax, cy + 20); ctx.lineTo(ax + 7, cy + 13); ctx.stroke(); }
+        else { const s = plus ? 15 : 10; ctx.lineWidth = 3; rr(ax - s, cy - s, s * 2, s * 2, 3); ctx.stroke(); ctx.lineWidth = 4; }
+        const px = cx + 20; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(px - 9, cy); ctx.lineTo(px + 9, cy); if (plus) { ctx.moveTo(px, cy - 9); ctx.lineTo(px, cy + 9); } ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+  function buildDown(id, x, y) {
+    let o = objAt(x, y);
+    if (!o && !tool && zoomK() < 1) { // đang nhìn xa: món nhỏ xíu → chạm gần là trúng (món gần nhất trong tầm 16 điểm trên màn hình)
+      let best = 16 / zoomK(); for (const q of level.objs) { const r = rectOf(q), d = Math.hypot(Math.max(r.x - x, 0, x - r.x - r.w), Math.max(r.y - y, 0, y - r.y - r.h)); if (d < best) { best = d; o = q; } }
+    }
     if (o) { sel = o; drag = { id: id, kind: 'move', o: o, dx: x - o.x * CELL, dy: y - BAR - o.y * CELL, before: snapshot(), changed: false }; return; }
     if (tool) { placeAt(x, y); return; }
     sel = null;
@@ -1669,7 +1864,11 @@
     if (mode === 'draw') { if (level.lines.length) { level.lines.pop(); rebuild(); persist(); noise('click'); } return; }
     if (!undoStack.length) return;
     const s = JSON.parse(undoStack.pop());
-    level.objs = s.objs; level.cols = s.cols; level.rows = s.rows || ROWS; sel = null; afterEdit(); setCam(camX); setCamY(camY); noise('click');
+    if (s.lines) { // Undo của "cắt map": trả lại nét cũ; nét vẽ THÊM sau khi cắt thì giữ
+      const old = {}; for (const L of s.linesAfter) old[JSON.stringify(L)] = 1;
+      level.lines = s.lines.concat(level.lines.filter(L => !old[JSON.stringify(L)]));
+    }
+    level.objs = s.objs; level.cols = s.cols; level.rows = s.rows || ROWS; sel = null; if (zoomFit() >= 1) zoomAll = false; afterEdit(); setCam(camX); setCamY(camY); noise('click');
   }
 
   // ================= KHUNG HÌNH, CHẠM =================
@@ -1693,13 +1892,14 @@
   function hit(x, y, w, h, fn, layer) { hits.push({ x: x, y: y, w: w, h: h, fn: fn, layer: layer || 0 }); }
   // nút điều khiển PLAY (giữ tay) nằm ở thanh dưới — to, vì bấm hụt giữa lúc chơi là hỏng (luật 09-18)
   const CTRL = { left: { x: 16, y: 650, w: 140, h: 108 }, right: { x: 172, y: 650, w: 140, h: 108 }, jump: { x: 860, y: 650, w: 148, h: 108 },
-    attack: { x: 704, y: 650, w: 148, h: 108 } }; // Đợt 3: nút Attack ngay bên trái Jump (Nam chơi tay phải)
-  function ctrlAt(x, y) { for (const k of ['left', 'right', 'jump', 'attack']) if (inRect(x, y, CTRL[k], 6)) return k; return null; }
+    attack: { x: 704, y: 650, w: 148, h: 108 }, // Đợt 3: nút Attack ngay bên trái Jump (Nam chơi tay phải)
+    swap: { x: 586, y: 650, w: 108, h: 108 } }; // 12-16: nút Switch đổi vũ khí, ngay bên trái Attack
+  function ctrlAt(x, y) { for (const k of ['left', 'right', 'jump', 'attack', 'swap']) if (inRect(x, y, CTRL[k], k === 'swap' ? 3 : 6)) return k; return null; }
   // nút ◀ ▶ cuộn màn dài trong Build/Draw — ở 2 đầu thanh dưới (Nam chọn nút, không chọn bản đồ nhỏ / 2 ngón tay)
   // ▲ ▼ cuộn màn cao: nút tròn ở mép phải màn chơi, chỉ hiện khi còn cuộn được về phía đó (màn 1 tầng không có)
   const ARW = { scrollL: { x: 8, y: 652, w: 84, h: 104 }, scrollR: { x: 932, y: 652, w: 84, h: 104 },
     scrollU: { x: 950, y: BAR + 10, w: 64, h: 64 }, scrollD: { x: 950, y: LVB - 74, w: 64, h: 64 } };
-  function arrowOn(k) { return k === 'scrollU' ? camY > minCamY() + 0.5 : k === 'scrollD' ? camY < -0.5 : true; }
+  function arrowOn(k) { return zoomK() < 1 ? false : k === 'scrollU' ? camY > minCamY() + 0.5 : k === 'scrollD' ? camY < -0.5 : true; }
   function arrowAt(x, y) { for (const k in ARW) if (arrowOn(k) && inRect(x, y, ARW[k], 4)) return k; return null; }
   const ptrs = new Map();
   function syncHold() {
@@ -1731,23 +1931,24 @@
       ptrs.set(id, { role: role });
       if (role === 'jump') inp.jumpPressed = true;
       if (role === 'attack') attack();
+      if (role === 'swap') swapWeapon();
       syncHold(); return;
     }
     // trong màn chơi: toạ độ màn = chỗ chạm + camX; sx/sy giữ chỗ chạm trên màn hình để tự cuộn khi sát mép
     ptrs.set(id, { role: 'level', sx: x, sy: y });
-    if (mode === 'build') buildDown(id, x + camX, y + camY);
-    else if (mode === 'draw' && !stroke) { if (beginStroke(x + camX, y + camY)) ptrs.get(id).role = 'stroke'; }
+    if (mode === 'build') buildDown(id, scrX(x), scrY(y));
+    else if (mode === 'draw' && !stroke) { if (beginStroke(scrX(x), scrY(y))) ptrs.get(id).role = 'stroke'; }
   }
   function onMove(id, x, y) {
     const p = ptrs.get(id); if (!p) return;
     if (mode === 'play') { // trượt ngón cái giữa ◀ ▶ vẫn đổi hướng được
       const role = ctrlAt(x, y);
-      if (p.role !== 'jump' && p.role !== 'attack' && (role === 'left' || role === 'right' || role === null)) { p.role = role; syncHold(); }
+      if (p.role !== 'jump' && p.role !== 'attack' && p.role !== 'swap' && (role === 'left' || role === 'right' || role === null)) { p.role = role; syncHold(); }
       return;
     }
     p.sx = x; p.sy = y;
-    if (mode === 'build') buildMove(id, x + camX, y + camY);
-    else if (mode === 'draw' && p.role === 'stroke') extendStroke(x + camX, y + camY);
+    if (mode === 'build') buildMove(id, scrX(x), scrY(y));
+    else if (mode === 'draw' && p.role === 'stroke') extendStroke(scrX(x), scrY(y));
   }
   // mỗi khung (Build/Draw): giữ ◀ ▶ → cuộn; đang vẽ / kéo món mà ngón tay sát mép → màn tự cuộn, nét/món đi theo
   function scrollStep(dt) {
@@ -1790,6 +1991,7 @@
     if (k === 'ArrowRight' || k === 'd') { keys.right = true; syncHold(); e.preventDefault(); }
     if ((k === ' ' || k === 'ArrowUp' || k === 'w') && !e.repeat) { inp.jumpPressed = true; e.preventDefault(); }
     if (k === 'f' || k === 'x') { atkKey = true; if (!e.repeat) attack(); } // bàn phím: F hoặc X = Attack
+    if ((k === 'q' || k === 'c') && !e.repeat) swapWeapon(); // Q hoặc C = Switch
   });
   window.addEventListener('keyup', function(e) {
     const k = e.key;
@@ -1935,7 +2137,7 @@
     else if (o.t === 'water') drawWater(r.x, r.y, r.w, r.h, t);
     else if (o.t === 'spring') { const a = anim.get(o) || 0; drawSpring(r.x, r.y, a > 0 ? Math.sin(a / 0.35 * Math.PI) : 0); }
     else if (o.t === 'start') drawStart(r.x, r.y, t);
-    else if (KINDS[o.t].wp) { ctx.save(); ctx.translate(r.x + CELL / 2, r.y + CELL / 2); if (isPlay && weapon === o.t) ctx.globalAlpha = 0.35; drawWeaponIcon(o.t); ctx.restore(); }
+    else if (KINDS[o.t].wp) { if (isPlay && taken.has(o)) return; ctx.save(); ctx.translate(r.x + CELL / 2, r.y + CELL / 2); drawWeaponIcon(o.t); ctx.restore(); } // lượm rồi = biến mất (12-16)
   }
   function drawLevelScene(L, t, isPlay) {
     for (const o of L.objs) if (o.t === 'water') drawObj(o, t, isPlay);
@@ -2067,12 +2269,14 @@
       ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.strokeStyle = '#16a34a'; ctx.beginPath(); ctx.moveTo(cx - 8, 20); ctx.lineTo(cx + 8, 20); ctx.moveTo(cx, 12); ctx.lineTo(cx, 28); ctx.stroke();
       nameX = (resetRect().x + resetRect().w + T.x) / 2;
     }
-    if (mode === 'build' && level.cols < MAX_COLS) {
+    if (mode === 'build') { // [+ Map Expand] [− Map Smaller] cạnh nhau, chỗ cố định; nút nào hết dùng được thì mờ đi (12-16)
       text(lname, nameX, 33, tallOn ? 19 : 22, '#64748b');
-      button(628, 6, 190, 52, '#f8fafc', '#cbd5e1', makeLonger);
-      ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.strokeStyle = '#16a34a'; ctx.beginPath();
-      ctx.moveTo(636, 32); ctx.lineTo(660, 32); ctx.moveTo(648, 20); ctx.lineTo(648, 44); ctx.stroke();
-      text('Map Expand', 740, 33, 19, '#334155');
+      for (const q of [[LONG_UI, level.cols < MAX_COLS, makeLonger, 'Expand', '#16a34a'], [SHORT_UI, level.cols > COLS, makeShorter, 'Smaller', '#dc2626']]) {
+        const R = q[0], can = q[1], my = R.y + R.h / 2; ctx.save(); if (!can) ctx.globalAlpha = 0.4;
+        button(R.x, R.y, R.w, R.h, '#f8fafc', '#cbd5e1', can ? q[2] : null);
+        ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.strokeStyle = q[4]; ctx.beginPath(); ctx.moveTo(R.x + 9, my); ctx.lineTo(R.x + 25, my); if (q[2] === makeLonger) { ctx.moveTo(R.x + 17, my - 8); ctx.lineTo(R.x + 17, my + 8); } ctx.stroke();
+        text('Map', R.x + 64, my - 9, 17, '#334155'); text(q[3], R.x + 64, my + 11, 17, '#334155'); ctx.restore();
+      }
     } else text(lname, tallOn ? nameX : 586, 33, tallOn ? 19 : 22, '#64748b');
     // phải: baby đang chơi · chọn màn · loa
     button(840, 6, 56, 52, '#f8fafc', '#cbd5e1', function() { overlay = 'pick'; noise('click'); });
@@ -2110,8 +2314,29 @@
       ctx.save(); ctx.translate(cx, cy); ctx.scale(1.7, 1.7); if (!has) ctx.globalAlpha = 0.35; drawWeaponIcon(weapon || 'gun'); ctx.restore();
       text('Attack', cx, cy + 48, 18, has ? '#9a3412' : '#94a3b8');
     }
-    drawStar(462, 704, clock, 22);
-    text(got.size ? 'Got it!' : starLocked() ? 'Beat the boss!' : 'Get the star!', 494, 706, 28, '#334155', 'left');
+    { // nút Switch (12-16): đổi sang vũ khí kế trong túi — mờ khi túi có dưới 2 loại; hiện món SẼ đổi sang
+      const R = CTRL.swap, ks = bagKinds(), can = ks.length >= 2; let on = false; ptrs.forEach(p => { if (p.role === 'swap') on = true; });
+      rr(R.x, R.y, R.w, R.h, 26); ctx.fillStyle = !can ? '#eef2f6' : on ? '#bfdbfe' : '#eff6ff'; ctx.fill();
+      ctx.lineWidth = 4; ctx.strokeStyle = !can ? '#cbd5e1' : on ? '#1d4ed8' : '#60a5fa'; ctx.stroke();
+      const cx = R.x + R.w / 2, cy = R.y + R.h / 2 - 12, nx = can ? ks[(ks.indexOf(weapon) + 1) % ks.length] : 'sword';
+      ctx.save(); ctx.globalAlpha = can ? 1 : 0.35; ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.strokeStyle = '#2563eb';
+      ctx.beginPath(); ctx.arc(cx, cy, 30, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke(); ctx.beginPath(); ctx.arc(cx, cy, 30, Math.PI * 0.15, Math.PI * 0.85); ctx.stroke();
+      ctx.fillStyle = '#2563eb'; const ah = (a, s) => { const x = cx + Math.cos(a) * 30, y = cy + Math.sin(a) * 30; ctx.beginPath(); ctx.moveTo(x + 7 * s, y - 2); ctx.lineTo(x - 4 * s, y - 9); ctx.lineTo(x - 4 * s, y + 6); ctx.closePath(); ctx.fill(); };
+      ah(Math.PI * 1.85, 1); ah(Math.PI * 0.85, -1);
+      ctx.translate(cx, cy); ctx.scale(1.2, 1.2); drawWeaponIcon(nx); ctx.restore();
+      text('Switch', cx, cy + 48, 18, can ? '#1d4ed8' : '#94a3b8');
+    }
+    drawStar(350, 704, clock, 22);
+    text(got.size ? 'Got it!' : starLocked() ? (bossLeft() > 1 ? 'Beat ' + bossLeft() + ' bosses!' : 'Beat the boss!') : 'Get the star!', 380, 706, 26, '#334155', 'left');
+  }
+  const ZOOM_UI = { x: 10, y: BAR + 10, w: 64, h: 64 }; // nút kính lúp: góc trên trái màn chơi, chỉ hiện khi màn to hơn 1 khung hình
+  function drawZoomBtn() {
+    if (zoomFit() >= 1) return;
+    const R = ZOOM_UI, cx = R.x + R.w / 2, cy = R.y + R.h / 2;
+    button(R.x, R.y, R.w, R.h, zoomAll ? '#dbeafe' : 'rgba(248,250,252,0.95)', zoomAll ? '#3b82f6' : '#94a3b8', toggleZoom);
+    ctx.strokeStyle = zoomAll ? '#1d4ed8' : '#334155'; ctx.lineWidth = 5; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.arc(cx - 4, cy - 4, 15, 0, TAU); ctx.moveTo(cx + 8, cy + 8); ctx.lineTo(cx + 19, cy + 19); ctx.stroke();
+    ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(cx - 11, cy - 4); ctx.lineTo(cx + 3, cy - 4); if (zoomAll) { ctx.moveTo(cx - 4, cy - 11); ctx.lineTo(cx - 4, cy + 3); } ctx.stroke();
   }
   function drawVArrows() { // ▲ ▼ cuộn màn cao (Build/Draw): nút tròn trắng đục ở mép phải màn chơi, chỉ khi còn cuộn được
     for (const k of ['scrollU', 'scrollD']) {
@@ -2127,7 +2352,7 @@
   }
   function drawArrows() {
     for (const k of ['scrollL', 'scrollR']) {
-      const R = ARW[k], can = k === 'scrollL' ? camX > 0.5 : camX < maxCam() - 0.5;
+      const R = ARW[k], can = zoomK() < 1 ? false : k === 'scrollL' ? camX > 0.5 : camX < maxCam() - 0.5;
       let held = false; ptrs.forEach(p => { if (p.role === k) held = true; });
       rr(R.x, R.y, R.w, R.h, 22); ctx.fillStyle = held ? '#cbd5e1' : can ? '#f8fafc' : '#eef2f6'; ctx.fill();
       ctx.lineWidth = 3; ctx.strokeStyle = '#cbd5e1'; ctx.stroke();
@@ -2141,6 +2366,7 @@
   const KIND_LABEL = { block: 'Block', spike: 'Spikes', fire: 'Fire', water: 'Water', spring: 'Spring', wing: 'Wing', enemy: 'Enemy', star: 'Star', start: 'Start', gun: 'Fire gun', sword: 'Sword', rocks: 'Rocks', boss: 'Boss' };
   // thanh dưới Build: 9 món + Undo vừa 1 hàng giữa 2 nút ◀ ▶ (◀ hết ở x=92, ▶ bắt đầu ở x=932)
   const PAL_UI = { x0: 100, step: 73, w: 70, y: 652, h: 104, undoX: 832, undoW: 92 }; // Đợt 3: 10 ô (ô thứ 10 = More/Rules) → ô 74 → 70, Undo 102 → 92
+  const LONG_UI = { x: 628, y: 6, w: 100, h: 52 }, SHORT_UI = { x: 733, y: 6, w: 100, h: 52 }; // 12-16: Map Expand + Map Smaller
   const TALL_UI = { x: 566, y: 6, w: 56, h: 52 }; // nút ▲ nới màn lên cao, sát bên trái "Map Expand" (628)
   // thanh dưới: đồ nghề theo mode (Build: ◀ các món Undo ▶ · Draw: ◀ Undo Clear ▶ · Play: nút đi/nhảy)
   function drawBottomBar() {
@@ -2201,28 +2427,9 @@
   function drawSelection() {
     if (!sel) return;
     const r = rectOf(sel), k = KINDS[sel.t];
-    ctx.save(); ctx.setLineDash([7, 5]); ctx.lineWidth = 3; ctx.strokeStyle = '#2563eb';
+    ctx.save(); const zk = zoomK(); ctx.setLineDash([7 / zk, 5 / zk]); ctx.lineWidth = 3 / zk; ctx.strokeStyle = '#2563eb';
     rr(r.x - 3, r.y - 3, r.w + 6, r.h + 6, 6); ctx.stroke(); ctx.restore();
-    if (k.rot) { // ↻ xanh lá: vòng tròn hở + đầu mũi tên
-      const rp = rotPos(sel);
-      ctx.fillStyle = '#16a34a'; ctx.beginPath(); ctx.arc(rp.x, rp.y, 17, 0, TAU); ctx.fill();
-      ctx.lineWidth = 3; ctx.strokeStyle = '#fff'; ctx.stroke();
-      ctx.lineCap = 'round'; ctx.beginPath(); ctx.arc(rp.x, rp.y, 8, -Math.PI * 0.35, Math.PI * 1.25); ctx.stroke();
-      const ea = -Math.PI * 0.35, ex = rp.x + Math.cos(ea) * 8, ey = rp.y + Math.sin(ea) * 8;
-      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(ex + 5, ey - 1); ctx.lineTo(ex - 3, ey - 6); ctx.lineTo(ex - 1, ey + 4); ctx.closePath(); ctx.fill();
-    }
-    if (canRW(sel) || canRH(sel)) {
-      const hp = handlePos(sel);
-      ctx.fillStyle = '#2563eb'; ctx.beginPath(); ctx.arc(hp.x, hp.y, 15, 0, TAU); ctx.fill();
-      ctx.lineWidth = 3; ctx.strokeStyle = '#fff'; ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(hp.x - 6, hp.y + 1); ctx.lineTo(hp.x + 6, hp.y + 1); ctx.moveTo(hp.x + 1, hp.y - 6); ctx.lineTo(hp.x + 1, hp.y + 6); ctx.stroke();
-    }
-    if (canDelete(sel)) {
-      const dp = delPos(sel);
-      ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.arc(dp.x, dp.y, 15, 0, TAU); ctx.fill();
-      ctx.lineWidth = 3; ctx.strokeStyle = '#fff'; ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(dp.x - 5, dp.y - 5); ctx.lineTo(dp.x + 5, dp.y + 5); ctx.moveTo(dp.x + 5, dp.y - 5); ctx.lineTo(dp.x - 5, dp.y + 5); ctx.stroke();
-    }
+    // 12-16: nút xoá / xoay / đổi cỡ không còn nằm sát món — xem drawSelBar (hàng nút to giữa phía trên)
   }
   function drawBackground(t) {
     const g = ctx.createLinearGradient(0, BAR, 0, LVB); g.addColorStop(0, '#9adbe3'); g.addColorStop(1, '#70c5ce');
@@ -2236,8 +2443,9 @@
   }
   function drawGrid() { // chỉ vẽ chấm lưới ở phần đang xem
     ctx.fillStyle = 'rgba(255,255,255,0.45)';
-    const g0 = Math.max(1, Math.floor(camX / CELL)), g1 = Math.min(level.cols - 1, Math.ceil((camX + WW) / CELL));
-    const r0 = Math.max(topRow() + 1, Math.floor(camY / CELL)), r1 = Math.min(ROWS - 1, Math.ceil(camY / CELL) + ROWS);
+    const g0 = Math.max(1, Math.floor(camX / CELL)), g1 = Math.min(level.cols - 1, Math.ceil((camX + WW / zoomK()) / CELL));
+    const r0 = Math.max(topRow() + 1, Math.floor(camY / CELL)), r1 = Math.min(ROWS - 1, Math.ceil((camY + (LVB - BAR) / zoomK()) / CELL));
+    if (zoomK() < 0.45) return; // nhìn xa quá thì chấm lưới dày đặc → bỏ
     for (let gy = r0; gy <= r1; gy++) for (let gx = g0; gx <= g1; gx++) ctx.fillRect(gx * CELL - 1.5, BAR + gy * CELL - 1.5, 3, 3);
   }
   function drawParticles(dt) {
@@ -2278,7 +2486,7 @@
     }
   }
   function bossCardRect(i) { // thẻ thứ i trong bảng chọn boss: tối đa 5 thẻ 1 hàng, canh giữa
-    const n = BOSS_KINDS.length, per = Math.min(5, n), cw = 140, gap = 16, x0 = WW / 2 - (per * cw + (per - 1) * gap) / 2;
+    const n = BOSS_KINDS.length, per = Math.min(6, n), cw = 122, gap = 9, x0 = WW / 2 - (per * cw + (per - 1) * gap) / 2;
     return { x: x0 + (i % per) * (cw + gap), y: 214 + Math.floor(i / per) * 186, w: cw, h: 170 };
   }
   function drawBossPick() { // Đợt 4: bảng chọn boss (giống bảng chọn baby) — chạm 1 con → cầm món Boss của con đó → chạm màn để đặt
@@ -2291,7 +2499,7 @@
         bossPick = id; tool = 'boss'; overlay = null; noise('click'); showHint('Tap the level to put the ' + BOSS_NAME[id] + ' down');
       }, 1);
       ctx.save(); ctx.translate(x + cw / 2, y + 72 + Math.sin(clock * 2 + i) * 3); ctx.scale(0.62, 0.62); drawBoss2D({ kind: id, state: 'fight', phase: 'hover', hp: 0, hurtT: 0 }, clock, true); ctx.restore();
-      text(BOSS_NAME[id], x + cw / 2, y + 148, 17, '#334155');
+      text(BOSS_NAME[id], x + cw / 2, y + 148, 16, '#334155');
     }
   }
   const CARD = { x0: 150, y0: 142, w: 225, h: 170, gx: 24, gy: 12, ps: 0.2 };
@@ -2386,7 +2594,7 @@
   function drop3D(why) { W3 = null; w3Pending = null; w3Why = why; glc.style.display = 'none'; }
   function boot3D() {
     const list = ['lib/three.min.js', 'lib/pp/CopyShader.js', 'lib/pp/LuminosityHighPassShader.js', 'lib/pp/EffectComposer.js', 'lib/pp/RenderPass.js', 'lib/pp/ShaderPass.js',
-      'lib/pp/UnrealBloomPass.js', 'lib/pp/BufferGeometryUtils.js', 'lib/GLTFLoader.js', 'trees/pines_tex.js', 'gfx.js', 'boss.js', 'boss_rock.js', 'boss_dino.js', 'boss_whale.js', 'boss_robot.js', 'boss_bee.js', 'boss_owl.js', 'boss_ice.js', 'boss_dragon.js', 'boss_octo.js', 'world.js'].concat(CHARS.map(ch => 'glb/' + ch.id + '_glb.js'));
+      'lib/pp/UnrealBloomPass.js', 'lib/pp/BufferGeometryUtils.js', 'lib/GLTFLoader.js', 'trees/pines_tex.js', 'gfx.js', 'boss.js', 'boss_rock.js', 'boss_dino.js', 'boss_whale.js', 'boss_robot.js', 'boss_bee.js', 'boss_owl.js', 'boss_ice.js', 'boss_dragon.js', 'boss_octo.js', 'boss_kong_face.js', 'boss_kong.js', 'world.js'].concat(CHARS.map(ch => 'glb/' + ch.id + '_glb.js'));
     let left = list.length, bad = false;
     for (const f of list) {
       const el = document.createElement('script'); el.src = 'starfinder3d/' + f; el.async = false; // async = false: tải song song nhưng chạy đúng thứ tự
@@ -2406,8 +2614,8 @@
     if (w3Pending && w3Pending.isReady() && !stroke && !drag) { W3 = w3Pending; w3Pending = null; w3Dirty = true; w3Why = 'on'; glc.style.display = 'block'; placeGL(); }
     if (!W3) return;
     if (w3Dirty) { W3.syncLevel(level, stroke); w3Dirty = false; }
-    W3.frame({ dt: dt, raw: rawDt, clock: clock, mode: mode, camX: camX, camY: camY, rows: level.rows || ROWS, cols: level.cols, hero: hero, enemies: enemies, got: got, gotWing: gotWing, anim: anim, groundBelow: groundBelow,
-      fight: { weapon: weapon, shots: shots, slashT: slashT, slashDir: slashDir, boss: boss, bolts: bolts, storm: storm, wind: wind, locked: starLocked(), autoRock: autoRock, rage: rage, drops: drops, loot: loot, honey: honey, dusk: dusk } });
+    W3.frame({ dt: dt, raw: rawDt, clock: clock, mode: mode, zoom: zoomK(), camX: camX, camY: camY, rows: level.rows || ROWS, cols: level.cols, hero: hero, enemies: enemies, got: got, gotWing: gotWing, anim: anim, groundBelow: groundBelow,
+      fight: { weapon: weapon, taken: taken, shots: shots, slashT: slashT, slashDir: slashDir, boss: boss, bosses: bosses, bolts: bolts, storm: storm, wind: wind, locked: starLocked(), autoRock: autoRock, rage: rage, drops: drops, loot: loot, honey: honey, dusk: dusk } });
   }
   function drawStrokeNow() { // nét ĐANG vẽ dở: vẫn vẽ 2D (rẻ, khớp từng điểm ảnh); buông tay thì thành dải 3D
     if (!stroke || stroke.length < 4) return;
@@ -2457,7 +2665,7 @@
     ctx.save(); ctx.beginPath(); ctx.rect(0, 0, WW, WH); ctx.clip();
     ctx.save(); ctx.beginPath(); ctx.rect(0, 0, WW, LVB); ctx.clip(); // màn chơi: không vẽ lấn xuống thanh dưới
     if (!on3) drawBackground(clock);  // trời + mây đứng yên
-    ctx.save(); ctx.translate(-camX, -camY); // mọi thứ trong màn dài / màn cao trôi theo camX, camY
+    const zk = zoomK(); ctx.save(); ctx.translate(0, BAR); ctx.scale(zk, zk); ctx.translate(-camX, -BAR - camY); // mọi thứ trong màn dài / màn cao trôi theo camX, camY
     if (mode === 'build' && (!on3 || W3.isFlat())) drawGrid(); // 3D: đợi máy quay về góc nhìn thẳng rồi mới hiện lưới (lúc đang lia thì lưới lệch hình)
     if (on3) { particles.length = 0; drawStrokeNow(); }
     else {
@@ -2467,21 +2675,28 @@
       drawHero();
       drawParticles(dt);
     }
+    if (zk < 1) { // nhìn xa màn cao: phần ngoài hai mép màn tối đi để Bon thấy màn tới đâu là hết
+      ctx.fillStyle = 'rgba(15,23,42,0.45)'; const vx1 = camX + WW / zk, vy = BAR + camY, vh = (LVB - BAR) / zk;
+      if (camX < 0) ctx.fillRect(camX, vy, -camX, vh);
+      if (vx1 > levelW()) ctx.fillRect(levelW(), vy, vx1 - levelW(), vh);
+      if (vy < levelTop()) ctx.fillRect(Math.max(0, camX), vy, Math.min(levelW(), vx1) - Math.max(0, camX), levelTop() - vy);
+    }
     if (mode === 'build') drawSelection();
     if (mode === 'draw') {
       // noDraw đang chớp đỏ (vừa vẽ đụng)
       anim.forEach(function(v, z) { if (z && z.r) { ctx.fillStyle = 'rgba(239,68,68,' + (0.35 * v / 0.5) + ')'; rr(z.r.x - 4, z.r.y - 4, z.r.w + 8, z.r.h + 8, 8); ctx.fill(); } });
     }
     ctx.restore();
-    if (mode !== 'play' && !overlay) drawVArrows();
+    if (mode !== 'play' && !overlay) { drawVArrows(); drawZoomBtn(); }
     ctx.restore();
     drawBottomBar();
+    const selOn = selButtons().length > 0; if (selOn) drawSelBar();
     if (hintT > 0 && !overlay) {
       ctx.globalAlpha = Math.min(1, hintT);
       ctx.font = '700 22px -apple-system, "Segoe UI", sans-serif';
-      const tw = ctx.measureText(hintText).width + 36;
-      rr(WW / 2 - tw / 2, BAR + 12, tw, 44, 22); ctx.fillStyle = 'rgba(255,255,255,0.92)'; ctx.fill();
-      text(hintText, WW / 2, BAR + 35, 22, '#334155', 'center', '700');
+      const tw = ctx.measureText(hintText).width + 36, hy = selOn ? SELBAR.y + SELBAR.h + 8 : BAR + 12; // hàng nút đang hiện → chữ nhắc nằm ngay dưới
+      rr(WW / 2 - tw / 2, hy, tw, 44, 22); ctx.fillStyle = 'rgba(255,255,255,0.92)'; ctx.fill();
+      text(hintText, WW / 2, hy + 23, 22, '#334155', 'center', '700');
       ctx.globalAlpha = 1;
     }
     if (flash) {
@@ -2515,16 +2730,18 @@
       get: function() { return { mode: mode, overlay: overlay, slot: save.cur, char: hero.id, tool: tool, sel: sel ? clone(sel) : null,
         hero: { x: hero.x, y: hero.y, vx: hero.vx, vy: hero.vy, grounded: hero.grounded, ouchT: hero.ouchT, face: hero.face,
                 hasWing: hero.hasWing, airJump: hero.airJump, hurtT: hero.hurtT, swim: hero.swim },
-        got: got.size, total: starObjs.length, won: won, ouches: ouches, camX: camX, camY: camY, rows: level.rows, cols: level.cols, maxCam: maxCam(),
+        got: got.size, total: starObjs.length, won: won, ouches: ouches, zoom: zoomK(), camX: camX, camY: camY, rows: level.rows, cols: level.cols, maxCam: maxCam(),
         lines: level.lines.length, objs: level.objs.length, undo: undoStack.length, hint: hintText, home: HOME,
         bumps: bumps, wingsGot: gotWing.size, praise: praiseText,
         enemies: enemies.map(e => ({ x: e.x, y: e.y, dir: e.dir, n: e.n, rc: e.rc, id: e.id, gone: e.gone, grounded: e.grounded, walk: e.walk, swim: e.swim })) }; },
-      ui: function() { return { pal: PALETTE.slice(), palUI: Object.assign({}, PAL_UI), reset: resetRect(), tall: Object.assign({}, TALL_UI), arw: JSON.parse(JSON.stringify(ARW)) }; },
+      ui: function() { return { pal: PALETTE.slice(), palUI: Object.assign({}, PAL_UI), reset: resetRect(), tall: Object.assign({}, TALL_UI), longer: Object.assign({}, LONG_UI), shorter: Object.assign({}, SHORT_UI), zoom: Object.assign({}, ZOOM_UI), arw: JSON.parse(JSON.stringify(ARW)) }; },
       setCamY: setCamY, taller: makeTaller,
       level: function() { return clone(level); },
       setLevel: function(L) { normLevel(L); save.slots[save.cur] = L; level = L; persist(); setMode(mode); },
+      respawn: function() { respawn(); }, // về Start như lúc chạm gai (12-16: thử túi vũ khí còn giữ)
+      selButtons: function() { return selButtons().map(b => ({ id: b.id, x: b.x, y: b.y, w: b.w, h: b.h })); }, // 12-16: hàng nút Build giữa trên
       setCam: setCam, longer: makeLonger,
-      toScreenWorld: function(x, y) { const b = c.getBoundingClientRect(); return [b.left + OX + (x - camX) * SC, b.top + OY + (y - camY) * SC]; },
+      toScreenWorld: function(x, y) { const b = c.getBoundingClientRect(); const z = zoomK(); return [b.left + OX + (x - camX) * z * SC, b.top + OY + (BAR + (y - BAR - camY) * z) * SC]; },
       setMode: setMode, loadSlot: loadSlot, setChar: setChar,
       stroke: function(pts) { // vẽ y như ngón tay: begin → extend từng điểm → end
         if (mode !== 'draw') setMode('draw');
@@ -2558,10 +2775,12 @@
       w3boxes: function(t) { return W3 ? W3.boxes(t) : null; },
       rotate: function() { if (sel) rotateObj(sel); },
       // Đợt 3: trạng thái đánh nhau (bản chép để đọc) · bấm Attack · giữ Attack · đổi luật của màn · trang thanh món
-      fight: function() { return { weapon: weapon, shots: shots.length, boss: boss ? clone(boss) : null, bolts: bolts.map(L => ({ x: L.x, y: L.y, phase: L.phase })), storm: storm, dusk: dusk, rage: rage, locked: starLocked(),
+      fight: function() { return { weapon: weapon, bag: bag.slice(), taken: taken.size, kinds: bagKinds(), shots: shots.length, boss: boss ? clone(boss) : null, bolts: bolts.map(L => ({ x: L.x, y: L.y, phase: L.phase })), storm: storm, dusk: dusk, rage: rage, locked: starLocked(),
         wind: clone(wind), n: clone(fightN), autoRock: autoRock ? clone(autoRock) : null, items: weaponList.map(o => ({ t: o.t, x: o.x, y: o.y })), palPage: palPage, slots: NSLOT, bossSlot: BOSS_SLOT, ctrl: clone(CTRL), slashT: slashT }; },
       attack: attack, holdAttack: function(on) { atkKey = !!on; },
       rules: function(bossOn, hitMode) { if (bossOn) level.bossStar = true; else delete level.bossStar; if (hitMode === 'bounce') level.hitMode = 'bounce'; else delete level.hitMode; afterEdit(); },
+      bosses: function() { return clone(bosses); }, setBossN: function(i, o) { Object.assign(bosses[i], o); }, // 12-16: nhiều boss
+      giveRocks: function(n) { for (let i = 0; i < n; i++) bag.push('rocks'); weapon = 'rocks'; }, // test: nạp sẵn n viên đá vào túi (12-16: mỗi đống chỉ 1 viên)
       setBoss: function(o) { Object.assign(boss, o); }, // test: đưa boss vào đúng tình huống cần kiểm (vd. còn 1 tim)
       shotsXY: function() { return shots.map(s => ({ x: s.x, y: s.y, k: s.k })); }, // test: vị trí từng viên đá / cục lửa đang bay
       // Đợt 4: loại boss · con đang chọn trong bảng · đá rơi / đá nhặt
@@ -2574,6 +2793,7 @@
   if (!save.picked && !TEST) overlay = 'pick';
   requestAnimationFrame(frame);
   if (!NO3D) boot3D(); // game chạy ngay kiểu 2D; hình 3D tải xong thì tự bật
+  else { const el = document.createElement('script'); el.src = 'starfinder3d/boss_kong_face.js'; document.body.appendChild(el); } // chỉ 2D: vẫn nạp tranh Gorilla King (3D thì boot3D đã nạp)
 })();
 </script>
 </body>

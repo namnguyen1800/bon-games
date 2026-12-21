@@ -732,8 +732,9 @@ window.StarWorld = (function () {
       return function () {
         const grp = new THREE.Group(), inner = weaponMesh(t), gl = G.glow(G.hdr(t === 'gun' ? 0xffb060 : 0xfff0c0, 1.0), 2.4, 0.35);
         grp.add(inner); grp.add(gl);
-        const node = { group: grp }; node.update = function (st) { // đang cầm món này → món trên màn thu nhỏ, mờ quầng (vẫn nằm đó để đổi lại)
-          const held = st.mode === 'play' && st.fight && st.fight.weapon === t;
+        const node = { group: grp }; node.update = function (st) { // 12-16: lượm rồi = biến mất (vào túi), Play lại từ Build thì hiện lại
+          grp.visible = !(st.mode === 'play' && st.fight && st.fight.taken && st.fight.taken.has(node.obj));
+          const held = false;
           const y = -0.5 + (t === 'rocks' ? -0.12 : 0.08 + Math.sin(st.clock * 3 + node.gx * 1.6) * 0.1);
           inner.position.set(0.5, y, 0); inner.scale.setScalar(held ? 0.6 : 1); gl.position.set(0.5, y, -0.2); gl.material.opacity = held ? 0.08 : 0.35;
           if (t !== 'rocks') inner.rotation.y = Math.sin(st.clock * 1.4 + node.gx) * 0.5;
@@ -1431,6 +1432,8 @@ window.StarWorld = (function () {
         case 'enemy_poof': burst(psPuff, ex, ey, 10, ['#ffffff', '#e2e8f0'], 2.5, { size: 0.9, life: 0.6, grow: 1.6, a: 0.7 }); burst(psSpark, ex, ey, 14, '#ffe58a', 5, { size: 0.5, life: 0.5 }); shake(0.1, 0.1); break;
         case 'hit_boss': burst(psSpark, ex, ey, 30, SPARK.concat(['#c084fc']), 8.5, { size: 0.6, life: 0.7, grav: 5 }); shake(0.14, 0.16); flashK = Math.max(flashK, 0.25); if (bossA) bossA.crownV += 6; break;
         case 'boss_intro': shake(1.6, 0.09); break;
+        case 'kong_leap': burst(psPuff, ex, ey + 0.15, 10, ['#d6cdbd', '#b8ad9a'], 2.6, { size: 0.9, life: 0.6, grow: 1.5, a: 0.5, up: 0.5 }); break;
+        case 'kong_land': shake(0.5, 0.32); burst(psPuff, ex, ey + 0.15, 22, ['#d6cdbd', '#b8ad9a', '#fff1d6'], 5.2, { size: 1.0, life: 0.7, grow: 1.7, a: 0.55, up: 0.5 }); burst(psNorm, ex, ey + 0.2, 14, '#9a7f60', 5.5, { size: 0.24, life: 0.55, grav: 12, up: 3 }); break;
         case 'boss_fight': shake(0.4, 0.26); if (curKind === 'thunder') flashK = 1; break;
         // Đợt 4 — Khủng Long Lốc Xoáy
         case 'dino_windup': burst(psPuff, ex, ey + 0.1, 5, '#e7efd2', 1.4, { size: 0.6, life: 0.5, grow: 1.3, a: 0.4 }); break;
@@ -1459,13 +1462,91 @@ window.StarWorld = (function () {
           burst(psSpark, ex, ey + 0.1, 26, SPARK, 7, { size: 0.55, life: 0.5, grav: 8, up: 3 }); burst(psPuff, ex, ey + 0.2, 6, '#6b7280', 1.5, { size: 0.9, life: 0.8, grow: 1.5, a: 0.5, up: 1 }); break;
       }
     }
+    // ---- 12-20: GORILLA KING — đi lắc lư chống tay → đấm ngực (vòng sáng báo chỗ đáp) → nhảy vòng cung tới đó, dậm đất → ngồi thở (lúc đánh được) → mừng ----
+    let kongA = null, kongN = null;
+    function drawKong(B, F, st, dt, clock) { // 12-20: tranh nguyên con (boss_kong.js) — đổi dáng theo kongPose của draw_run.html, thêm nhún / lắc / ép giãn cho sống động
+      const bo = kongA;
+      if (!B) { bo.root.visible = false; bo.shadow.visible = false; if (kongN) kongN.g.visible = false; return; }
+      const R = bo.R, face = window.SF_KONG_POSE ? window.SF_KONG_POSE(B, clock) : 'walk1', fight = B.state === 'fight', ph = fight ? B.phase : '';
+      if (face !== bo.face) { bo.face = face; bo.setPose(face); }
+      bo.root.visible = true;
+      const walking = ph === 'walk', chest = ph === 'chest', leap = ph === 'leap', step = Math.sin(clock * 6.5);
+      const ez = function (k, to, v) { bo[k] = (bo[k] || 0) + (to - (bo[k] || 0)) * Math.min(1, dt * v); return bo[k]; };
+      ez('sit', B.state === 'sleep' || ph === 'rest' ? 1 : 0, 9); ez('chK', chest ? 1 : 0, 12); ez('upK', leap ? 1 : 0, 14);   // test đọc 3 số này (fightInfo().kong)
+      let y = Y(B.y), rz = 0; const br = Math.sin(clock * (face === 'sleep' ? 1.4 : face === 'rest' ? 5 : 2.4));
+      if (B.state === 'happy') y += Math.abs(Math.sin(clock * 5)) * 0.6;
+      if (B.state === 'intro') y += B.t < 0.55 ? Math.sin(Math.min(1, B.t / 0.3) * Math.PI) * 0.7 : 0;
+      bo.root.position.set(X(B.x), y, 0);
+      let sx = 1 + br * 0.015, sy = 1 - br * 0.02;   // thở
+      if (walking) { rz = step * 0.06; y += Math.abs(step) * 0.05 * R; }
+      if (chest) { sy += 0.03 * Math.sin(clock * 26); }
+      if (leap) { const k = clamp(1 - B.pt / 0.75, 0, 1); sy = k < 0.8 ? 1.08 : 0.94; sx = k < 0.8 ? 0.95 : 1.06; rz = -Math.sign(B.lpX - B.x0 || 1) * 0.12 * Math.cos(Math.PI * k); }
+      if (face === 'hurt' && B.hurtT > 0) { const k = B.hurtT / 0.45; sx = 1 - k * 0.08; sy = 1 + k * 0.06; rz += Math.sin(clock * 50) * 0.05 * k; }
+      if (face === 'happy1' || face === 'happy2') rz = Math.sin(clock * 7) * 0.06;
+      if (face === 'rest') rz = Math.sin(clock * 3) * 0.04;
+      bo.wob.position.y = y - bo.root.position.y;
+      bo.spr.scale.set(bo.W * sx, bo.H * sy, 1); bo.mat.rotation = rz;   // xoay quanh chân (center của Sprite = chân)
+      const hu = B.hurtT > 0 ? B.hurtT / 0.45 : 0, rage = !hu && fight && B.hp <= 2 ? 0.06 + 0.04 * Math.sin(clock * 9) : 0;
+      bo.mat.color.setRGB(1 + hu * 0.6 + rage, 1 + hu * 0.6 - rage * 0.5, 1 + hu * 0.6 - rage * 0.5);   // trắng loé khi trúng đòn · hơi đỏ khi còn ≤ 2 tim
+      // bóng dưới chân: nằm trên đất, lúc nhảy thì trượt dần từ chỗ cất cánh tới chỗ đáp và nhạt đi
+      const kL = leap ? clamp(1 - B.pt / 0.75, 0, 1) : 0, gy = leap ? Y(B.y0) - R + (Y(B.lpY) - Y(B.y0) + R) * kL : Y(B.y) - R, air = leap ? Math.sin(Math.PI * kL) : 0;
+      bo.shadow.visible = true; bo.shadow.position.set(X(B.x), gy + 0.03, 0.3); bo.shadow.scale.set(R * (2.0 - 0.6 * air), R * 0.9 * (1 - 0.4 * air), 1); bo.shadow.material.opacity = 0.45 * (1 - 0.6 * air);
+      for (let i = 0; i < 3; i++) { const z = bo.zs[i], t = (clock * 0.45 + i / 3) % 1; z.visible = face === 'sleep'; z.position.set(R * (0.9 + t * 1.0), R * (0.4 + t * 1.2), R * 0.8); const s = (0.5 + t * 0.7) * R * 0.45; z.scale.set(s, s, 1); z.material.opacity = Math.sin(t * Math.PI); }
+      // vòng sáng báo chỗ đáp (hiện từ lúc đấm ngực tới khi đáp)
+      const on = chest || leap;
+      if (on && !kongN) {
+        kongN = { g: new THREE.Group() };
+        const mk = function (geo, col, op, blend) { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: op, depthWrite: false, blending: blend || THREE.NormalBlending, side: THREE.DoubleSide })); m.material.userData.own = true; m.material.name = 'kongWarn'; kongN.g.add(m); return m; };
+        kongN.disc = mk(W_GEO.disc, 0x7c2d12, 0.4); kongN.disc.material.map = TEX.soft;
+        kongN.r1 = mk(W_GEO.ring, G.hdr(0xffb347, 1.8), 0.8, THREE.AdditiveBlending); kongN.r2 = mk(W_GEO.ring, G.hdr(0xfff0a0, 1.5), 0.7, THREE.AdditiveBlending);
+        kongN.g.renderOrder = 4; FX3.add(kongN.g);
+      }
+      if (kongN) { kongN.g.visible = on;
+        if (on) { const kk = chest ? clamp(1 - B.pt / 1.1, 0, 1) : 1, pulse = 0.5 + 0.5 * Math.sin(clock * 22 * (0.5 + kk));
+          kongN.g.position.set(X(B.lpX), Y(B.lpY) + 0.09, 0.2); kongN.disc.scale.setScalar(1.6 + 0.9 * kk); kongN.disc.material.opacity = 0.25 + 0.4 * kk;
+          kongN.r1.scale.setScalar(3.0 - 0.7 * kk); kongN.r1.material.opacity = (0.35 + 0.6 * pulse) * (0.35 + 0.65 * kk); kongN.r2.scale.setScalar(0.8 + 1.2 * ((clock * 1.4) % 1)); kongN.r2.material.opacity = 0.6 * (1 - (clock * 1.4) % 1); } }
+      if (chest && Math.random() < dt * 16) psPuff.add({ x: X(B.x) + (Math.random() - 0.5) * R, y: y + R * 0.1, z: R * 0.9, vx: (Math.random() - 0.5) * 2, vy: 1, vz: 0, col: '#fff1d6', size: 0.5, life: 0.35, grow: 1.8, a: 0.4, drag: 1 });
+      if (walking && Math.abs(step) > 0.97 && Math.random() < 0.5) psPuff.add({ x: X(B.x) + (Math.random() - 0.5) * R, y: y - R * 0.95, z: 0.4, vx: (Math.random() - 0.5), vy: 0.6, vz: 0, col: '#d6cdbd', size: 0.7, life: 0.5, grow: 1.4, a: 0.4, drag: 1 });
+      if (face === 'rest' && Math.random() < dt * 9) { const a = clock * 4 + Math.random() * 6.28; psSpark.add({ x: X(B.x) + Math.cos(a) * R * 0.8, y: y + R * 1.35, z: R * 0.8 + Math.sin(a) * 0.4, vx: -Math.sin(a) * 1.5, vy: 0.4, vz: 0, col: '#fff3a0', size: 0.4, life: 0.5, spin: 3 }); }
+      if ((face === 'happy1' || face === 'happy2') && Math.random() < dt * 14) psSpark.add({ x: X(B.x) + (Math.random() - 0.5) * R * 3, y: y + (Math.random() - 0.2) * R * 1.6, z: R * 0.9, vx: (Math.random() - 0.5) * 2, vy: 1 + Math.random() * 2, vz: 0, col: SPARK[Math.floor(Math.random() * 3)], size: 0.45, life: 0.7, spin: 2 });
+    }
+    // 12-20: 1 màn tối đa 3 boss. Mỗi hàm drawXxx ở trên dùng các biến "bộ hình của loại đó" (rockA, swirlN…) → mỗi CHỖ boss (0, 1, 2) giữ 1 bộ biến riêng, tới lượt con nào thì nạp bộ đó.
+    const bossSlots = [{}, {}, {}]; let slotOn = 0;
+    function slotSave(i) { const s = bossSlots[i]; s.bossA = bossA; s.rockA = rockA; s.dinoA = dinoA; s.swirlN = swirlN; s.whaleA = whaleA; s.gustG = gustG; s.robotA = robotA; s.fieldN = fieldN; s.beeA = beeA; s.beeKit = beeKit; s.swarmG = swarmG; s.pathG = pathG; s.owlA = owlA; s.owlLine = owlLine; s.iceA = iceA; s.iceKit = iceKit; s.laneG = laneG; s.ballM = ballM; s.dragonA = dragonA; s.stripN = stripN; s.octoA = octoA; s.ringO = ringO; s.kongA = kongA; s.kongN = kongN; s.curA = curA; s.curKind = curKind; }
+    function slotLoad(i) { const s = bossSlots[i]; bossA = s.bossA || null; rockA = s.rockA || null; dinoA = s.dinoA || null; swirlN = s.swirlN || null; whaleA = s.whaleA || null; gustG = s.gustG || null; robotA = s.robotA || null; fieldN = s.fieldN || null; beeA = s.beeA || null; beeKit = s.beeKit || null; swarmG = s.swarmG || null; pathG = s.pathG || null; owlA = s.owlA || null; owlLine = s.owlLine || null; iceA = s.iceA || null; iceKit = s.iceKit || null; laneG = s.laneG || null; ballM = s.ballM || null; dragonA = s.dragonA || null; stripN = s.stripN || null; octoA = s.octoA || null; ringO = s.ringO || null; kongA = s.kongA || null; kongN = s.kongN || null; curA = s.curA || null; curKind = s.curKind || null; slotOn = i; }
+    function drawBossSlot(B, F, st, dt, clock) { // mỗi loại boss 1 bộ hình, dựng lần đầu khi màn cần tới
+      const bk = B ? (B.kind || 'thunder') : null; curKind = bk;
+      if (bk === 'thunder' && !bossA && bossKit) { bossA = bossKit.build(); bossA.body.material.name = 'boss'; }
+      if (bk === 'rock' && !rockA && bossKit && window.SFBossRock) rockA = window.SFBossRock.create({ G: G, scene: scene, R: BR, kit: bossKit }).build();
+      if (bossA) drawBoss(bk === 'thunder' ? B : null, F, st, dt, clock);
+      if (rockA) drawRock(bk === 'rock' ? B : null, F, st, dt, clock);
+      if (bk === 'dino' && !dinoA && bossKit && window.SFBossDino) dinoA = window.SFBossDino.create({ G: G, scene: scene, R: BR, kit: bossKit }).build();
+      if (dinoA) drawDino(bk === 'dino' ? B : null, F, st, dt, clock);
+      if (bk === 'whale' && !whaleA && bossKit && window.SFBossWhale) whaleA = window.SFBossWhale.create({ G: G, scene: scene, R: BR, kit: bossKit }).build();
+      if (whaleA) drawWhale(bk === 'whale' ? B : null, F, st, dt, clock);
+      if (bk === 'robot' && !robotA && bossKit && window.SFBossRobot) robotA = window.SFBossRobot.create({ G: G, scene: scene, R: BR, kit: bossKit }).build();
+      if (robotA) drawRobot(bk === 'robot' ? B : null, F, st, dt, clock);
+      if (bk === 'bee' && !beeA && bossKit && window.SFBossBee) { beeKit = window.SFBossBee.create({ G: G, scene: scene, R: BR, kit: bossKit }); beeA = beeKit.build(); }
+      if (beeA) drawBee(bk === 'bee' ? B : null, F, st, dt, clock);
+      if (bk === 'owl' && !owlA && bossKit && window.SFBossOwl) owlA = window.SFBossOwl.create({ G: G, scene: scene, R: BR, kit: bossKit }).build();
+      if (owlA) drawOwl(bk === 'owl' ? B : null, F, st, dt, clock);
+      if (bk === 'ice' && !iceA && bossKit && window.SFBossIce) { iceKit = window.SFBossIce.create({ G: G, scene: scene, R: BR, kit: bossKit }); iceA = iceKit.build(); }
+      if (iceA) drawIce(bk === 'ice' ? B : null, F, st, dt, clock);
+      if (bk === 'dragon' && !dragonA && bossKit && window.SFBossDragon) dragonA = window.SFBossDragon.create({ G: G, scene: scene, R: BR, kit: bossKit }).build();
+      if (dragonA) drawDragon(bk === 'dragon' ? B : null, F, st, dt, clock);
+      if (bk === 'octo' && !octoA && bossKit && window.SFBossOcto) octoA = window.SFBossOcto.create({ G: G, scene: scene, R: BR, kit: bossKit }).build();
+      if (octoA) drawOcto(bk === 'octo' ? B : null, F, st, dt, clock);
+      if (bk === 'kong' && !kongA && bossKit && window.SFBossKong) kongA = window.SFBossKong.create({ G: G, scene: scene, R: BR, kit: bossKit }).build();
+      if (kongA) drawKong(bk === 'kong' ? B : null, F, st, dt, clock);
+      curA = bk === 'kong' ? kongA : bk === 'thunder' ? bossA : bk === 'rock' ? rockA : bk === 'dino' ? dinoA : bk === 'whale' ? whaleA : bk === 'robot' ? robotA : bk === 'bee' ? beeA : bk === 'owl' ? owlA : bk === 'ice' ? iceA : bk === 'dragon' ? dragonA : bk === 'octo' ? octoA : null;
+    }
     function fightFrame(st, dt, clock) {
       const F = st.fight; if (!F) return;
       if (!heldG && !(F.weapon || F.shots.length || F.locked || F.autoRock || F.boss)) return;
       if (!heldG) fightInit();
       const play = st.mode === 'play', hb = st.hero;
       // đống đá tự có cạnh Start (màn có boss mà Bon chưa đặt vũ khí)
-      if (F.autoRock) { if (!autoRockN) { autoRockN = BUILDERS.rocks(); LG.add(autoRockN.group); } autoRockN.group.visible = true; autoRockN.gx = F.autoRock.x; autoRockN.group.position.set(F.autoRock.x, ROWS - F.autoRock.y, 0); autoRockN.update(st); }
+      if (F.autoRock) { if (!autoRockN) { autoRockN = BUILDERS.rocks(); LG.add(autoRockN.group); } autoRockN.obj = F.autoRock; autoRockN.gx = F.autoRock.x; autoRockN.group.position.set(F.autoRock.x, ROWS - F.autoRock.y, 0); autoRockN.update(st); }
       else if (autoRockN) autoRockN.group.visible = false;
       // món đang cầm: lơ lửng trước mặt baby
       heldG.visible = play && !!F.weapon && !(hb.ouchT > 0);
@@ -1489,30 +1570,12 @@ window.StarWorld = (function () {
       // boss
       stormK = F.storm || 0; if (flashK > 0) flashK = Math.max(0, flashK - dt * 2.6);
       // Đợt 4: mỗi loại boss 1 bộ hình, dựng lần đầu khi màn cần tới; bộ đồ nghề chung (mặt vẽ tay, mưa) lấy từ boss.js
-      const bk = F.boss ? (F.boss.kind || 'thunder') : null; curKind = bk;
-      if (F.boss && !bossKit && window.SFBoss) bossKit = window.SFBoss.create({ G: G, scene: scene, R: BR });
-      if (bk === 'thunder' && !bossA && bossKit) { bossA = bossKit.build(); bossA.body.material.name = 'boss'; }
-      if (bk === 'rock' && !rockA && bossKit && window.SFBossRock) rockA = window.SFBossRock.create({ G: G, scene: scene, R: BR, kit: bossKit }).build();
-      if (bossA) drawBoss(bk === 'thunder' ? F.boss : null, F, st, dt, clock);
-      if (rockA) drawRock(bk === 'rock' ? F.boss : null, F, st, dt, clock);
-      if (bk === 'dino' && !dinoA && bossKit && window.SFBossDino) dinoA = window.SFBossDino.create({ G: G, scene: scene, R: BR, kit: bossKit }).build();
-      if (dinoA) drawDino(bk === 'dino' ? F.boss : null, F, st, dt, clock);
-      if (bk === 'whale' && !whaleA && bossKit && window.SFBossWhale) whaleA = window.SFBossWhale.create({ G: G, scene: scene, R: BR, kit: bossKit }).build();
-      if (whaleA) drawWhale(bk === 'whale' ? F.boss : null, F, st, dt, clock);
-      if (bk === 'robot' && !robotA && bossKit && window.SFBossRobot) robotA = window.SFBossRobot.create({ G: G, scene: scene, R: BR, kit: bossKit }).build();
-      if (robotA) drawRobot(bk === 'robot' ? F.boss : null, F, st, dt, clock);
-      if (bk === 'bee' && !beeA && bossKit && window.SFBossBee) { beeKit = window.SFBossBee.create({ G: G, scene: scene, R: BR, kit: bossKit }); beeA = beeKit.build(); }
-      if (beeA) drawBee(bk === 'bee' ? F.boss : null, F, st, dt, clock);
+      const list = F.bosses || (F.boss ? [F.boss] : []);
+      if (list.length && !bossKit && window.SFBoss) { bossKit = window.SFBoss.create({ G: G, scene: scene, R: BR }); const mk = bossKit.faceCanvases, memo = {}; bossKit.faceCanvases = function (n) { return memo[n] || (memo[n] = mk(n)); }; } // bộ mặt vẽ tay dùng chung cho mọi con (đỡ bộ nhớ iPad)
+      slotSave(slotOn);
+      for (let i = 0; i < bossSlots.length; i++) { slotLoad(i); drawBossSlot(list[i] || null, F, st, dt, clock); slotSave(i); }
+      slotLoad(Math.max(0, list.indexOf(F.boss))); // con đang được để ý → bảng thông tin + hiệu ứng trúng đòn
       honeyFrame(F, clock);
-      if (bk === 'owl' && !owlA && bossKit && window.SFBossOwl) owlA = window.SFBossOwl.create({ G: G, scene: scene, R: BR, kit: bossKit }).build();
-      if (owlA) drawOwl(bk === 'owl' ? F.boss : null, F, st, dt, clock);
-      if (bk === 'ice' && !iceA && bossKit && window.SFBossIce) { iceKit = window.SFBossIce.create({ G: G, scene: scene, R: BR, kit: bossKit }); iceA = iceKit.build(); }
-      if (iceA) drawIce(bk === 'ice' ? F.boss : null, F, st, dt, clock);
-      if (bk === 'dragon' && !dragonA && bossKit && window.SFBossDragon) dragonA = window.SFBossDragon.create({ G: G, scene: scene, R: BR, kit: bossKit }).build();
-      if (dragonA) drawDragon(bk === 'dragon' ? F.boss : null, F, st, dt, clock);
-      if (bk === 'octo' && !octoA && bossKit && window.SFBossOcto) octoA = window.SFBossOcto.create({ G: G, scene: scene, R: BR, kit: bossKit }).build();
-      if (octoA) drawOcto(bk === 'octo' ? F.boss : null, F, st, dt, clock);
-      curA = bk === 'thunder' ? bossA : bk === 'rock' ? rockA : bk === 'dino' ? dinoA : bk === 'whale' ? whaleA : bk === 'robot' ? robotA : bk === 'bee' ? beeA : bk === 'owl' ? owlA : bk === 'ice' ? iceA : bk === 'dragon' ? dragonA : bk === 'octo' ? octoA : null;
       dropFrame(F, st, dt, clock);
       // sét báo trước (vòng sáng trên đất) + tia sét
       for (const L of F.bolts) if (L.phase === 'warn') {
@@ -1537,7 +1600,7 @@ window.StarWorld = (function () {
       if (play && stormK > 0.2 && Math.random() < dt * 30 * stormK) { const rx = lookX + (Math.random() - 0.5) * 22; burst(psNorm, rx, Y(st.groundBelow(rx * CELL, 0)) + 0.05, 3, '#c9dcff', 1.6, { size: 0.12, life: 0.3, grav: 14, up: 1.6, z: (Math.random() - 0.3) * 5, a: 0.7 }); }
     }
     function fightInfo() { // cho bộ kiểm
-      return { boss: curA ? [curA.root.position.x, curA.root.position.y, curA.root.visible ? 1 : 0, curA.face] : null, kind: curKind, sit: rockA ? rockA.sit || 0 : 0, lift: rockA ? rockA.lift || 0 : 0, vis: { thunder: !!bossA && bossA.root.visible, rock: !!rockA && rockA.root.visible, dino: !!dinoA && dinoA.root.visible, whale: !!whaleA && whaleA.root.visible, robot: !!robotA && robotA.root.visible, bee: !!beeA && beeA.root.visible, owl: !!owlA && owlA.root.visible, ice: !!iceA && iceA.root.visible, dragon: !!dragonA && dragonA.root.visible, octo: !!octoA && octoA.root.visible },
+      slotSave(slotOn); return { all: bossSlots.map(s => s.curA && s.curA.root.visible ? { kind: s.curKind, x: s.curA.root.position.x, y: s.curA.root.position.y, face: s.curA.face } : null), kong: kongA ? { chest: kongA.chK || 0, sit: kongA.sit || 0, up: kongA.upK || 0 } : null, kring: kongN && kongN.g.visible ? [kongN.g.position.x, kongN.g.position.y] : null, boss: curA ? [curA.root.position.x, curA.root.position.y, curA.root.visible ? 1 : 0, curA.face] : null, kind: curKind, sit: rockA ? rockA.sit || 0 : 0, lift: rockA ? rockA.lift || 0 : 0, vis: { thunder: !!bossA && bossA.root.visible, rock: !!rockA && rockA.root.visible, dino: !!dinoA && dinoA.root.visible, whale: !!whaleA && whaleA.root.visible, robot: !!robotA && robotA.root.visible, bee: !!beeA && beeA.root.visible, owl: !!owlA && owlA.root.visible, ice: !!iceA && iceA.root.visible, dragon: !!dragonA && dragonA.root.visible, octo: !!octoA && octoA.root.visible, kong: !!kongA && kongA.root.visible },
         octo: octoA ? { bow: octoA.bow || 0, arm: octoA.arm.visible ? 1 : 0, armEnd: octoA.arm.visible ? [octoA.segs[octoA.segs.length - 1].position.x, octoA.segs[octoA.segs.length - 1].position.y] : null } : null, oring: ringO && ringO.visible ? 1 : 0,
         dragon: dragonA ? { belly: dragonA.belly || 0, bow: dragonA.bow || 0 } : null, strip: stripN && stripN.g.visible ? (stripN.plate.material.opacity > 0.8 ? 2 : 1) : 0,
         ice: iceA ? { shield: iceA.shieldK || 0, wand: iceA.wandK || 0 } : null, lane: laneG && laneG.visible ? 1 : 0, ball: ballM && ballM.visible ? 1 : 0,
@@ -1588,8 +1651,9 @@ window.StarWorld = (function () {
       // bụi nắng lơ lửng
       if (Math.random() < dt * 8) psSpark.add({ x: lookX + (Math.random() - 0.5) * 26, y: GY + 0.4 + Math.random() * 7, z: -3 + Math.random() * 5, vx: (Math.random() - 0.5) * 0.4, vy: 0.15 + Math.random() * 0.2, vz: 0, col: '#ffd98a', size: 0.12 + Math.random() * 0.12, life: 3, a: 0.6, fadeIn: true, spin: 0.5 });
       // máy quay
-      const play = st.mode === 'play', flatX = (st.camX + WWPX / 2) / CELL;
-      const flatY = HALF_ROWS - (st.camY || 0) / CELL; // nhìn thẳng (Build/Draw): giữa phần đang xem, kể cả khi đã cuộn lên màn cao
+      const zk = st.zoom || 1; // 12-16: nhìn xa thấy cả map (Build/Draw) — tỉ lệ thu, 1 = bình thường
+      const play = st.mode === 'play', flatX = (st.camX + WWPX / 2 / zk) / CELL;
+      const flatY = ROWS - HALF_ROWS / zk - (st.camY || 0) / CELL; // nhìn thẳng (Build/Draw): giữa phần đang xem, kể cả khi đã cuộn lên màn cao
       if (play && lastMode !== 'play') { camPX = flatX; camPY = flatY; }
       lastMode = st.mode;
       const halfW = PLAY_DIST * Math.tan(PLAY_FOV * Math.PI / 360) * camera.aspect, edge = Math.min(halfW - 1, st.cols / 2);
@@ -1604,10 +1668,11 @@ window.StarWorld = (function () {
       lookX = flatX + (camPX + sx * 0.5 - flatX) * vk; lookY = flatY + (camPY - flatY) * vk;
       const pdx = sx * 0.5, pdy = PLAY_UP + sy, pdl = Math.hypot(pdx, pdy, PLAY_DIST);
       let dxn = pdx / pdl * vk, dyn = pdy / pdl * vk, dzn = 1 + (PLAY_DIST / pdl - 1) * vk; const dl = Math.hypot(dxn, dyn, dzn); dxn /= dl; dyn /= dl; dzn /= dl;
-      const fovDeg = FLAT_FOV + (PLAY_FOV - FLAT_FOV) * vk, halfH = HALF_ROWS + (pdl * Math.tan(PLAY_FOV * Math.PI / 360) - HALF_ROWS) * vk, dist = halfH / Math.tan(fovDeg * Math.PI / 360);
+      const fovDeg = FLAT_FOV + (PLAY_FOV - FLAT_FOV) * vk, flatH = HALF_ROWS / zk, halfH = flatH + (pdl * Math.tan(PLAY_FOV * Math.PI / 360) - flatH) * vk, dist = halfH / Math.tan(fovDeg * Math.PI / 360);
       camera.fov = fovDeg; camera.near = Math.max(0.5, dist - 60); camera.far = dist + 900; camera.updateProjectionMatrix();
       camera.position.set(lookX + dxn * dist, lookY + dyn * dist, dzn * dist); camera.lookAt(lookX, lookY, 0); camera.updateMatrixWorld();
       scene.fog.near = FOG_NEAR + dist - pdl; scene.fog.far = FOG_FAR + dist - pdl;
+      sky.scale.setScalar(Math.max(1, dist / 340)); // nhìn xa: máy quay lùi xa hơn → vòm trời phải to theo, không thì bị cắt mất (trời đen)
       sky.position.copy(camera.position); rays.position.copy(camera.position).addScaledVector(SUN_DIR, 300);
       skyU.uLift.value = 0.05 * (1 - vk); waterU.uCam.value.copy(camera.position);
       sun.position.set(lookX + 16, 30, 14); sun.target.position.set(lookX, 4, 0); sun.target.updateMatrixWorld();
@@ -1651,7 +1716,7 @@ window.StarWorld = (function () {
     function boxes(t) { return live.filter(n => n.t === t).map(function (n) {
       const b = new THREE.Box3(), gb = new THREE.Box3(); n.group.updateWorldMatrix(true, true);
       n.group.traverse(function (c) { if (c.isMesh && c.geometry) { if (!c.geometry.boundingBox) c.geometry.computeBoundingBox(); gb.copy(c.geometry.boundingBox).applyMatrix4(c.matrixWorld); b.union(gb); } });
-      return [b.min.x, b.min.y, b.max.x, b.max.y]; }); }
+      return [b.min.x, b.min.y, b.max.x, b.max.y, n.group.visible ? 1 : 0]; }); } // phần tử thứ 5 = cụm đang hiện (12-16: vũ khí lượm rồi thì ẩn)
     return { census: census, frame: frame, syncLevel: syncLevel, event: event, project: project, info: info, setQuality: setQuality, boxes: boxes, isReady: function () { return ready; }, isFlat: function () { return viewK < 0.02; } };
   }
   return { create: create };
