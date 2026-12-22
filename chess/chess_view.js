@@ -535,7 +535,12 @@
     }
 
     /* ---------- huy hiệu to quay về chủ quân (kiểu nhìn 'topBadge') ---------- */
-    const badgeRot = c => (orient === 'portrait' ? (c === 'w' ? 0 : Math.PI) : (c === 'w' ? -Math.PI / 2 : Math.PI / 2)) + FLIP();
+    // 13q (Nam 12-20: «khi chơi một mình thì mọi thứ xoay một chiều… chơi hai người thì mới hai chiều đối diện»): oneWay = chỉ 1 người nhìn
+    // (đánh với máy / xem 2 máy đánh) → hình quân phẳng, huy hiệu, chữ Checkmate của CẢ 2 bên đều xuôi về phía người đó.
+    let oneWay = false;
+    const seat = c => (oneWay ? (flip ? 'b' : 'w') : c);
+    const badgeRot = c0 => badgeRot0(seat(c0));
+    const badgeRot0 = c => (orient === 'portrait' ? (c === 'w' ? 0 : Math.PI) : (c === 'w' ? -Math.PI / 2 : Math.PI / 2)) + FLIP();
     function refreshIconBadges() {
       while (iconBadgeGrp.children.length) iconBadgeGrp.remove(iconBadgeGrp.children[0]);
       if (viewMode !== 'topBadge' || style === 'flat') return;
@@ -580,6 +585,43 @@
       }
       return T.BufferGeometryUtils.mergeBufferGeometries(geos);
     }
+    /* ---------- 13q TOẠ ĐỘ trên bàn (Nam 12-20: «label number and word on board … giống cái hình»): số 1–8 góc trên-trái cột sát trái,
+       chữ a–h góc dưới-phải hàng sát dưới, chữ màu ngược với ô — như chess.com. Tính theo phía NGƯỜI ngồi (cầm Đen → bàn lật, chữ tự đổi chỗ, vẫn đọc xuôi).
+       2 người ngồi 2 đầu → vẽ 2 lượt, mỗi người đọc xuôi phía mình. 1 tấm trong suốt phủ mặt ô, dùng cho mọi kiểu bàn. ---------- */
+    let coordM = null; const coordLog = [];
+    const coordKey = () => style + '|' + (oneWay ? flip : 2);
+    function refreshCoords() {
+      if (coordM) { if (coordM.userData.key === coordKey() && coordM.parent) return; boardGrp.remove(coordM); coordM.geometry.dispose(); coordM.material.map.dispose(); coordM.material.dispose(); coordM = null; }
+      const flat = style === 'flat', dark = flat ? '#769656' : 'rgba(50,30,14,.85)', light = flat ? '#eeeed2' : 'rgba(255,246,222,.92)';
+      coordLog.length = 0;
+      const map = canvasTex(1024, (g, s) => {
+        const q = s / 8;
+        g.font = '800 ' + Math.round(q * 0.2) + 'px "Trebuchet MS","Segoe UI",sans-serif';
+        for (const rho of oneWay ? [FLIP()] : [0, Math.PI]) {
+          const co = Math.round(Math.cos(-rho)), si = Math.round(Math.sin(-rho));
+          g.save(); g.translate(s / 2, s / 2); g.rotate(-rho); g.translate(-s / 2, -s / 2);
+          const at = (row, col) => {                       // ô ở hàng / cột MÀN → ô cờ thật
+            const x = (col + 0.5) * q - s / 2, y = (row + 0.5) * q - s / 2;
+            const f = Math.floor((x * co - y * si + s / 2) / q), r = 7 - Math.floor((x * si + y * co + s / 2) / q);
+            return { f, r, ink: (f + r) % 2 === 1 ? dark : light };
+          };
+          for (let i = 0; i < 8; i++) {
+            const L = at(i, 0), B = at(7, i);
+            g.textAlign = 'left'; g.textBaseline = oneWay ? 'top' : 'alphabetic'; g.fillStyle = L.ink;   // 2 người: số xuống góc dưới-trái, không thì đè lên chữ của người đối diện ở ô h1 / a8
+            const lt = String(L.r + 1); g.fillText(lt, q * 0.05, oneWay ? i * q + q * 0.05 : (i + 1) * q - q * 0.06);
+            g.textAlign = 'right'; g.textBaseline = 'alphabetic'; g.fillStyle = B.ink;
+            const bt = 'abcdefgh'[B.f]; g.fillText(bt, (i + 1) * q - q * 0.05, s - q * 0.06);
+            coordLog.push({ left: lt, bottom: bt, i });
+          }
+          g.restore();
+        }
+      });
+      map.anisotropy = 8;
+      coordM = new T.Mesh(new T.PlaneGeometry(8, 8), new T.MeshBasicMaterial({ map, transparent: true, depthWrite: false, toneMapped: false }));
+      coordM.rotation.x = -Math.PI / 2; coordM.position.y = TOP + 0.0025; coordM.renderOrder = 1; coordM.userData.key = coordKey();
+      boardGrp.add(coordM);
+    }
+    function buildBoard() { if (coordM) coordM.material.map.dispose(); buildBoard0(); coordM = null; refreshCoords(); }
     function buildFlatBoard() {      // bàn PHẲNG kiểu chess.com Nam gửi (11-21): ô kem / xanh lá, viền tối, không đèn
       const board = canvasTex(1024, (g, s) => {
         const q = s / 8;
@@ -599,7 +641,7 @@
       scene.background = new T.Color(0x1d1a17);
       R.toneMappingExposure = 1.0;
     }
-    function buildBoard() {
+    function buildBoard0() {
       disposeGroup(boardGrp);
       if (style === 'flat') { buildFlatBoard(); return; }
       const ebony = woodTex('ebony', [2.2, 2.2]), oak = woodTex('oak'), mah = woodTex('mahogany');
@@ -718,7 +760,7 @@
       }
       return { obj: g, rig: {} };
     }
-    const facing = c => (c === 'w' ? Math.PI : 0);     // mặt quân Trắng nhìn về phía Đen (−z)
+    const facing = c0 => ((style === 'flat' ? seat(c0) : c0) === 'w' ? Math.PI : 0);     // mặt quân Trắng nhìn về phía Đen (−z)
     function makePiece(p) {
       const root = new T.Group(), pivot = new T.Group();
       const b = buildModel(p.t, p.c, p.def);
@@ -787,7 +829,7 @@
       clearMarks();
       const c = COL();
       if (marks.last) for (const s of marks.last) {
-        const q = new T.Mesh(new T.PlaneGeometry(0.985, 0.985), new T.MeshBasicMaterial({ color: 0xffe08a, transparent: true, opacity: style === 'crystal' ? 0.16 : 0.22, depthWrite: false }));
+        const q = new T.Mesh(new T.PlaneGeometry(0.985, 0.985), new T.MeshBasicMaterial({ color: style === 'flat' ? 0xf7f34a : 0xffe08a, transparent: true, opacity: style === 'flat' ? 0.6 : style === 'crystal' ? 0.16 : 0.22, depthWrite: false, toneMapped: style !== 'flat' }));   // 13q: bàn phẳng — ô đi / ô tới vàng rõ như chess.com
         q.rotation.x = -Math.PI / 2; q.position.copy(sqV(s, TOP + 0.002)); markGrp.add(q);
       }
       if (marks.sel >= 0) {
@@ -3299,8 +3341,9 @@
       get marks() { return JSON.parse(JSON.stringify(marks)); }, get speed() { return speed; },
       setCfg(c) { if (c.view) setView(c.view); const rest = Object.assign({}, c); delete rest.view; Object.assign(cfg, rest); },
       get cfg() { return Object.assign({ view: viewMode }, cfg); },
+      setOneWay(v) { v = !!v; if (v !== oneWay) { oneWay = v; refreshCoords(); if (lastState) sync(lastState); } }, get oneWay() { return oneWay; }, get coords() { return coordLog.slice(); },
       setOrientation(o) { if (o !== orient) { orient = o; placeBoardCam(); refreshIconBadges(); refreshBadges(lastState); } }, get orientation() { return orient; },
-      setFlip(f) { f = !!f; if (f !== flip) { flip = f; placeBoardCam(); refreshIconBadges(); refreshBadges(lastState); } }, get flipped() { return flip; },
+      setFlip(f) { f = !!f; if (f !== flip) { flip = f; refreshCoords(); if (oneWay && lastState) sync(lastState); placeBoardCam(); refreshIconBadges(); refreshBadges(lastState); } }, get flipped() { return flip; },
       setFace(c) { c = c === 'w' || c === 'b' ? c : null; if (c !== faceSide) { faceSide = c; if (isTilt()) placeBoardCam(); } }, get faceSide() { return faceSide; },
       get iconsLoaded() { return ICON._ok || 0; }, get inArena() { return !!cut.arena; },
       fastForward() { if (playing) speed = 4; }, skip, get skipping() { return skipping; }, get playing() { return playing; },

@@ -649,7 +649,40 @@
     return n;
   }
 
+  /* ---------- 13q (Nam 12-20, trang Notion «Chess»): KÝ HIỆU nước đi như chess.com — e4 · Bc4 · Qxf7# · O-O · e8=Q.
+     S = ván TRƯỚC nước đi, m = nước, R = kết quả play(S, m). Trả { pc, text, def }: pc = loại quân đứng đầu ('' = tốt), text = phần sau hình quân.
+     Nước của thẻ / quân tự chế (cờ thường không có ký hiệu): đổi chỗ «⇄e4», hồi sinh «@b1», đánh thua xúc xắc «xf7 💀». 'end' → null. ---------- */
+  function notation(S, m, R) {
+    if (!m || m.k === 'end') return null;
+    const N = R.S, res = N.result;
+    const tail = res && (res.reason === 'mate' || res.reason === 'king') && res.winner === S.turn ? '#' : R.ev.some(e => e.type === 'check') ? '+' : '';
+    if (m.k === 'rv') { const g = S.grave[S.turn].find(x => x.id === m.id); return { pc: g.t, def: g.def, text: '@' + sqName(m.to) + tail }; }
+    const p = S.board[m.from];
+    if (m.k === 'sw') return { pc: p.t, def: p.def, text: '⇄' + sqName(m.to) + tail };
+    if (m.castle) return { pc: '', text: (m.to > m.from ? 'O-O' : 'O-O-O') + tail };
+    const cap = !!(m.ep || S.board[m.to]), from = sqName(m.from);
+    let dis = '';
+    if (p.t === 'p') { if (cap) dis = from[0]; }
+    else {
+      const id = q => q.t + (q.def ? q.def.id : ''), rivals = [];
+      for (const x of legalMoves(S)) if (x.k === 'mv' && x.to === m.to && x.from !== m.from && S.board[x.from] && id(S.board[x.from]) === id(p) && rivals.indexOf(x.from) < 0) rivals.push(x.from);
+      if (rivals.length) dis = !rivals.some(q => (q & 7) === (m.from & 7)) ? from[0] : !rivals.some(q => (q >> 3) === (m.from >> 3)) ? from[1] : from;
+    }
+    const lost = cap && findSq(N, p.id) < 0;            // 🎲 đánh thua: con tấn công chết
+    const np = !lost && m.promo ? N.board[m.to] : null;
+    const pr = np && np.id === p.id ? '=' + (np.t === 'x' ? '⭐' : np.t.toUpperCase()) : '';
+    return { pc: p.t === 'p' ? '' : p.t, def: p.def, text: dis + (cap ? 'x' : '') + sqName(m.to) + pr + (lost ? ' 💀' : '') + tail };
+  }
+  /* khoá thế cờ (đếm lặp lại) + thế không bên nào chiếu hết được — CHỈ dùng cho ván 2 máy tự đánh (không thì có ván không bao giờ hết) */
+  function posKey(S) { let k = S.turn; for (let s = 0; s < 64; s++) { const p = S.board[s]; k += !p ? '.' : p.t === 'x' ? '<' + p.c + (p.def ? p.def.id : '') + '>' : p.c === 'w' ? p.t.toUpperCase() : p.t; } return k; }
+  function deadDraw(S) {
+    let minor = 0;
+    for (let s = 0; s < 64; s++) { const p = S.board[s]; if (!p || p.t === 'k') continue; if (p.t !== 'n' && p.t !== 'b') return false; minor++; }
+    return minor <= 1 && kingCount(S, 'w') === 1 && kingCount(S, 'b') === 1 && !['w', 'b'].some(c => S.players && S.players[c] && (S.players[c].cards || []).length);
+  }
+
   return {
+    notation, posKey, deadDraw,
     START_FEN, VALUE, opp, sqName, sqIdx, newGame, fromFEN, setupCards, cardOf, shielded,
     legalMoves, play, applyCore, inCheck, attacked, resign, agreeDraw, perft, findSq, kingSq, kingCount, kingsInDanger, diceApplies,
     wallAt, setWall, placePiece, clearSquare, normDef

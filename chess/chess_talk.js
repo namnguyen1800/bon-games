@@ -46,14 +46,19 @@
     const pin = panel && panel.querySelector('.pin'), who = pin && pin.querySelector('.who');
     if (!pin || !who) return null;
     const b = document.createElement('div');
-    b.className = 'talk';
+    const up = !!panel.closest('body.solo');               // 13q chơi một mình: bảng máy không xoay nữa → bong bóng cũng đọc xuôi (đuôi bên trái)
+    b.className = up ? 'talk up' : 'talk';
     b.innerHTML = '<span class="tk-txt"></span>';
     b.firstChild.textContent = text;
     const left = who.offsetLeft + who.offsetWidth + 30;     // đuôi dài 24 px (index.html .talk::before) → đầu đuôi cách ô tên ~6 px
+    const low = up && (document.body.classList.contains('side') || document.body.classList.contains('slim'));   // cột hẹp: bong bóng nằm DƯỚI tên, đuôi chỉ lên mặt em
+    if (low) { b.classList.add('low'); b.style.top = (who.offsetTop + who.offsetHeight + 12) + 'px'; b.style.maxWidth = (pin.clientWidth - 30) + 'px'; pin.appendChild(b); }
+    else {
     b.style.left = left + 'px';
     b.style.maxWidth = Math.max(160, pin.clientWidth - left - 22) + 'px';
     b.style.maxHeight = Math.max(60, pin.clientHeight - 16) + 'px';
     pin.appendChild(b);
+    }
     st.bubble = b;
     st.hideT = setTimeout(() => { b.classList.add('out'); setTimeout(() => { if (st.bubble === b) st.bubble = null; b.remove(); }, 260); }, ms);
     return b;

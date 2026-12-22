@@ -40,6 +40,7 @@
   .promo .btn { font-size:38px; min-width:70px; padding:0 8px; }
   @keyframes pulse { 0%,100% { opacity:1 } 50% { opacity:.55 } }
   #gear, #homeBtn { position:fixed; z-index:20; width:46px; height:46px; border-radius:14px; font-size:26px; padding:0; opacity:.9; background:linear-gradient(#ffd77a,#e0a83a); color:#2a1c08; border:2px solid #ffe2a0; box-shadow:0 4px 14px rgba(0,0,0,.5); cursor:pointer; }
+  #gear::after, #homeBtn::after { content:""; position:absolute; inset:-1px -9px -12px; }   /* 13q: nút thu nhỏ vào viền bàn cho khỏi che số 8 — vùng chạm vẫn rộng */
   #ver { position:fixed; right:10px; bottom:6px; z-index:20;   /* bản 13: dời sang phải — bên trái giờ là khay thẻ */ font-size:12px; color:rgba(255,255,255,.45); pointer-events:none; }
   #sheet { position:fixed; inset:0; z-index:30; background:rgba(0,0,0,.55); display:flex; align-items:center; justify-content:center; }
   #sheet .card { width:min(560px,94vw); max-height:92vh; overflow:auto; background:#201a16; border:2px solid var(--line); border-radius:22px; padding:18px 18px 22px; box-shadow:0 20px 60px rgba(0,0,0,.6); }
@@ -91,6 +92,53 @@
   @keyframes talkIn { from { opacity:0; transform:translateY(-50%) rotate(180deg) scale(.5); } to { opacity:1; transform:translateY(-50%) rotate(180deg) scale(1); } }
   @keyframes talkOut { to { opacity:0; transform:translateY(-50%) rotate(180deg) scale(.8); } }
   .panel.ai .tray { opacity:.55; pointer-events:none; }
+  /* 13q CHƠI MỘT MÌNH (đánh với máy / xem 2 máy đánh) — Nam 12-20: «mọi thứ xoay một chiều … của một người đang nhìn», «giống chess.com»:
+     iPad ngang = bàn trái, cột phải (bảng đầu xa · bảng nước đi · bảng người) · iPad dọc = bảng nước đi dưới bàn. Chỗ đặt: chess_app.js layoutSolo. */
+  #moves { position:absolute; display:none; box-sizing:border-box; background:#262421; border-radius:10px; overflow:hidden; flex-direction:column; }
+  body.solo:not(.setting) #moves { display:flex; }
+  #mvList { flex:1; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch; touch-action:pan-y; overscroll-behavior:contain; padding:6px 0; }
+  .mvrow { display:grid; grid-template-columns:52px 1fr 1fr; align-items:center; min-height:44px; font-size:20px; font-weight:800; color:#fff; }
+  .mvrow:nth-child(even) { background:#211f1c; }
+  .mvrow .no { color:#9b9894; font-weight:600; font-size:17px; padding-left:16px; }
+  .mvcell { display:flex; flex-wrap:wrap; gap:4px; min-width:0; }
+  .mv { font:inherit; color:inherit; background:none; border:0; border-bottom:3px solid transparent; border-radius:5px; min-height:40px; padding:2px 9px; cursor:pointer; white-space:nowrap; display:inline-flex; align-items:center; gap:2px; }
+  .mv.on { background:#45423e; border-bottom-color:#c3c2c1; }
+  .mv .fig { font-size:23px; line-height:1; font-family:"Segoe UI Symbol","Apple Symbols",sans-serif; font-weight:400; }
+  .mvempty { color:#9b9894; font-size:17px; text-align:center; padding:18px 10px; }
+  #mvBar { display:none; gap:8px; padding:6px 8px; background:#1d1b19; }
+  #mvBar.show { display:flex; }
+  #mvBar .btn { flex:1; font-size:18px; min-height:46px; border-radius:12px; padding:0 8px; }
+  body.solo .panel { overflow:visible; }
+  body.solo .pin { position:relative; left:0; top:0; box-sizing:border-box; width:100%; transform:none; padding:10px 18px; }
+  body.solo .panel { z-index:3; }
+  body.solo .panel.farp .newg { display:none; }
+  body.solo .frame { background:#201a16; }
+  body.solo.watch .panel .newg { min-height:46px; }
+  body.solo.side .row, body.solo.slim .row { flex-wrap:wrap; gap:6px 10px; min-height:0; }
+  body.solo.side .who, body.solo.slim .who { flex:1 1 auto; }
+  body.solo.side .status, body.solo.slim .status { flex:1 0 100%; order:1; font-size:22px; }
+  body.solo.side .caps, body.solo.slim .caps { flex:1 1 0; order:2; min-width:0; }
+  body.solo.side .dice, body.solo.slim .dice { order:2; min-width:0; }
+  body.solo.side .row .btn, body.solo.slim .row .btn { order:3; min-height:46px; font-size:18px; padding:0 12px; }
+  body.solo.side .dice:empty, body.solo.slim .dice:empty { display:none; }
+  body.solo .status { line-height:1.3; height:1.3em; }
+  body.solo .caps { height:36px; line-height:36px; min-height:0; }   /* quân đầu tiên bị ăn: hàng này cao 30 → 35 px → cột phải nhảy (đo WebKit 12-21) */   /* «⚔️» lúc đánh nhau cao hơn chữ 4 px → cả cột phải nhảy lên xuống mỗi nước (đo WebKit 12-20) */
+  body.solo .boards { flex-wrap:wrap; }
+  body.solo.side .blist, body.solo.slim .blist { flex:1 0 100%; min-height:46px; }
+  body.solo.side .sethint, body.solo.slim .sethint { flex:1 0 100%; white-space:normal; }
+  .talk.up { transform:translateY(-50%); animation-name:talkInUp; }
+  .talk.up::before { right:auto; left:-24px; border-width:13px 24px 13px 0; border-color:transparent #1d1610 transparent transparent; }
+  .talk.up::after { right:auto; left:-17px; border-width:9px 17px 9px 0; border-color:transparent #fffdf5 transparent transparent; }
+  .talk.up.out { animation-name:talkOutUp; }
+  body.solo.side .talk.up, body.solo.slim .talk.up { font-size:20px; padding:8px 14px; }
+  .talk.low, .talk.low.out { left:14px; transform-origin:30px 0; animation-name:talkInLow; }
+  .talk.low.out { animation-name:talkOutLow; }
+  .talk.low::before { left:24px; top:-20px; margin:0; border-width:0 11px 20px 11px; border-color:transparent transparent #1d1610 transparent; }
+  .talk.low::after { left:28px; top:-13px; margin:0; border-width:0 7px 14px 7px; border-color:transparent transparent #fffdf5 transparent; }
+  @keyframes talkInLow { from { opacity:0; transform:scale(.5); } to { opacity:1; transform:none; } }
+  @keyframes talkOutLow { to { opacity:0; transform:scale(.8); } }
+  @keyframes talkInUp { from { opacity:0; transform:translateY(-50%) scale(.5); } to { opacity:1; transform:translateY(-50%) scale(1); } }
+  @keyframes talkOutUp { to { opacity:0; transform:translateY(-50%) scale(.8); } }
   #sheet .acts { display:flex; flex-wrap:wrap; gap:10px; margin-top:18px; }
   .banner { position:fixed; left:50%; top:50%; transform:translate(-50%,-50%); z-index:15; background:rgba(20,16,12,.92); border:2px solid var(--gold); border-radius:18px; padding:14px 18px; display:flex; gap:12px; align-items:center; font-size:20px; font-weight:800; }
   #loading { position:fixed; inset:0; z-index:40; background:var(--bg); display:flex; align-items:center; justify-content:center; font-size:22px; color:var(--sub); }
@@ -289,6 +337,7 @@
   <div class="row drawask hidden"><span class="who">Draw?</span><button class="btn gold yes">✓ Yes</button><button class="btn no">✗ No</button></div>
 </div></div>
 <div id="boardWrap"><div id="board3d"></div></div>
+<div id="moves"><div id="mvList"></div><div id="mvBar"><button class="btn gold" id="mvLive">▶ Back to game</button><button class="btn" id="mvPause">⏸ Pause</button></div></div>
 <div id="cardPop" class="hidden"></div>
 <div id="xinfo" class="hidden"><div class="xi-card"><div class="xi-top"><span class="xi-ic"></span><span class="xi-nm"></span></div>
   <div class="xi-grids"><div><div class="xi-g">Move</div><div class="xg" data-g="move"></div></div><div><div class="xi-g">Attack</div><div class="xg" data-g="attack"></div></div></div></div></div>
@@ -310,7 +359,7 @@
 
 <button id="gear" title="Settings">⚙</button>
 <button id="homeBtn" class="hidden" title="Bon's Games" aria-label="Bon's Games">🏠</button>
-<div id="ver">v13p</div>
+<div id="ver">v13q</div>
 <div id="leavePop" class="hidden"></div>
 <div id="dragGhost" class="hidden"></div>
 <div id="pickPop" class="hidden"><div class="card">
@@ -330,14 +379,20 @@
   <div class="grp">🎮 Game mode</div>
   <div class="opts seg" data-k="ability"><button class="opt" data-v="off">Normal — no abilities</button><button class="opt" data-v="on">Abilities — with cards</button></div>
   <div class="grp">🤖 Play vs computer</div>
-  <div class="opts seg" data-k="npc"><button class="opt" data-v="off">Off — 2 players</button><button class="opt" data-v="on">On — play a friend</button></div>
+  <div class="opts seg" data-k="npc"><button class="opt" data-v="off">Off — 2 players</button><button class="opt" data-v="on">On — play a friend</button><button class="opt" data-v="watch">Watch — 2 friends play</button></div>
   <div id="npcBox" class="off">
-    <div class="grp">Computer player</div>
+    <div class="grp" id="npcT1">Computer player</div>
     <div class="opts seg npcf" data-k="npcFriend"><button class="opt" data-v="froggy"><img alt=""><span>Froggy</span></button><button class="opt" data-v="chicken"><img alt=""><span>Chicken Banana</span></button><button class="opt" data-v="babyfrog"><img alt=""><span>Baby Froggy</span></button><button class="opt" data-v="pillow"><img alt=""><span>Pillow</span></button></div>
-    <div class="grp">You play</div>
-    <div class="opts seg" data-k="npcColor"><button class="opt" data-v="w">♔ White</button><button class="opt" data-v="b">♚ Black</button><button class="opt" data-v="r">🎲 Random</button></div>
+    <div class="grp npcYou">You play</div>
+    <div class="opts seg npcYou" data-k="npcColor"><button class="opt" data-v="w">♔ White</button><button class="opt" data-v="b">♚ Black</button><button class="opt" data-v="r">🎲 Random</button></div>
     <div class="grp">Level (Elo) — scroll up or down</div>
     <div id="eloWheel" class="wheel"><div class="ew-band"></div><div class="ew-list"></div><div class="ew-hint">easy ↑ · ↓ hard</div></div>
+    <div id="npcBox2" class="hidden">
+      <div class="grp">♚ Black player</div>
+      <div class="opts seg npcf" data-k="npcFriend2"><button class="opt" data-v="froggy"><img alt=""><span>Froggy</span></button><button class="opt" data-v="chicken"><img alt=""><span>Chicken Banana</span></button><button class="opt" data-v="babyfrog"><img alt=""><span>Baby Froggy</span></button><button class="opt" data-v="pillow"><img alt=""><span>Pillow</span></button></div>
+      <div class="grp">Level (Elo) — scroll up or down</div>
+      <div id="eloWheel2" class="wheel"><div class="ew-band"></div><div class="ew-list"></div><div class="ew-hint">easy ↑ · ↓ hard</div></div>
+    </div>
   </div>
   <div class="grp">⏱ Timer — scroll up or down</div>
   <div id="timeWheel" class="wheel"><div class="ew-band"></div><div class="ew-list"></div><div class="ew-hint">each player gets this much time</div></div>

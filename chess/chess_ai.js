@@ -13,7 +13,7 @@
     root.onmessage = function (e) {
       const d = e.data || {};
       let out;
-      try { out = root.ChessAI.think(d.S, { elo: d.elo, seed: d.seed }); out.ok = true; }
+      try { out = root.ChessAI.think(d.S, { elo: d.elo, seed: d.seed, vary: d.vary }); out.ok = true; }
       catch (err) { out = { ok: false, err: String(err && err.stack || err) }; }
       out.req = d.req;
       root.postMessage(out);
@@ -703,7 +703,10 @@
   function think(S, o) {
     o = o || {};
     const t0 = Date.now();
-    const lv = o.level || levelFor(o.elo);
+    let lv = o.level || levelFor(o.elo);
+    // 13q 2 máy tự đánh: mức 1700+ không có nhiễu → 2 máy cùng mức đánh Y HỆT mọi ván. vary (khai cuộc / thế đang lặp lại) → thêm nhiễu nhỏ
+    // 40 phần trăm quân tốt, chấm đủ nước gốc ở độ sâu ≤ 3. Đánh với người không truyền vary → sức máy như đã đo.
+    if (o.vary && !(lv.noise >= 40)) lv = Object.assign({}, lv, { noise: 40, depth: Math.min(lv.depth || 3, 3), nodes: Infinity });
     const rng = o.rng || (o.seed !== undefined ? mulberry(o.seed) : Math.random);
     const legal = Core.legalMoves(S);
     if (!legal.length) return { move: null, info: { reason: 'no moves' } };
