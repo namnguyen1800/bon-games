@@ -651,6 +651,7 @@
   function applyNpc() {                                // đổi cài đặt máy giữa ván: áp ngay
     if (aiThinking) { aiThinking = false; aiGen++; }
     goLive(true); paused = false;
+    if (mode === 'cards' || mode === 'revive') endCardMode();   // 13s: đang cầm dở thẻ bài mà đổi kiểu chơi → bỏ thẻ đang cầm, không thì máy đứng chờ hoài
     pickAiSide(false);
     if (!aiSide && TK) TK.stop();                      // 13o: tắt máy → em thôi nói, gỡ bong bóng
     refresh();
@@ -916,20 +917,20 @@
   }
   for (const g of $$('.seg')) segify(g);
   $('#gear').addEventListener('click', () => { if (view && view.playing) return; goLive(); paintSheet(); sheet.classList.remove('hidden'); });
-  $('#sClose').addEventListener('click', () => {
-    sheet.classList.add('hidden');
-    if (set.npc === 'watch' && mode === 'play') {        // 13r: nút này là «▶ Play» → 2 máy phải CHẠY: đang Pause thì chạy tiếp, ván đã hết thì ván mới
-      const was = paused; paused = false;
-      if (S && S.result) { newGame(); return; }
-      if (was) refresh();
-    }
-    maybeAI();
-  });
+  /* 13s (Nam 12-21, phần Watch: «chữ done. Sau khi setup xong đổi thành chữ play»): xem 2 máy → nút cuối của ⚙, của Set up board và của chọn
+     quân 🎲 đều là «▶ Play», và bấm là 2 máy phải CHẠY: đang xếp bàn / chọn quân → xong phần đó · đang Pause → chạy tiếp · ván đã hết → ván mới. */
+  function watchGo() {
+    if (mode === 'setup') { endSetup(); return; }        // bàn chưa hợp lệ → endSetup báo lý do và ở lại; hợp lệ → ván mới (ván mới tự gỡ Pause)
+    if (mode === 'select') endSelect();
+    paused = false;
+    if (S && S.result) newGame(); else refresh();        // refresh tự gọi máy đi
+  }
+  $('#sClose').addEventListener('click', () => { sheet.classList.add('hidden'); if (set.npc === 'watch') watchGo(); else maybeAI(); });
   sheet.addEventListener('click', e => { if (e.target === sheet) { sheet.classList.add('hidden'); maybeAI(); } });
   // 13q bảng nước đi: chạm 1 nước = xem lại lúc đó · ▶ = về ván đang chơi · ⏸ chỉ lúc xem 2 máy đánh
   $('#mvList').addEventListener('click', e => { const b = e.target.closest('.mv'); if (b) lookAt(+b.dataset.i); });
   $('#mvLive').addEventListener('click', () => goLive());
-  $('#mvPause').addEventListener('click', () => { paused = !paused; if (paused && aiThinking) { aiThinking = false; aiGen++; } refresh(); });
+  $('#mvPause').addEventListener('click', () => { if (paused) { watchGo(); return; } paused = true; if (aiThinking) { aiThinking = false; aiGen++; } refresh(); });   // 13s: «▶ Play» ở đây cũng qua watchGo (đang chọn quân 🎲 vẫn chạy)
   $('#sNew').addEventListener('click', () => {
     sheet.classList.add('hidden');
     if (mode === 'setup') { endSetup(); return; }        // đang xếp bàn → y như bấm ✓ Done (trước: ván bắt đầu mà dải nút xếp bàn còn nằm đó)
@@ -1049,7 +1050,8 @@
     box.classList.toggle('off', set.npc === 'off');
     box2.classList.toggle('hidden', !two); box.classList.toggle('two', two);
     for (const e of $$('.noWatch', sheet)) e.classList.toggle('hidden', two);
-    const go = $('#sClose'); go.textContent = two ? '▶ Play' : 'Close'; go.classList.toggle('gold', two);
+    $('#sClose').classList.toggle('gold', two);
+    for (const [q, chu] of [['#sClose', 'Close'], ['.setuprow .done', '✓ Done'], ['.seldone', 'Done']]) for (const e of $$(q)) e.textContent = two ? '▶ Play' : chu;
     $('#npcT1').textContent = two ? '♔ White player' : 'Computer player';
     for (const e of $$('.npcYou', box)) e.classList.toggle('hidden', two);
     if (was2 && two) requestAnimationFrame(() => eloW2.to(set.npcElo2, false));
@@ -1579,7 +1581,7 @@
     if (i >= 0) set.diceIds.splice(i, 1); else set.diceIds.push(p.home);
     sfx('select', 0.6); paintChosen();
   }
-  for (const P of [pW, pB]) $('.seldone', P).addEventListener('click', endSelect);
+  for (const P of [pW, pB]) $('.seldone', P).addEventListener('click', () => { if (set.npc === 'watch') watchGo(); else endSelect(); });
 
   /* ---------- lối cho bộ thử (gọi vào code thật) ---------- */
   window.__chess = {

@@ -19,6 +19,7 @@
   .row { display:flex; align-items:center; gap:12px; min-height:46px; }
   .who { font-size:20px; color:var(--sub); font-weight:700; letter-spacing:.5px; white-space:nowrap; }
   .who .pc { font-size:30px; vertical-align:-4px; }
+  .selrow .who { flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; } .selrow .btn { flex:none; }   /* 13s: màn hẹp (phone) → chữ co lại, nút không lòi khỏi màn */
   .clk { font-size:24px; font-weight:800; font-variant-numeric:tabular-nums; color:#e8dcc8; background:rgba(0,0,0,.35); border:2px solid rgba(255,207,106,.35); border-radius:10px; padding:2px 10px; margin-right:8px; white-space:nowrap; }
   .panel.turn .clk { border-color:var(--gold); color:#fff; }
   .clk.low { color:#ff6b6b; border-color:#ff6b6b; }
@@ -368,7 +369,7 @@
 
 <button id="gear" title="Settings">⚙</button>
 <button id="homeBtn" class="hidden" title="Bon's Games" aria-label="Bon's Games">🏠</button>
-<div id="ver">v13r</div>
+<div id="ver">v13s</div>
 <div id="leavePop" class="hidden"></div>
 <div id="dragGhost" class="hidden"></div>
 <div id="pickPop" class="hidden"><div class="card">
