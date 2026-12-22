@@ -76,6 +76,15 @@
     background:linear-gradient(#ffe3a0,#f0b847); box-shadow:0 0 16px rgba(255,207,106,.7); }
   .wheel .ew-list { position:relative; z-index:1; }
   .wheel .ew-hint { text-align:center; font-size:13px; color:var(--sub); margin-top:4px; }
+  /* 13r (Nam 12-21): xem 2 máy đánh → mỗi bên: list em xếp DỌC bên trái, bánh xe Elo ngay bên phải */
+  #npcBox.two, #npcBox.two #npcBox2 { display:grid; grid-template-columns:minmax(0,1.35fr) minmax(0,1fr); column-gap:14px; align-items:start; }
+  #npcBox.two #npcBox2 { grid-column:1 / -1; }
+  #npcBox.two .npcf { grid-column:1; grid-row:2; flex-direction:column; }
+  #npcBox.two .grp.elo { grid-column:2; grid-row:1; text-align:center; } #npcBox.two .grp.elo span { display:none; }
+  #npcBox.two .wheel { grid-column:2; grid-row:2; width:100%; margin-top:0; }
+  #npcBox.two .npcf > .opt { flex:none; height:48px; min-height:0; flex-direction:row; gap:12px; padding:0 14px; font-size:16px; text-align:left; }
+  #npcBox.two .npcf > .opt img { width:40px; height:40px; }
+  #npcBox.two .npcf > .thumb { right:var(--pad); bottom:auto; width:auto; height:48px; transform:translateY(calc(100% * var(--i))); }
   .panel .who img.npcface { width:40px; height:40px; object-fit:contain; vertical-align:-10px; }
   .panel .who .npcelo { font-size:.7em; color:var(--gold); margin-left:4px; }
   /* 13o bong bóng truyện tranh (Nam 12-08 «trong khu như trong truyện tranh đang nói truyện»): con của .pin bảng MÁY (bảng đó xoay về
@@ -359,7 +368,7 @@
 
 <button id="gear" title="Settings">⚙</button>
 <button id="homeBtn" class="hidden" title="Bon's Games" aria-label="Bon's Games">🏠</button>
-<div id="ver">v13q</div>
+<div id="ver">v13r</div>
 <div id="leavePop" class="hidden"></div>
 <div id="dragGhost" class="hidden"></div>
 <div id="pickPop" class="hidden"><div class="card">
@@ -379,18 +388,18 @@
   <div class="grp">🎮 Game mode</div>
   <div class="opts seg" data-k="ability"><button class="opt" data-v="off">Normal — no abilities</button><button class="opt" data-v="on">Abilities — with cards</button></div>
   <div class="grp">🤖 Play vs computer</div>
-  <div class="opts seg" data-k="npc"><button class="opt" data-v="off">Off — 2 players</button><button class="opt" data-v="on">On — play a friend</button><button class="opt" data-v="watch">Watch — 2 friends play</button></div>
+  <div class="opts seg" data-k="npc"><button class="opt" data-v="off">🙂🙂 2 players</button><button class="opt" data-v="on">1 player</button><button class="opt" data-v="watch">Watch — 2 friends play</button></div>
   <div id="npcBox" class="off">
     <div class="grp" id="npcT1">Computer player</div>
     <div class="opts seg npcf" data-k="npcFriend"><button class="opt" data-v="froggy"><img alt=""><span>Froggy</span></button><button class="opt" data-v="chicken"><img alt=""><span>Chicken Banana</span></button><button class="opt" data-v="babyfrog"><img alt=""><span>Baby Froggy</span></button><button class="opt" data-v="pillow"><img alt=""><span>Pillow</span></button></div>
     <div class="grp npcYou">You play</div>
     <div class="opts seg npcYou" data-k="npcColor"><button class="opt" data-v="w">♔ White</button><button class="opt" data-v="b">♚ Black</button><button class="opt" data-v="r">🎲 Random</button></div>
-    <div class="grp">Level (Elo) — scroll up or down</div>
+    <div class="grp elo">Level (Elo)<span> — scroll up or down</span></div>
     <div id="eloWheel" class="wheel"><div class="ew-band"></div><div class="ew-list"></div><div class="ew-hint">easy ↑ · ↓ hard</div></div>
     <div id="npcBox2" class="hidden">
       <div class="grp">♚ Black player</div>
       <div class="opts seg npcf" data-k="npcFriend2"><button class="opt" data-v="froggy"><img alt=""><span>Froggy</span></button><button class="opt" data-v="chicken"><img alt=""><span>Chicken Banana</span></button><button class="opt" data-v="babyfrog"><img alt=""><span>Baby Froggy</span></button><button class="opt" data-v="pillow"><img alt=""><span>Pillow</span></button></div>
-      <div class="grp">Level (Elo) — scroll up or down</div>
+      <div class="grp elo">Level (Elo)<span> — scroll up or down</span></div>
       <div id="eloWheel2" class="wheel"><div class="ew-band"></div><div class="ew-list"></div><div class="ew-hint">easy ↑ · ↓ hard</div></div>
     </div>
   </div>
@@ -398,10 +407,10 @@
   <div id="timeWheel" class="wheel"><div class="ew-band"></div><div class="ew-list"></div><div class="ew-hint">each player gets this much time</div></div>
   <div class="grp">Board</div>
   <div class="opts seg" data-k="board"><button class="opt" data-v="flat">Flat — like chess.com</button><button class="opt" data-v="tiltTurn">3D tilted — turns to each player (warrior pieces)</button></div>
-  <div class="grp">Battle length</div>
-  <div class="opts seg" data-k="battleLen"><button class="opt" data-v="long">Long — blocks back and forth</button><button class="opt" data-v="short">Short — one round</button><button class="opt" data-v="off">Off — no battle</button></div>
-  <div class="grp">Close-up</div>
-  <div class="opts seg" data-k="cutscene"><button class="opt" data-v="toward">Faces the player who captured</button><button class="opt" data-v="side">Side view</button></div>
+  <div class="grp noWatch">Battle length</div>
+  <div class="opts seg noWatch" data-k="battleLen"><button class="opt" data-v="long">Long — blocks back and forth</button><button class="opt" data-v="short">Short — one round</button><button class="opt" data-v="off">Off — no battle</button></div>
+  <div class="grp noWatch">Close-up</div>
+  <div class="opts seg noWatch" data-k="cutscene"><button class="opt" data-v="toward">Faces the player who captured</button><button class="opt" data-v="side">Side view</button></div>
   <div class="grp">🎲 Dice card</div>
   <div class="opts seg" data-k="dice"><button class="opt" data-v="off">Off</button><button class="opt" data-v="all">All — every battle</button><button class="opt" data-v="select">Select — pick pieces…</button></div>
   <div class="grp">Sound</div>

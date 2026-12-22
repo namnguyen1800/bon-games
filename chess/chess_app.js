@@ -709,6 +709,7 @@
     pushHist(before);
     hideDice();
     refreshDuring(R.S);
+    view.setCfg({ battleLen: set.npc === 'watch' ? 'off' : set.battleLen });   // 13r (Nam 12-21): xem 2 máy = không hiện 2 con đánh nhau; mức đã chọn cho kiểu chơi khác giữ nguyên
     await view.play(R.ev, before, R.S, { dice: showDice });
     S = R.S;
     logMove(before, m, R);
@@ -877,6 +878,7 @@
     const th = document.createElement('div'); th.className = 'thumb'; g.insertBefore(th, g.firstChild);
     let d = null;
     g.addEventListener('pointerdown', e => {
+      if (getComputedStyle(g).flexDirection === 'column') return;   // 13r list dọc: chỉ CHẠM, không kéo núm (vuốt cuộn ⚙ mà cho kéo là đổi nhầm em)
       const os = $$('.opt', g);
       d = { x: e.clientX, id: e.pointerId, w: th.getBoundingClientRect().width, i: Math.max(0, os.findIndex(o => o.classList.contains('on'))), n: os.length, moved: false, pos: 0 };
     });
@@ -914,7 +916,15 @@
   }
   for (const g of $$('.seg')) segify(g);
   $('#gear').addEventListener('click', () => { if (view && view.playing) return; goLive(); paintSheet(); sheet.classList.remove('hidden'); });
-  $('#sClose').addEventListener('click', () => { sheet.classList.add('hidden'); maybeAI(); });
+  $('#sClose').addEventListener('click', () => {
+    sheet.classList.add('hidden');
+    if (set.npc === 'watch' && mode === 'play') {        // 13r: nút này là «▶ Play» → 2 máy phải CHẠY: đang Pause thì chạy tiếp, ván đã hết thì ván mới
+      const was = paused; paused = false;
+      if (S && S.result) { newGame(); return; }
+      if (was) refresh();
+    }
+    maybeAI();
+  });
   sheet.addEventListener('click', e => { if (e.target === sheet) { sheet.classList.add('hidden'); maybeAI(); } });
   // 13q bảng nước đi: chạm 1 nước = xem lại lúc đó · ▶ = về ván đang chơi · ⏸ chỉ lúc xem 2 máy đánh
   $('#mvList').addEventListener('click', e => { const b = e.target.closest('.mv'); if (b) lookAt(+b.dataset.i); });
@@ -1037,7 +1047,9 @@
   function paintNpcBox() {
     const box = $('#npcBox'), box2 = $('#npcBox2'), wasOff = box.classList.contains('off'), was2 = box2.classList.contains('hidden'), two = set.npc === 'watch';
     box.classList.toggle('off', set.npc === 'off');
-    box2.classList.toggle('hidden', !two);
+    box2.classList.toggle('hidden', !two); box.classList.toggle('two', two);
+    for (const e of $$('.noWatch', sheet)) e.classList.toggle('hidden', two);
+    const go = $('#sClose'); go.textContent = two ? '▶ Play' : 'Close'; go.classList.toggle('gold', two);
     $('#npcT1').textContent = two ? '♔ White player' : 'Computer player';
     for (const e of $$('.npcYou', box)) e.classList.toggle('hidden', two);
     if (was2 && two) requestAnimationFrame(() => eloW2.to(set.npcElo2, false));
