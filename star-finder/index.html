@@ -113,6 +113,7 @@
   const BOSS_R = 60, BOSS_HP = 5, BOSS_TRIG = 10 * 32, RAGE_K = 1.6, WIND_MAX = 110;
   // Đợt 4: nhiều loại boss. Bon chọn trong bảng "Pick a boss!" (Nam chọn 11-14: giống bảng chọn baby). Boss trong màn: { t: 'boss', id } — không có id = Vua Sấm (save cũ y nguyên)
   const BOSS_KINDS = ['thunder', 'rock', 'dino', 'whale', 'robot', 'bee', 'owl', 'ice', 'dragon', 'octo', 'kong']; // đủ 10 boss + Gorilla King (12-20)
+  const KO_MAX = 10, KO_DEF = 3; // 12-22 (Nam): luật KO — level.ko = số tim của Baby (1–10), không có = Bounce (chỉ văng ra, không bao giờ thua)
   const MAX_BOSS = 3; // 12-16 (Nam: "hơn 1 boss trong 1 màn"): tối đa 3 con / màn (mốc thử — iPad nặng)
   const BOSS_NAME = { thunder: 'Thunder King', rock: 'Rock Giant', dino: 'Twister Dino', whale: 'Wind Whale', robot: 'Magnet Robot', bee: 'Queen Bee', owl: 'Night Owl', ice: 'Ice Queen', dragon: 'Lava Dragon', octo: 'Big Octopus', kong: 'Gorilla King' };
   const GROUND_BOSS = { rock: 1, dino: 1, robot: 1, dragon: 1, octo: 1, kong: 1 }; // boss đứng trên đất (đặt lơ lửng thì rơi xuống)
@@ -200,6 +201,7 @@
     for (const o of L.objs) if (o.t === 'boss' && !(BOSS_KINDS.indexOf(o.id) > 0)) delete o.id; // Vua Sấm / loại lạ = không có id
     if (L.hitMode !== 'bounce') delete L.hitMode; // luật của màn (bảng Rules): hitMode 'bounce' hoặc không có (= kill) · bossStar true hoặc không có
     if (!L.bossStar) delete L.bossStar;
+    if (L.ko >= 1) L.ko = Math.min(KO_MAX, Math.round(L.ko)); else delete L.ko;
     return L;
   }
   function sampleLevel(i) { return normLevel(clone(SAMPLES[i])); }
@@ -635,6 +637,7 @@
   // Đợt 3 — trạng thái đánh nhau (dựng lại mỗi lần rebuild: đổi mode / sửa màn; baby về Start thì GIỮ vũ khí + tim boss)
   let bossObjs = [], bosses = []; // 12-16: mọi boss của màn; `boss` = con đang được để ý (đang đánh + gần baby nhất) — bảng tim, bộ thử, hình 3D dựa vào nó
   let weaponObjs = [], bossObj = null, weaponList = [], autoRock = null, palPage = 0;
+  let hp = 0, hpT = 0, ko = false, koT = 0, koPick = KO_DEF; // 12-22 luật KO: tim còn lại · tim vừa mất đang nảy · đã KO · bao lâu rồi · số tim nhớ lại khi bật lại KO
   let bag = [], taken = new Set(); // 12-16 (Nam): món lượm xong biến mất khỏi màn, cất vào túi (đá: mỗi đống = 1 viên, có thể trùng) · nút Switch đổi món đang cầm
   let weapon = null, atkCd = 0, atkKey = false, shots = [], slashT = 0, slashDir = 1, boss = null, bolts = [], wind = { dir: 0, t: 2, str: 0 }, storm = 0, rage = false, lockT = 0, noWpT = 0;
   let fightN = { fired: 0, kills: 0, bounces: 0, bossHits: 0, zaps: 0 };
@@ -661,7 +664,7 @@
   function showHint(t) { hintText = t; hintT = 4; }
   function setMode(m) {
     if (stroke) endStroke();
-    if (overlay === 'win') overlay = null; // đổi mode / đổi màn thì khung khen tự đóng
+    if (overlay === 'win' || overlay === 'ko') overlay = null; // đổi mode / đổi màn thì khung khen tự đóng
     if (m === 'play' && zoomAll) { zoomAll = false; const b = zoomBack || { x: 0, y: 0 }; camX = b.x; camY = b.y; } // Play luôn cỡ thường
     mode = m; sel = null; drag = null;
     rebuild(); respawn();
@@ -720,8 +723,15 @@
     return { ground: ground, line: onLine };
   }
 
+  // 12-22 (Nam chọn): màn để KO thì enemy đụng, boss đánh trúng, gai / lửa / rớt hố đều mất 1 tim; hết tim = KO → làm lại CẢ màn (boss đầy tim, vũ khí nằm lại chỗ cũ)
+  function loseHeart() {
+    if (!level.ko || won || ko) return;
+    hp = Math.max(0, hp - 1); hpT = 0.6; tone(300, 0.18, 'triangle', 0.12, 170);
+    if (!hp) { ko = true; koT = 0; hero.jbuf = 0; }
+  }
   function ouch(kind) {
     const b = hero;
+    loseHeart();
     b.ouchT = 0.75; ouches++; shakeT = 0.25;
     say(b.id, 'scream', 0.42); // "Ốp!" / "Ba!" / "Ah!" — 1 tiếng, không phải cả tràng
     fx('ouch', b.x, b.y, kind);
@@ -748,7 +758,7 @@
 
   function physStep(dt) {
     const b = hero;
-    if (b.ouchT > 0) { b.ouchT -= dt; if (b.ouchT <= 0) respawn(); return; }
+    if (b.ouchT > 0) { b.ouchT -= dt; if (b.ouchT <= 0) { if (ko) b.ouchT = 0.01; else respawn(); } return; } // KO vì gai / lửa / hố: nằm yên tại chỗ đợi bảng KO
     for (const e of enemies) enemyStep(e, dt);
     fightStep(dt);
     if (b.hurtT > 0) b.hurtT -= dt;
@@ -758,9 +768,9 @@
     if (b.swim && !b.wasSwim) { b.swam = true; noise('splash'); fx('splash', b.x, wt.r.y, b.vy > 250 ? 'big' : ''); }
     b.wasSwim = b.swim;
     // đang bị hất lùi → nút đi tạm không ăn, để cú hất thấy rõ
-    const dirIn = (won || b.knockT > 0) ? 0 : (inp.right ? 1 : 0) - (inp.left ? 1 : 0);
+    const dirIn = (won || ko || b.knockT > 0) ? 0 : (inp.right ? 1 : 0) - (inp.left ? 1 : 0);
     if (dirIn) b.dir = dirIn;
-    if (inp.jumpPressed) { inp.jumpPressed = false; if (!won) b.jbuf = JBUF; }
+    if (inp.jumpPressed) { inp.jumpPressed = false; if (!won && !ko) b.jbuf = JBUF; }
     if (b.jbuf > 0) b.jbuf -= dt;
     if (b.coyote > 0) b.coyote -= dt;
     if (b.swim) {
@@ -816,11 +826,13 @@
       }
     }
     // đụng enemy → bị hất lùi ra xa nó (KHÔNG về Start, không tính thua — Nam chốt 10-27)
+    if (ko) return; // hết tim: không lấy star, không trúng gì nữa
     if (b.hurtT <= 0 && !won) for (const e of enemies) {
       if (e.gone) continue;
       const dx = b.x - e.x, dy = b.y - e.y, rr2 = RC + e.rc - 4;
-      if (dx * dx + dy * dy < rr2 * rr2) { bump(e, dx); break; }
+      if (dx * dx + dy * dy < rr2 * rr2) { bump(e, dx); if (level.ko) b.hurtT = 1.2; break; } // luật KO: nhấp nháy lâu hơn chút, khỏi mất 2 tim liền
     }
+    if (ko) return;
     for (const h of hazards) if (circleRect(b.x, b.y, RC - 2, h.hit)) { ouch(h.o.t); return; }
     if (b.y > LVB + 60) { ouch('fall'); return; }
     for (let i = 0; i < starObjs.length; i++) {
@@ -840,7 +852,7 @@
   function bump(e, dx) {
     const b = hero, s = dx > 0.5 ? 1 : dx < -0.5 ? -1 : -b.dir;
     b.vx = s * KNOCK_VX; b.vy = -KNOCK_VY; b.grounded = false; b.coyote = 0; b.jbuf = 0;
-    b.hurtT = 0.7; b.knockT = 0.3; bumps++; shakeT = 0.12; e.winkT = 0.5;
+    loseHeart(); b.hurtT = 0.7; b.knockT = 0.3; bumps++; shakeT = 0.12; e.winkT = 0.5;
     e.mind = 'patrol'; e.calmT = CALM_T; e.sees = false; e.dir = e.x > b.x ? 1 : -1; // hất xong thì quay đi, một lúc không đuổi
     noise('bump'); say(b.id, 'dizzy', 0.8); fx('bump', b.x - s * RC * 0.8, b.y);
     for (let i = 0; i < 6; i++) {
@@ -890,6 +902,7 @@
   }
   function resetFight() {
     drops = []; loot = []; clangT = 0; gustV = 0; honey = []; honeyK = 1; dusk = 0;
+    hp = level.ko || 0; hpT = 0; ko = false; koT = 0;
     weapon = null; bag = []; taken = new Set(); atkCd = 0; shots = []; slashT = 0; bolts = []; bosses = newBosses(); focusBoss(); wind = { dir: 0, t: 2, str: 0 }; storm = 0; rage = false; lockT = 0; noWpT = 0;
     fightN = { fired: 0, kills: 0, bounces: 0, bossHits: 0, zaps: 0 };
     // màn có boss mà Bon quên đặt vũ khí → tự có đống đá cạnh Start (star bị khoá thì phải luôn có cách hạ boss)
@@ -904,7 +917,7 @@
     weapon = ks[(ks.indexOf(weapon) + 1) % ks.length]; noise('click'); fx('weapon', hero.x, hero.y - 10);
   }
   function attack() {
-    if (atkCd > 0 || won) return;
+    if (atkCd > 0 || won || ko) return;
     const b = hero, d = b.dir || 1;
     if (!weapon) { atkCd = 0.4; if (noWpT <= 0) { showHint('Find a weapon first!'); noWpT = 3; } return; }
     fightN.fired++; b.flapT = 0.15;
@@ -1572,27 +1585,43 @@
       for (let i = 0; i < BOSS_HP; i++) text('♥', mx + 18 + i * 25, BAR + 88, 24, i < B.hp ? '#ef4444' : 'rgba(255,255,255,0.3)');
     });
   }
-  function drawRules() { // bảng luật của màn (mở từ ô "Rules" ở trang 2 thanh món)
-    panel(202, 130, 620, 470);
-    text('Rules for this level', WW / 2, 180, 34, '#b45309'); closeX(782, 168);
-    const on = !!level.bossStar;
-    button(242, 222, 540, 96, on ? '#fef3c7' : '#ffffff', on ? '#f59e0b' : '#e2e8f0', function() { if (level.bossStar) delete level.bossStar; else level.bossStar = true; noise('click'); afterEdit(); }, 1);
-    text('Boss guards the star', 266, 254, 24, '#334155', 'left');
-    text(bossObj ? 'This level already has a boss you placed.' : on ? 'Beat the boss first, then the star unlocks.' : 'No boss. Just grab the star.', 266, 288, 16, '#64748b', 'left', '600');
-    rr(672, 248, 84, 44, 22); ctx.fillStyle = on ? '#22c55e' : '#cbd5e1'; ctx.fill();
-    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(on ? 734 : 694, 270, 17, 0, TAU); ctx.fill();
-    text('When a weapon hits an enemy:', 242, 356, 22, '#334155', 'left');
-    const isKill = level.hitMode !== 'bounce';
-    for (const o of [{ i: 0, id: 'kill', label: 'Kill', sub: 'The enemy is gone.' }, { i: 1, id: 'bounce', label: 'Bounce', sub: 'The enemy only bounces away.' }]) {
-      const x = 242 + o.i * 280, pick = (o.id === 'kill') === isKill;
-      button(x, 384, 260, 110, pick ? '#fef3c7' : '#ffffff', pick ? '#f59e0b' : '#e2e8f0', function() { if (o.id === 'bounce') level.hitMode = 'bounce'; else delete level.hitMode; persist(); noise('click'); }, 1);
-      rr(x + 18, 402, 40, 40, 8); ctx.fillStyle = '#fff'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = pick ? '#16a34a' : '#94a3b8'; ctx.stroke();
-      if (pick) { ctx.lineWidth = 6; ctx.lineCap = 'round'; ctx.strokeStyle = '#16a34a'; ctx.beginPath(); ctx.moveTo(x + 26, 423); ctx.lineTo(x + 35, 432); ctx.lineTo(x + 51, 411); ctx.stroke(); }
-      text(o.label, x + 72, 422, 26, '#334155', 'left');
-      text(o.sub, x + 18, 468, 15, '#64748b', 'left', '600');
+  // bảng luật của màn (mở từ ô "Rules" ở trang 2 thanh món). RULES_UI = chỗ các nút, bộ thử đọc cùng số này
+  const RULES_UI = { boss: { x: 242, y: 112, w: 540, h: 88 }, kill: { x: 242, y: 246, w: 260, h: 92 }, bounce: { x: 522, y: 246, w: 260, h: 92 },
+    hitBounce: { x: 242, y: 390, w: 260, h: 92 }, hitKO: { x: 522, y: 390, w: 260, h: 92 }, less: { x: 242, y: 500, w: 68, h: 62 }, more: { x: 714, y: 500, w: 68, h: 62 }, done: { x: 412, y: 592, w: 200, h: 60 } };
+  function drawRules() {
+    const U = RULES_UI;
+    panel(202, 40, 620, 636);
+    text('Rules for this level', WW / 2, 78, 32, '#b45309'); closeX(782, 78);
+    const on = !!level.bossStar, B = U.boss;
+    button(B.x, B.y, B.w, B.h, on ? '#fef3c7' : '#ffffff', on ? '#f59e0b' : '#e2e8f0', function() { if (level.bossStar) delete level.bossStar; else level.bossStar = true; noise('click'); afterEdit(); }, 1);
+    text('Boss guards the star', 266, 141, 24, '#334155', 'left');
+    text(bossObj ? 'This level already has a boss you placed.' : on ? 'Beat the boss first, then the star unlocks.' : 'No boss. Just grab the star.', 266, 174, 16, '#64748b', 'left', '600');
+    rr(672, 134, 84, 44, 22); ctx.fillStyle = on ? '#22c55e' : '#cbd5e1'; ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(on ? 734 : 694, 156, 17, 0, TAU); ctx.fill();
+    const card = function(R, pick, label, sub, fn) { // ô chọn 1 trong 2, có dấu tick
+      button(R.x, R.y, R.w, R.h, pick ? '#fef3c7' : '#ffffff', pick ? '#f59e0b' : '#e2e8f0', function() { fn(); persist(); noise('click'); }, 1);
+      rr(R.x + 18, R.y + 12, 38, 38, 8); ctx.fillStyle = '#fff'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = pick ? '#16a34a' : '#94a3b8'; ctx.stroke();
+      if (pick) { ctx.lineWidth = 6; ctx.lineCap = 'round'; ctx.strokeStyle = '#16a34a'; ctx.beginPath(); ctx.moveTo(R.x + 26, R.y + 32); ctx.lineTo(R.x + 35, R.y + 41); ctx.lineTo(R.x + 50, R.y + 20); ctx.stroke(); }
+      text(label, R.x + 70, R.y + 32, 25, '#334155', 'left'); text(sub, R.x + 18, R.y + 71, 15, '#64748b', 'left', '600');
+    };
+    const isKill = level.hitMode !== 'bounce', K = level.ko || 0;
+    text('When a weapon hits an enemy:', 242, 225, 21, '#334155', 'left');
+    card(U.kill, isKill, 'Kill', 'The enemy is gone.', function() { delete level.hitMode; });
+    card(U.bounce, !isKill, 'Bounce', 'The enemy only bounces away.', function() { level.hitMode = 'bounce'; });
+    text('When Baby gets hit:', 242, 369, 21, '#334155', 'left');
+    card(U.hitBounce, !K, 'Bounce', 'Baby only bounces away.', function() { if (level.ko) koPick = level.ko; delete level.ko; });
+    card(U.hitKO, !!K, 'KO', 'Lose a heart. No hearts = KO!', function() { if (!level.ko) level.ko = koPick; });
+    // số tim: − bên trái đỏ, + bên phải xanh; đang để Bounce thì mờ đi, bấm không ăn
+    const n = K || koPick; ctx.save(); if (!K) ctx.globalAlpha = 0.35;
+    for (const q of [[U.less, K > 1, -1, '#ef4444', '#b91c1c'], [U.more, K && K < KO_MAX, 1, '#22c55e', '#15803d']]) {
+      const R = q[0], cx = R.x + R.w / 2, cy = R.y + R.h / 2; ctx.save(); if (K && !q[1]) ctx.globalAlpha = 0.35;
+      button(R.x, R.y, R.w, R.h, q[3], q[4], q[1] ? function() { level.ko = clamp(level.ko + q[2], 1, KO_MAX); koPick = level.ko; persist(); noise('click'); } : function() {}, 1);
+      ctx.lineWidth = 7; ctx.lineCap = 'round'; ctx.strokeStyle = '#fff'; ctx.beginPath(); ctx.moveTo(cx - 13, cy); ctx.lineTo(cx + 13, cy); if (q[2] > 0) { ctx.moveTo(cx, cy - 13); ctx.lineTo(cx, cy + 13); } ctx.stroke(); ctx.restore();
     }
-    button(412, 520, 200, 60, '#dcfce7', '#22c55e', function() { overlay = null; noise('click'); }, 1);
-    text('Done', 512, 551, 24, '#166534');
+    for (let i = 0; i < n; i++) heart(WW / 2 + (i - (n - 1) / 2) * 34, 521, 14, '#ef4444');
+    text(n === 1 ? '1 heart: one hit and KO!' : n + ' hearts', WW / 2, 553, 17, '#64748b', 'center', '700'); ctx.restore();
+    button(U.done.x, U.done.y, U.done.w, U.done.h, '#dcfce7', '#22c55e', function() { overlay = null; noise('click'); }, 1);
+    text('Done', 512, 623, 24, '#166534');
   }
   function pickWing(i) {
     const b = hero, s = wingObjs[i], cx = (s.x + 0.5) * CELL, cy = BAR + (s.y + 0.5) * CELL;
@@ -1630,7 +1659,7 @@
     if (playing) {
       if (b.ouchT > 0) f = 'ouch';
       else if (won) f = 'phew';
-      else if (b.hurtT > 0.2) f = 'dizzy'; // vừa bị enemy hất (mặt choáng như gag "Dizzy~" bên Flappy)
+      else if (ko || b.hurtT > 0.2) f = 'dizzy'; // vừa bị enemy hất (mặt choáng như gag "Dizzy~" bên Flappy)
       else if (b.winkT > 0) f = 'wink';
       else if (b.swim) { if (b.vy < -100) f = 'flap'; }
       else if (!b.grounded && b.vy < -150) f = 'flap';
@@ -1710,7 +1739,7 @@
     if (isVert(o)) { o.w = 1; o.h = len; } else { o.w = len; o.h = 1; }
     fitObj(o); afterEdit(); noise('click');
   }
-  // nút "+ Map Expand": thêm 1 màn hình bên phải; khối chạm mép phải cũ kéo dài theo, không có đất ở đáy thì thêm đất
+  // nút xanh → (dài thêm): thêm 1 màn hình bên phải; khối chạm mép phải cũ kéo dài theo, không có đất ở đáy thì thêm đất
   function makeLonger() {
     if (level.cols >= MAX_COLS) return;
     pushUndo(snapshot());
@@ -1720,7 +1749,7 @@
     if (!floor) level.objs.push({ t: 'block', x: old, y: ROWS - 2, w: COLS, h: 2 });
     sel = null; afterEdit(); setCam(maxCam()); setCamY(camY); noise('place');
   }
-  // 12-16 (Nam: "Cắt bớt map"): bỏ 1 màn hình bên phải, ngược với Map Expand. Món nằm hẳn trong phần cắt mất theo; khối/hồ/gai vắt qua mép thì ngắn lại;
+  // 12-16 (Nam: "Cắt bớt map"): bỏ 1 màn hình bên phải, ngược với makeLonger. Món nằm hẳn trong phần cắt mất theo; khối/hồ/gai vắt qua mép thì ngắn lại;
   // Start / Star luôn phải có → dời vào sát mép mới (chỗ trống gần nhất phía trên); nét vẽ bị cắt đúng ở mép. Undo lấy lại hết, kể cả nét.
   function cutLine(L, xm) { // nét [x, y, x, y…] → các khúc nằm bên trái xm
     const out = []; let cur = [];
@@ -1754,12 +1783,34 @@
     if (zoomFit() >= 1) zoomAll = false;
     sel = null; afterEdit(); setCam(maxCam()); setCamY(camY); noise('click'); showHint('Map is smaller. Tap Undo to get it back');
   }
-  // nút ▲ cạnh "Map Expand": nới màn LÊN CAO thêm 1 màn hình (trời trống phía trên, Bon tự xây lên), tối đa gấp ba; màn hình cuộn lên phần mới
+  // nút xanh ↑ (cao thêm): nới màn LÊN CAO thêm 1 màn hình (trời trống phía trên, Bon tự xây lên), tối đa gấp ba; màn hình cuộn lên phần mới
   function makeTaller() {
     if (level.rows >= MAX_ROWS) return;
     pushUndo(snapshot());
     level.rows += ROWS;
     sel = null; afterEdit(); setCam(camX); setCamY(minCamY()); noise('place');
+  }
+  // 12-22 (Nam: nút tăng một bên, nút giảm một bên): bỏ 1 màn hình TRÊN CÙNG, ngược với makeTaller, cùng luật với makeShorter:
+  // món nằm hẳn trong phần cắt mất theo · khối/hồ vắt qua mép thì cụt đầu · enemy/boss vắt qua mép thì tụt xuống · Start/Star dời vào ô trống gần nhất dưới mép mới
+  function makeLower() {
+    if (level.rows <= ROWS) return;
+    const before = JSON.parse(snapshot()); before.lines = JSON.parse(JSON.stringify(level.lines));
+    level.rows -= ROWS; const top = topRow(), must = o => o.t === 'start' || o.t === 'star';
+    level.objs = level.objs.filter(o => must(o) || o.y + o.h > top);
+    for (const o of level.objs) if (o.y < top && !must(o)) { if (canRH(o) && !KINDS[o.t].sq) { o.h += o.y - top; o.y = top; } fitObj(o); }
+    for (const o of level.objs) if (o.y < top && must(o)) {
+      // ô trống: không đè món nào (nước thì được), Start và Star cách nhau ít nhất 1 ô
+      const free = (x, y) => !level.objs.some(q => { const p = must(q) ? 1 : 0; return q !== o && q.t !== 'water' && x < q.x + q.w + p && q.x - p < x + 1 && y < q.y + q.h + p && q.y - p < y + 1; });
+      let best = null, bd = 1e9;
+      for (let y = top; y < ROWS; y++) for (let x = 0; x < level.cols; x++) { const d = Math.abs(x - o.x) + y - top; if (d < bd && free(x, y)) { bd = d; best = [x, y]; } }
+      if (best) { o.x = best[0]; o.y = best[1]; } else fitObj(o);
+    }
+    // xoay nét 1/4 vòng để dùng chung cutLine: giữ phần nằm dưới ym
+    const ym = levelTop() + LW / 2, turn = L => L.map((v, i) => i % 2 ? L[i - 1] : -L[i + 1]), back = L => L.map((v, i) => i % 2 ? -L[i - 1] : L[i + 1]);
+    level.lines = level.lines.reduce((a, L) => a.concat(cutLine(turn(L), -ym).map(back)), []);
+    before.linesAfter = JSON.parse(JSON.stringify(level.lines)); pushUndo(JSON.stringify(before));
+    if (zoomFit() >= 1) zoomAll = false;
+    sel = null; afterEdit(); setCam(camX); setCamY(minCamY()); noise('click'); showHint('Map is lower. Tap Undo to get it back');
   }
   // Play: máy quay dọc giữ baby ở ~55% chiều cao màn chơi (màn 1 tầng thì luôn 0)
   function playCamY() { return hero.y - (BAR + (LVB - BAR) * 0.55); }
@@ -1771,33 +1822,52 @@
       const s = level.objs.find(o => o.t === tool);
       if (s) { s.x = gx; s.y = gy; fitObj(s); sel = s; pushUndo(before); afterEdit(); noise('place'); return; }
     }
+    barFor = null;
     const o = { t: tool, x: gx, y: gy, w: k.w, h: k.h };
     if (tool === 'boss') setBossId(o, bossPick);
     fitObj(o); level.objs.push(o); sel = o; pushUndo(before); afterEdit(); noise('place');
-    if (tool === 'enemy') showHint('Tap + at the top to make it bigger');
+    if (tool === 'enemy') showHint('Tap your enemy to make it bigger');
   }
   function setBossId(o, id) { if (id && id !== 'thunder') o.id = id; else delete o.id; }
   function afterEdit() { rebuild(); respawn(); persist(); }
-  // 12-16 (Nam): chạm món = chỉ kéo đi; nút Xoá / to-nhỏ hiện TO ở giữa phía trên màn chơi, chạm chỗ khác thì mất (thay nút × + chấm kéo nhỏ sát món)
-  const SELBAR = { y: BAR + 8, h: 68, gap: 10 };
+  // 12-22 (Nam): bấm vào món → kéo đi được, và hàng nút hiện NGAY TRÊN ĐẦU món đó (trước là giữa phía trên màn). Bên trái: nút tăng (xanh) ngang + dọc ·
+  // rồi nút giảm (đỏ) ngang + dọc · rồi xoay · Delete. Chỉ hiện khi BẤM vào món (vừa đặt món mới thì chưa hiện, để đặt món kế ngay phía trên không bị vướng).
+  const SELBAR = { b: 56, gap: 6, sep: 18, pad: 7, lift: 12 };
+  let barFor = null, barPin = null; // món vừa được bấm · chỗ đứng tạm giữ yên trong lúc bấm to / nhỏ liên tiếp (khỏi chạy khỏi ngón tay)
+  function canSize(o, id) { // nút hết tác dụng thì mờ
+    const k = KINDS[o.t];
+    return id === 'small' || id === 'w-' ? o.w > 1 : id === 'h-' ? o.h > 1 : id === 'big' ? o.w < k.sq : id === 'w+' ? o.w < level.cols : id === 'h+' ? o.h < level.rows : true;
+  }
+  function selBox() { // khung hàng nút (toạ độ màn hình) + món đang chọn nằm ở đâu
+    if (mode !== 'build' || !sel || sel !== barFor || overlay || level.objs.indexOf(sel) < 0) return null;
+    const o = sel, k = KINDS[o.t], G = [];
+    if (k.sq) G.push(['big'], ['small']); // enemy: luôn vuông 1–3 ô
+    else { const a = []; if (canRW(o)) a.push('w'); if (canRH(o)) a.push('h'); if (a.length) G.push(a.map(q => q + '+'), a.map(q => q + '-')); }
+    if (k.rot) G.push(['rot']);
+    if (canDelete(o)) G.push(['del']);
+    if (!G.length) return null;
+    const n = G.reduce((t, g) => t + g.length, 0), w = n * SELBAR.b + (n - G.length) * SELBAR.gap + (G.length - 1) * SELBAR.sep + SELBAR.pad * 2, h = SELBAR.b + SELBAR.pad * 2;
+    const z = zoomK(), q = rectOf(o), L = (q.x - camX) * z, R = L + q.w * z, T = BAR + (q.y - BAR - camY) * z, B = T + q.h * z;
+    if (R < 0 || L > WW || B < BAR || T > LVB) return null; // món đã cuộn khỏi màn
+    const side = level.rows > ROWS ? 78 : 8, top = BAR + 6; // màn cao: chừa nút ▲ ▼ ở mép phải
+    const e = o.t === 'enemy' ? enemies.find(v => v.o === o) : null, head = e ? q.h * z * (e.id === 'chicken' ? 1.25 : 0.3) : 0; // bạn thú đứng cao hơn ô của mình (Gà đội mũ cao gần gấp đôi) → chừa chỗ, khỏi che mặt
+    let cx = (Math.max(L, 0) + Math.min(R, WW)) / 2, y = T - head - SELBAR.lift - h, below = false;
+    if (y < top) { y = B + SELBAR.lift; below = true; if (y + h > LVB - 6) { y = top; below = false; } } // sát trần → xuống dưới món; món cao hết màn → nằm sát trần, đè lên món
+    let x = clamp(cx - w / 2, zoomFit() < 1 && y < ZOOM_UI.y + ZOOM_UI.h + 6 ? ZOOM_UI.x + ZOOM_UI.w + 8 : 8, WW - side - w);
+    if (barPin && barPin.o === o && !drag && clock < barPin.t) { x = barPin.x; y = barPin.y; below = barPin.below; cx = barPin.cx; }
+    return { G: G, x: x, y: y, w: w, h: h, cx: cx, below: below };
+  }
   function selButtons() {
-    if (mode !== 'build' || !sel || overlay || level.objs.indexOf(sel) < 0) return [];
-    const o = sel, k = KINDS[o.t], out = [];
-    if (canDelete(o)) out.push({ id: 'del', w: 136 });
-    if (k.sq) out.push({ id: 'big', w: 84 }, { id: 'small', w: 84 }); // enemy: luôn vuông 1–3 ô
-    else {
-      if (canRW(o)) out.push({ id: 'w+', w: 84 }, { id: 'w-', w: 84 });
-      if (canRH(o)) out.push({ id: 'h+', w: 84 }, { id: 'h-', w: 84 });
-    }
-    if (k.rot) out.push({ id: 'rot', w: 84 });
-    const tot = out.reduce((s, b) => s + b.w, 0) + SELBAR.gap * Math.max(0, out.length - 1); let x = Math.round(WW / 2 - tot / 2);
-    for (const b of out) { b.x = x; b.y = SELBAR.y; b.h = SELBAR.h; x += b.w + SELBAR.gap; }
+    const F = selBox(), out = []; if (!F) return out;
+    let x = F.x + SELBAR.pad;
+    for (const g of F.G) { for (const id of g) { out.push({ id: id, x: x, y: F.y + SELBAR.pad, w: SELBAR.b, h: SELBAR.b }); x += SELBAR.b + SELBAR.gap; } x += SELBAR.sep - SELBAR.gap; }
     return out;
   }
   // đổi cỡ bằng nút: dài/ngắn giữ mép TRÁI, cao/thấp giữ mép DƯỚI (khối/hồ/enemy đứng trên đất thì cao lên trời, không lún xuống đất)
   function sizeObj(o, id) {
     const k = KINDS[o.t], before = snapshot(), w0 = o.w, h0 = o.h, x0 = o.x, y0 = o.y;
     if (id === 'del') { if (!canDelete(o)) return; pushUndo(before); level.objs.splice(level.objs.indexOf(o), 1); sel = null; afterEdit(); noise('click'); return; }
+    const F = selBox(); if (F) barPin = { o: o, x: F.x, y: F.y, cx: F.cx, below: F.below, t: clock + 1.3 }; // giữ hàng nút đứng yên tới 1,3 giây sau cú bấm cuối
     if (id === 'rot') { rotateObj(o); return; }
     let nw = o.w, nh = o.h;
     if (id === 'big' || id === 'small') nw = nh = clamp(o.w + (id === 'big' ? 1 : -1), 1, k.sq);
@@ -1808,26 +1878,27 @@
     pushUndo(before); afterEdit(); noise('place');
   }
   function drawSelBar() {
-    const bs = selButtons(); if (!bs.length) return;
-    for (const b of bs) {
-      const red = b.id === 'del', green = b.id === 'rot';
-      button(b.x, b.y, b.w, b.h, red ? '#fee2e2' : green ? '#dcfce7' : '#eff6ff', red ? '#ef4444' : green ? '#16a34a' : '#3b82f6', function() { if (sel) sizeObj(sel, b.id); });
-      const cx = b.x + b.w / 2, cy = b.y + b.h / 2, col = red ? '#b91c1c' : green ? '#15803d' : '#1d4ed8';
-      ctx.save(); ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-      if (red) { // thùng rác + chữ Delete
-        const tx = b.x + 26; ctx.beginPath(); ctx.moveTo(tx - 11, cy - 9); ctx.lineTo(tx + 11, cy - 9); ctx.moveTo(tx - 4, cy - 13); ctx.lineTo(tx + 4, cy - 13); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(tx - 8, cy - 5); ctx.lineTo(tx - 6, cy + 13); ctx.lineTo(tx + 6, cy + 13); ctx.lineTo(tx + 8, cy - 5); ctx.stroke();
-        text('Delete', b.x + 46, cy + 1, 21, col, 'left', '800');
-      } else if (green) { // ↻
-        ctx.beginPath(); ctx.arc(cx, cy, 16, -Math.PI * 0.35, Math.PI * 1.25); ctx.stroke();
-        const ea = -Math.PI * 0.35, ex = cx + Math.cos(ea) * 16, ey = cy + Math.sin(ea) * 16;
-        ctx.beginPath(); ctx.moveTo(ex + 8, ey - 2); ctx.lineTo(ex - 5, ey - 10); ctx.lineTo(ex - 2, ey + 6); ctx.closePath(); ctx.fill();
-      } else {
-        const plus = b.id === 'w+' || b.id === 'h+' || b.id === 'big', ax = cx - 12;
-        if (b.id[0] === 'w') { ctx.beginPath(); ctx.moveTo(ax - 18, cy); ctx.lineTo(ax + 18, cy); ctx.moveTo(ax - 11, cy - 7); ctx.lineTo(ax - 18, cy); ctx.lineTo(ax - 11, cy + 7); ctx.moveTo(ax + 11, cy - 7); ctx.lineTo(ax + 18, cy); ctx.lineTo(ax + 11, cy + 7); ctx.stroke(); }
-        else if (b.id[0] === 'h') { ctx.beginPath(); ctx.moveTo(ax, cy - 20); ctx.lineTo(ax, cy + 20); ctx.moveTo(ax - 7, cy - 13); ctx.lineTo(ax, cy - 20); ctx.lineTo(ax + 7, cy - 13); ctx.moveTo(ax - 7, cy + 13); ctx.lineTo(ax, cy + 20); ctx.lineTo(ax + 7, cy + 13); ctx.stroke(); }
-        else { const s = plus ? 15 : 10; ctx.lineWidth = 3; rr(ax - s, cy - s, s * 2, s * 2, 3); ctx.stroke(); ctx.lineWidth = 4; }
-        const px = cx + 20; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(px - 9, cy); ctx.lineTo(px + 9, cy); if (plus) { ctx.moveTo(px, cy - 9); ctx.lineTo(px, cy + 9); } ctx.stroke();
+    const F = selBox(); if (!F) return;
+    button(F.x, F.y, F.w, F.h, 'rgba(255,255,255,0.94)', '#cbd5e1', function() {}); // nền: bấm vào khe giữa 2 nút không lỡ tay bỏ chọn món
+    const ax = clamp(F.cx, F.x + 24, F.x + F.w - 24), ay = F.below ? F.y : F.y + F.h, d = F.below ? -9 : 9; // mũi nhọn chỉ vào món
+    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.moveTo(ax - 11, ay); ctx.lineTo(ax, ay + d); ctx.lineTo(ax + 11, ay); ctx.closePath(); ctx.fill();
+    for (const b of selButtons()) {
+      const id = b.id, grow = id === 'w+' || id === 'h+' || id === 'big', shrink = id === 'w-' || id === 'h-' || id === 'small', can = canSize(sel, id);
+      ctx.save(); if (!can) ctx.globalAlpha = 0.35;
+      button(b.x, b.y, b.w, b.h, grow ? '#22c55e' : shrink ? '#ef4444' : '#f1f5f9', grow ? '#15803d' : shrink ? '#b91c1c' : '#94a3b8', function() { if (sel) sizeObj(sel, id); });
+      ctx.translate(b.x + b.w / 2, b.y + b.h / 2); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.lineWidth = 5; ctx.strokeStyle = ctx.fillStyle = grow || shrink ? '#ffffff' : '#334155';
+      if (id[0] === 'w' || id[0] === 'h') { // tăng: 2 mũi tên đẩy RA · giảm: 2 mũi tên ép VÀO một cái vạch
+        if (id[0] === 'h') ctx.rotate(-Math.PI / 2);
+        ctx.beginPath();
+        if (grow) { ctx.moveTo(-19, 0); ctx.lineTo(19, 0); for (const q of [-1, 1]) { ctx.moveTo(q * 11, -8); ctx.lineTo(q * 19, 0); ctx.lineTo(q * 11, 8); } }
+        else for (const q of [-1, 1]) { ctx.moveTo(q * 21, 0); ctx.lineTo(q * 7, 0); ctx.moveTo(q * 14, -7); ctx.lineTo(q * 7, 0); ctx.lineTo(q * 14, 7); }
+        ctx.stroke(); if (!grow) { ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(0, -12); ctx.lineTo(0, 12); ctx.stroke(); }
+      } else if (id === 'big' || id === 'small') { ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(-14, 0); ctx.lineTo(14, 0); if (grow) { ctx.moveTo(0, -14); ctx.lineTo(0, 14); } ctx.stroke(); }
+      else if (id === 'rot') {
+        ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(0, 0, 15, -Math.PI * 0.35, Math.PI * 1.25); ctx.stroke();
+        const ea = -Math.PI * 0.35, ex = Math.cos(ea) * 15, ey = Math.sin(ea) * 15; ctx.beginPath(); ctx.moveTo(ex + 8, ey - 2); ctx.lineTo(ex - 5, ey - 10); ctx.lineTo(ex - 2, ey + 6); ctx.closePath(); ctx.fill();
+      } else { // thùng rác
+        ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(-14, -9); ctx.lineTo(14, -9); ctx.moveTo(-5, -15); ctx.lineTo(5, -15); ctx.moveTo(-10, -4); ctx.lineTo(-8, 16); ctx.lineTo(8, 16); ctx.lineTo(10, -4); ctx.moveTo(-3, -1); ctx.lineTo(-2.5, 10); ctx.moveTo(3, -1); ctx.lineTo(2.5, 10); ctx.stroke();
       }
       ctx.restore();
     }
@@ -1837,7 +1908,7 @@
     if (!o && !tool && zoomK() < 1) { // đang nhìn xa: món nhỏ xíu → chạm gần là trúng (món gần nhất trong tầm 16 điểm trên màn hình)
       let best = 16 / zoomK(); for (const q of level.objs) { const r = rectOf(q), d = Math.hypot(Math.max(r.x - x, 0, x - r.x - r.w), Math.max(r.y - y, 0, y - r.y - r.h)); if (d < best) { best = d; o = q; } }
     }
-    if (o) { sel = o; drag = { id: id, kind: 'move', o: o, dx: x - o.x * CELL, dy: y - BAR - o.y * CELL, before: snapshot(), changed: false }; return; }
+    if (o) { if (barFor !== o) barPin = null; sel = barFor = o; drag = { id: id, kind: 'move', o: o, dx: x - o.x * CELL, dy: y - BAR - o.y * CELL, before: snapshot(), changed: false }; return; }
     if (tool) { placeAt(x, y); return; }
     sel = null;
   }
@@ -1846,7 +1917,7 @@
     const o = drag.o, k = KINDS[o.t];
     if (drag.kind === 'move') {
       const nx = clamp(Math.round((x - drag.dx) / CELL), 0, level.cols - o.w), ny = clamp(Math.round((y - BAR - drag.dy) / CELL), topRow(), ROWS - o.h);
-      if (nx !== o.x || ny !== o.y) { o.x = nx; o.y = ny; drag.changed = true; rebuild(); respawn(); }
+      if (nx !== o.x || ny !== o.y) { o.x = nx; o.y = ny; barPin = null; drag.changed = true; rebuild(); respawn(); }
     } else {
       const r = rectOf(o);
       let nw = canRW(o) ? clamp(Math.round((x - r.x) / CELL), 1, level.cols - o.x) : o.w;
@@ -2011,8 +2082,8 @@
       ctx.fillStyle = '#eda65c'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#b8732f'; ctx.stroke();
       ctx.fillStyle = 'rgba(255,255,255,0.22)'; rr(x + i + 5, y + j + 5, CELL - 14, 6, 3); ctx.fill();
     }
-    rr(x, y - 3, w, 10, 5); ctx.fillStyle = '#6cc04a'; ctx.fill();
-    ctx.fillStyle = '#4f9a35'; ctx.fillRect(x + 3, y + 5, w - 6, 2);
+    rr(x, y - 3, w, 10, 5); ctx.fillStyle = '#dcb983'; ctx.fill(); // 12-22: mặt khối là đường đất (Nam bỏ cỏ) → hình khối 2D cùng màu
+    ctx.fillStyle = '#a97b45'; ctx.fillRect(x + 3, y + 5, w - 6, 2);
   }
   function drawSpikes(x, y, w, h) {
     for (let i = 0; i < w; i += CELL) {
@@ -2232,6 +2303,13 @@
     else if (kind === 'boss') { ctx.translate(CELL / 2, CELL / 2 + 5); ctx.scale(0.21, 0.21); drawBoss2D({ kind: bossPick, state: 'fight', phase: 'hover', hp: 0, hurtT: 0 }, t, true); }
     ctx.restore();
   }
+  function sizeIcon(x, cy, turn, more) { // dấu + / − rồi mũi tên trắng; turn = số góc vuông xoay từ hướng → (theo kim đồng hồ)
+    ctx.lineWidth = 4.5; ctx.lineCap = 'round'; ctx.strokeStyle = ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.moveTo(x + 8.5, cy); ctx.lineTo(x + 17.5, cy); if (more) { ctx.moveTo(x + 13, cy - 4.5); ctx.lineTo(x + 13, cy + 4.5); } ctx.stroke();
+    ctx.save(); ctx.translate(x + 38, cy); ctx.rotate(turn * Math.PI / 2);
+    ctx.beginPath(); ctx.moveTo(-12, -5); ctx.lineTo(-1, -5); ctx.lineTo(-1, -13); ctx.lineTo(13, 0); ctx.lineTo(-1, 13); ctx.lineTo(-1, 5); ctx.lineTo(-12, 5); ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
   function drawTopBar() {
     ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.fillRect(0, 0, WW, BAR);
     ctx.fillStyle = 'rgba(0,0,0,0.08)'; ctx.fillRect(0, BAR - 2, WW, 2);
@@ -2252,32 +2330,22 @@
       x += 110;
     }
     // ↺ làm lại level đang làm — chỉ ở Build/Draw (lúc Play không có, khỏi lỡ tay)
-    let nameX = 520;
     if (mode !== 'play') {
       const R = resetRect();
       button(R.x, R.y, R.w, R.h, '#f8fafc', '#cbd5e1', askReset);
       resetIcon(R.x + R.w / 2, 32, '#475569', 1.5);
-      nameX = (R.x + R.w + 628) / 2;
     }
-    // giữa: tên màn đang chơi; Build có thêm nút "+ Map Expand" (thêm 1 màn hình, ẩn khi đã dài nhất)
+    // giữa: tên màn đang chơi. Build có thêm 4 nút cỡ map (12-22, Nam: tăng một bên màu xanh, giảm một bên màu đỏ): [↑ →] [↓ ←], chỗ cố định, nút hết dùng được thì mờ đi
     const lname = slotName(save.cur);
-    // ▲ nới màn lên cao (Đợt 2): nút vuông ngay bên trái "Map Expand" — dấu + xanh lá trên mũi tên lên; tên màn nhích sang trái, chữ nhỏ lại cho vừa
-    const tallOn = mode === 'build' && level.rows < MAX_ROWS;
-    if (tallOn) {
-      const T = TALL_UI; button(T.x, T.y, T.w, T.h, '#f8fafc', '#cbd5e1', makeTaller);
-      const cx = T.x + T.w / 2; ctx.fillStyle = '#334155'; ctx.beginPath(); ctx.moveTo(cx - 13, 48); ctx.lineTo(cx, 33); ctx.lineTo(cx + 13, 48); ctx.closePath(); ctx.fill();
-      ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.strokeStyle = '#16a34a'; ctx.beginPath(); ctx.moveTo(cx - 8, 20); ctx.lineTo(cx + 8, 20); ctx.moveTo(cx, 12); ctx.lineTo(cx, 28); ctx.stroke();
-      nameX = (resetRect().x + resetRect().w + T.x) / 2;
-    }
-    if (mode === 'build') { // [+ Map Expand] [− Map Smaller] cạnh nhau, chỗ cố định; nút nào hết dùng được thì mờ đi (12-16)
-      text(lname, nameX, 33, tallOn ? 19 : 22, '#64748b');
-      for (const q of [[LONG_UI, level.cols < MAX_COLS, makeLonger, 'Expand', '#16a34a'], [SHORT_UI, level.cols > COLS, makeShorter, 'Smaller', '#dc2626']]) {
-        const R = q[0], can = q[1], my = R.y + R.h / 2; ctx.save(); if (!can) ctx.globalAlpha = 0.4;
-        button(R.x, R.y, R.w, R.h, '#f8fafc', '#cbd5e1', can ? q[2] : null);
-        ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.strokeStyle = q[4]; ctx.beginPath(); ctx.moveTo(R.x + 9, my); ctx.lineTo(R.x + 25, my); if (q[2] === makeLonger) { ctx.moveTo(R.x + 17, my - 8); ctx.lineTo(R.x + 17, my + 8); } ctx.stroke();
-        text('Map', R.x + 64, my - 9, 17, '#334155'); text(q[3], R.x + 64, my + 11, 17, '#334155'); ctx.restore();
+    if (mode === 'build') {
+      text(lname, (resetRect().x + resetRect().w + TALL_UI.x) / 2, 33, 19, '#64748b');
+      for (const [R, turn, more, can, fn] of [[TALL_UI, -1, true, level.rows < MAX_ROWS, makeTaller], [LONG_UI, 0, true, level.cols < MAX_COLS, makeLonger],
+        [LOWER_UI, 1, false, level.rows > ROWS, makeLower], [SHORT_UI, 2, false, level.cols > COLS, makeShorter]]) {
+        ctx.save(); if (!can) ctx.globalAlpha = 0.4;
+        button(R.x, R.y, R.w, R.h, more ? '#22c55e' : '#ef4444', more ? '#15803d' : '#b91c1c', can ? fn : null);
+        sizeIcon(R.x, R.y + R.h / 2, turn, more); ctx.restore();
       }
-    } else text(lname, tallOn ? nameX : 586, 33, tallOn ? 19 : 22, '#64748b');
+    } else text(lname, 586, 33, 22, '#64748b');
     // phải: baby đang chơi · chọn màn · loa
     button(840, 6, 56, 52, '#f8fafc', '#cbd5e1', function() { overlay = 'pick'; noise('click'); });
     const mini = makeActor(hero.id, 12); ctx.save(); ctx.translate(868, 33); drawActor(mini); ctx.restore();
@@ -2366,8 +2434,8 @@
   const KIND_LABEL = { block: 'Block', spike: 'Spikes', fire: 'Fire', water: 'Water', spring: 'Spring', wing: 'Wing', enemy: 'Enemy', star: 'Star', start: 'Start', gun: 'Fire gun', sword: 'Sword', rocks: 'Rocks', boss: 'Boss' };
   // thanh dưới Build: 9 món + Undo vừa 1 hàng giữa 2 nút ◀ ▶ (◀ hết ở x=92, ▶ bắt đầu ở x=932)
   const PAL_UI = { x0: 100, step: 73, w: 70, y: 652, h: 104, undoX: 832, undoW: 92 }; // Đợt 3: 10 ô (ô thứ 10 = More/Rules) → ô 74 → 70, Undo 102 → 92
-  const LONG_UI = { x: 628, y: 6, w: 100, h: 52 }, SHORT_UI = { x: 733, y: 6, w: 100, h: 52 }; // 12-16: Map Expand + Map Smaller
-  const TALL_UI = { x: 566, y: 6, w: 56, h: 52 }; // nút ▲ nới màn lên cao, sát bên trái "Map Expand" (628)
+  // 4 nút cỡ map ở thanh trên Build: nhóm xanh [cao thêm, dài thêm] · khe 22 · nhóm đỏ [thấp bớt, ngắn bớt]
+  const TALL_UI = { x: 570, y: 6, w: 56, h: 52 }, LONG_UI = { x: 632, y: 6, w: 56, h: 52 }, LOWER_UI = { x: 710, y: 6, w: 56, h: 52 }, SHORT_UI = { x: 772, y: 6, w: 56, h: 52 };
   // thanh dưới: đồ nghề theo mode (Build: ◀ các món Undo ▶ · Draw: ◀ Undo Clear ▶ · Play: nút đi/nhảy)
   function drawBottomBar() {
     ctx.fillStyle = 'rgba(255,255,255,0.93)'; ctx.fillRect(0, LVB, WW, WH - LVB);
@@ -2429,7 +2497,7 @@
     const r = rectOf(sel), k = KINDS[sel.t];
     ctx.save(); const zk = zoomK(); ctx.setLineDash([7 / zk, 5 / zk]); ctx.lineWidth = 3 / zk; ctx.strokeStyle = '#2563eb';
     rr(r.x - 3, r.y - 3, r.w + 6, r.h + 6, 6); ctx.stroke(); ctx.restore();
-    // 12-16: nút xoá / xoay / đổi cỡ không còn nằm sát món — xem drawSelBar (hàng nút to giữa phía trên)
+    // 12-16: nút xoá / xoay / đổi cỡ không còn nằm sát món — xem drawSelBar (hàng nút ngay trên đầu món)
   }
   function drawBackground(t) {
     const g = ctx.createLinearGradient(0, BAR, 0, LVB); g.addColorStop(0, '#9adbe3'); g.addColorStop(1, '#70c5ce');
@@ -2552,6 +2620,27 @@
     button(532, 400, 180, 70, '#f1f5f9', '#94a3b8', function() { overlay = confirmFrom === 'bar' ? null : 'levels'; noise('click'); }, 1);
     text('No', 622, 435, 24, '#334155');
   }
+  function heart(cx, cy, s, col) { // trái tim vẽ bằng nét (không dùng ký tự: mỗi máy ra một kiểu); s = nửa bề ngang
+    ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(cx, cy + s * 0.95);
+    ctx.bezierCurveTo(cx - s * 1.5, cy - s * 0.05, cx - s * 0.95, cy - s * 1.15, cx, cy - s * 0.35);
+    ctx.bezierCurveTo(cx + s * 0.95, cy - s * 1.15, cx + s * 1.5, cy - s * 0.05, cx, cy + s * 0.95); ctx.fill();
+  }
+  function drawHearts() { // tim của Baby: góc trên trái lúc Play, chỉ hiện khi màn để KO; tim vừa mất phồng lên rồi mờ đi
+    if (mode !== 'play' || !level.ko) return;
+    const n = level.ko; rr(10, BAR + 10, n * 25 + 18, 42, 21); ctx.fillStyle = 'rgba(15,23,42,0.55)'; ctx.fill();
+    for (let i = 0; i < n; i++) {
+      const cx = 31.5 + i * 25, cy = BAR + 31; heart(cx, cy, 10, i < hp ? '#ef4444' : 'rgba(255,255,255,0.28)');
+      if (i === hp && hpT > 0) { ctx.save(); ctx.globalAlpha = Math.min(1, hpT / 0.6); heart(cx, cy, 10 + (0.6 - hpT) * 22, '#fecaca'); ctx.restore(); }
+    }
+  }
+  function drawKO() { // hết tim: 1 nút, bấm là chơi lại từ đầu (Nam chọn "Làm lại cả màn")
+    panel(262, 170, 500, 400);
+    const a = makeActor(hero.id, 46); a.face = 'dizzy'; ctx.save(); ctx.translate(WW / 2, 262); drawActor(a); ctx.restore();
+    text('KO!', WW / 2, 362, 52, '#ea580c');
+    text('So close! You can do it!', WW / 2, 410, 22, '#64748b', 'center', '700');
+    button(382, 448, 260, 84, '#dcfce7', '#22c55e', function() { noise('click'); setMode('play'); }, 1);
+    text('Try again', WW / 2, 491, 30, '#166534');
+  }
   function drawWin() {
     panel(232, 190, 560, 360);
     for (let k = 0; k < 3; k++) drawStar(WW / 2 - 70 + k * 70, 250, clock + k, 22);
@@ -2638,6 +2727,8 @@
       const tgt = clamp(hero.x - WW * 0.4, 0, maxCam()), tgy = clamp(playCamY(), minCamY(), 0);
       camX += (tgt - camX) * Math.min(1, dt * 6); camY += (tgy - camY) * Math.min(1, dt * 5);
     } else if (!overlay) scrollStep(dt);
+    if (hpT > 0) hpT -= dt;
+    if (ko && mode === 'play') { koT += dt; if (koT > 1.1 && !overlay) { overlay = 'ko'; noise('nope'); } }
     if (won && mode === 'play') { wonT += dt; if (wonT > 0.9 && !overlay) { overlay = 'win'; confettiBurst(); } }
     animHero(dt, mode === 'play');
     animEnemies(dt, mode === 'play');
@@ -2690,11 +2781,11 @@
     if (mode !== 'play' && !overlay) { drawVArrows(); drawZoomBtn(); }
     ctx.restore();
     drawBottomBar();
-    const selOn = selButtons().length > 0; if (selOn) drawSelBar();
+    const selF = selBox(), selOn = !!selF && selF.y < BAR + 64; drawSelBar();
     if (hintT > 0 && !overlay) {
       ctx.globalAlpha = Math.min(1, hintT);
       ctx.font = '700 22px -apple-system, "Segoe UI", sans-serif';
-      const tw = ctx.measureText(hintText).width + 36, hy = selOn ? SELBAR.y + SELBAR.h + 8 : BAR + 12; // hàng nút đang hiện → chữ nhắc nằm ngay dưới
+      const tw = ctx.measureText(hintText).width + 36, hy = selOn ? selF.y + selF.h + 14 : BAR + 12; // hàng nút đang hiện → chữ nhắc nằm ngay dưới
       rr(WW / 2 - tw / 2, hy, tw, 44, 22); ctx.fillStyle = 'rgba(255,255,255,0.92)'; ctx.fill();
       text(hintText, WW / 2, hy + 23, 22, '#334155', 'center', '700');
       ctx.globalAlpha = 1;
@@ -2708,6 +2799,7 @@
       ctx.globalAlpha = 1;
     }
     if (!overlay) drawBossHud();
+    drawHearts();
     drawTopBar();
     if (FPSHUD && on3) { const i3 = W3.info(); text(Math.round(i3.fps) + ' fps · low ' + (i3.low === null ? '--' : Math.round(i3.low)) + ' · Q' + i3.q, WW - 8, BAR + 14, 14, 'rgba(255,255,255,0.9)', 'right', '700'); }
     if (overlay === 'pick') drawPick();
@@ -2715,6 +2807,7 @@
     else if (overlay === 'levels') drawLevels();
     else if (overlay === 'confirm') drawConfirm();
     else if (overlay === 'win') drawWin();
+    else if (overlay === 'ko') drawKO();
     else if (overlay === 'rules') drawRules();
     ctx.restore();
     // iPad đứng → nhắc xoay ngang (chữ nằm ở dải trống phía trên)
@@ -2732,10 +2825,10 @@
                 hasWing: hero.hasWing, airJump: hero.airJump, hurtT: hero.hurtT, swim: hero.swim },
         got: got.size, total: starObjs.length, won: won, ouches: ouches, zoom: zoomK(), camX: camX, camY: camY, rows: level.rows, cols: level.cols, maxCam: maxCam(),
         lines: level.lines.length, objs: level.objs.length, undo: undoStack.length, hint: hintText, home: HOME,
-        bumps: bumps, wingsGot: gotWing.size, praise: praiseText,
+        bumps: bumps, hp: hp, ko: ko, wingsGot: gotWing.size, praise: praiseText,
         enemies: enemies.map(e => ({ x: e.x, y: e.y, dir: e.dir, n: e.n, rc: e.rc, id: e.id, gone: e.gone, grounded: e.grounded, walk: e.walk, swim: e.swim })) }; },
-      ui: function() { return { pal: PALETTE.slice(), palUI: Object.assign({}, PAL_UI), reset: resetRect(), tall: Object.assign({}, TALL_UI), longer: Object.assign({}, LONG_UI), shorter: Object.assign({}, SHORT_UI), zoom: Object.assign({}, ZOOM_UI), arw: JSON.parse(JSON.stringify(ARW)) }; },
-      setCamY: setCamY, taller: makeTaller,
+      ui: function() { return { pal: PALETTE.slice(), palUI: Object.assign({}, PAL_UI), reset: resetRect(), tall: Object.assign({}, TALL_UI), longer: Object.assign({}, LONG_UI), lower: Object.assign({}, LOWER_UI), shorter: Object.assign({}, SHORT_UI), zoom: Object.assign({}, ZOOM_UI), arw: JSON.parse(JSON.stringify(ARW)), rules: JSON.parse(JSON.stringify(RULES_UI)) }; },
+      setCamY: setCamY, taller: makeTaller, lower: makeLower,
       level: function() { return clone(level); },
       setLevel: function(L) { normLevel(L); save.slots[save.cur] = L; level = L; persist(); setMode(mode); },
       respawn: function() { respawn(); }, // về Start như lúc chạm gai (12-16: thử túi vũ khí còn giữ)

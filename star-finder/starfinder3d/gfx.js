@@ -142,6 +142,43 @@ window.SFG = (function () {
       mat.customProgramCacheKey = function () { return prevKey + '_haze' + a + '_' + b; };
       return mat;
     }
+    // 12-22 (Nam: nền "chói quá", muốn mờ / xa xa nhạt lại): mã màu MUỐN THẤY TRÊN MÀN HÌNH → màu phải đưa vào cảnh.
+    // Tính ngược lượt cuối (độ sáng 0.9, màu phim ACES, đậm màu 1.06, ngả ấm, gamma, tương phản 1.05) nên chọn màu nền bằng mắt được, khỏi mò.
+    function scr(hex) {
+      const p = [16, 8, 0].map(function (s, i) { return Math.pow(Math.max(0, ((hex >> s & 255) / 255 - 0.5) / 1.05 + 0.5), 2.2) / [1.04, 1.01, 0.95][i]; });
+      const l = p[0] * 0.2126 + p[1] * 0.7152 + p[2] * 0.0722;
+      const x = p.map(function (v) { const y = Math.min(0.97, Math.max(0, l + (v - l) / 1.06)), a = 2.51 - 2.43 * y, b = 0.03 - 0.59 * y; return (-b + Math.sqrt(b * b + 0.56 * a * y)) / (2 * a) / 0.9; });
+      const c = new THREE.Color(); c.r = x[0]; c.g = x[1]; c.b = x[2]; return c;
+    }
+    // màn không khí cho MỌI thứ sau làn chơi: càng xa càng ngả về 1 màu êm, bớt đậm, bớt tương phản (trộn theo căn bậc 2 cho gần mắt nhìn).
+    // o.n / o.f = màu sương gần / xa (đối tượng Color, đổi theo bão), o.k = độ phủ ở z = -3 / -12 / -45 / -150, o.sat = giữ lại bao nhiêu đậm màu, o.blur = làm mềm ảnh cây (đọc bản thu nhỏ có sẵn, không tốn thêm)
+    function airify(mat, o) {
+      const prev = mat.onBeforeCompile, prevKey = mat.customProgramCacheKey ? mat.customProgramCacheKey() : '';
+      mat.onBeforeCompile = function (sh, r) {
+        if (prev) prev.call(mat, sh, r);
+        sh.uniforms.uAirN = { value: o.n }; sh.uniforms.uAirF = { value: o.f }; sh.uniforms.uAirK = { value: new THREE.Vector4(o.k[0], o.k[1], o.k[2], o.k[3]) }; sh.uniforms.uAirS = { value: new THREE.Vector3(o.sat, o.blur || 0, o.mist || 0) };
+        sh.vertexShader = 'varying vec2 vAir;\n' + sh.vertexShader.replace('#include <fog_vertex>', [
+          'vec4 airP = vec4(transformed, 1.0);',
+          '#ifdef USE_INSTANCING',
+          '  airP = instanceMatrix * airP;',
+          '#endif',
+          'vAir = (modelMatrix * airP).yz;',
+          '#include <fog_vertex>'].join('\n'));
+        sh.fragmentShader = 'varying vec2 vAir; uniform vec3 uAirN, uAirF, uAirS; uniform vec4 uAirK;\n' + sh.fragmentShader
+          .replace('#include <map_fragment>', '#ifdef USE_MAP\n diffuseColor *= texture2D(map, vUv, uAirS.y * smoothstep(3.0, 16.0, -vAir.y));\n#endif')
+          .replace('#include <fog_fragment>', [
+            '#include <fog_fragment>',
+            'float airD = -vAir.y;',
+            'float airA = mix(mix(mix(uAirK.x, uAirK.y, smoothstep(2.6, 12.0, airD)), uAirK.z, smoothstep(12.0, 45.0, airD)), uAirK.w, smoothstep(45.0, 150.0, airD));',
+            'airA = min(0.96, airA + uAirS.z * smoothstep(8.0, 30.0, airD) * (1.0 - smoothstep(1.0, 6.5, vAir.x)));', // sương đọng chân đồi
+            'vec3 airC = mix(uAirN, uAirF, smoothstep(8.0, 95.0, airD));',
+            'float airL = dot(gl_FragColor.rgb, vec3(0.2126, 0.7152, 0.0722));',
+            'vec3 airB = mix(gl_FragColor.rgb, vec3(airL), (1.0 - uAirS.x) * smoothstep(2.6, 9.0, airD));',
+            'airB = mix(sqrt(max(airB, 0.0)), sqrt(airC), airA); gl_FragColor.rgb = airB * airB;'].join('\n'));
+      };
+      mat.customProgramCacheKey = function () { return prevKey + '_air'; };
+      return mat;
+    }
     // vải nhung cho thú bông: lớp lông tơ sáng viền (sheen)
     function plush(m) {
       const p = new THREE.MeshPhysicalMaterial({ color: m.color.clone(), roughness: Math.max(0.75, m.roughness), metalness: 0, emissive: m.emissive ? m.emissive.clone() : new THREE.Color(0), emissiveIntensity: m.emissiveIntensity || 0 });
@@ -157,7 +194,7 @@ window.SFG = (function () {
     function setBloom(on) { bloom.enabled = !!on; }
     return { setScale: setScale, scale: function () { return rscale; }, setBloom: setBloom, TAU: TAU, renderer: renderer, scene: scene, camera: camera, FOV: FOV, canvas: canvas, render: render,
       BW: BW, BH: BH, innerH: function () { return Math.max(2, Math.round(BH * rscale)); }, fbm: fbm, vnoise: vnoise, rnd: rnd, TEX: TEX, canvasTex: canvasTex, pixelTex: pixelTex,
-      shared: shared, windify: windify, hazeify: hazeify, plush: plush, glow: glow, hdr: hdr };
+      shared: shared, windify: windify, hazeify: hazeify, scr: scr, airify: airify, plush: plush, glow: glow, hdr: hdr };
   }
   return { create: create };
 })();

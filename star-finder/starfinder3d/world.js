@@ -66,6 +66,37 @@ window.StarWorld = (function () {
       for (let i = 0; i < 12; i++) { g.save(); g.rotate(i / 12 * TAU); g.fillStyle = '#ffffff'; g.beginPath(); g.ellipse(0, -34, 11, 26, 0, 0, TAU); g.fill(); g.restore(); }
       const c = g.createRadialGradient(0, -4, 2, 0, 0, 18); c.addColorStop(0, '#fff7a8'); c.addColorStop(1, '#f59e0b'); g.fillStyle = c; g.beginPath(); g.arc(0, 0, 16, 0, TAU); g.fill(); });
 
+    // ================= KIỂU NỀN =================
+    // 12-22 (Nam: màu nền "chói quá", muốn mờ như thành phố xa xa / cây xa nhạt lại). 3 kiểu, đổi bằng 1 chữ ở đây; ?bg=a|b|c|old trên link để xem thử.
+    // a = sương êm (rừng + núi cũ, đẩy lùi) · b = thành phố xa · c = đồng trống, vài cụm cây xa · old = nền trước 12-22. Mã màu = màu thấy trên màn hình (G.scr).
+    const BG_DEFAULT = 'b', BG_KEY = (location.search.match(/[?&]bg=(old|[abc])(?=&|$)/) || [])[1] || BG_DEFAULT;
+    const BG_DIM = 1, bgDim = +(location.search.match(/[?&]dim=([01](?:\.\d+)?)(?=&|$)/) || [])[1] || BG_DIM; // độ sáng nền: 1 = như chọn màu, 0.68 = tối dịu
+    const airs = [], air = function (hex, k) { const d = G.scr(hex).multiplyScalar((k || 1) * bgDim), a = { day: d, cur: d.clone() }; airs.push(a); return a.cur; };
+    const veil = function (n, f, k, sat, blur, mist) { return { n: air(n), f: air(f), k: k, sat: sat, blur: blur, mist: mist }; };
+    const BG = BG_KEY === 'old' ? null : ({
+      a: () => ({ top: 0x86b9dc, hor: 0xc6d9da, cloud: 0xdce5e3, cloudA: 0.75, rays: 0.1, mountH: 0.92, snow: 0.6, blob: 0.14,
+        mount: veil(0xa8c3cf, 0xa8c3cf, [0.76, 0.76, 0.76, 0.8], 0.35, 0, 0),
+        land: veil(0xa9c78f, 0xb3cfbf, [0.1, 0.62, 0.7, 0.84], 0.7, 0, 0.12),
+        grass: veil(0xa9c78f, 0xb3cfbf, [0.12, 0.86, 0.9, 0.9], 0.7, 0, 0),
+        tree: veil(0x94ba9f, 0xa9c7c2, [0.56, 0.62, 0.76, 0.88], 0.7, 1.1, 0.14),
+        cut: 0.46, farN: 2600, farCut: 0.52, farZ: -30,
+        rows: [{ z0: -7, z1: -9, step: 9, h0: 6.0, h1: 7.6 }, { z0: -11, z1: -14, step: 7, h0: 5.6, h1: 7.0 }, { z0: -17, z1: -21, step: 6.2, h0: 5.2, h1: 6.8 }, { z0: -23, z1: -29, step: 5.6, h0: 5.0, h1: 6.6 }] }),
+      b: () => ({ top: 0x8cbddb, hor: 0xc3d6d8, cloud: 0xdae4e3, cloudA: 0.6, rays: 0.08, mountH: 0.3, snow: 0, blob: 0.12, city: [[0x86a5ba, 0xa9c1ca], [0x99b5c5, 0xb2c8cf], [0xa9c1cd, 0xbacdd3]],
+        mount: veil(0xb2c7d0, 0xb2c7d0, [0.94, 0.94, 0.94, 0.94], 0.3, 0, 0),
+        land: veil(0xa5c48c, 0xafc9b9, [0.1, 0.64, 0.74, 0.88], 0.7, 0, 0.12),
+        grass: veil(0xa5c48c, 0xafc9b9, [0.12, 0.88, 0.92, 0.92], 0.7, 0, 0),
+        tree: veil(0x93b89d, 0xa1c0b9, [0.55, 0.62, 0.76, 0.88], 0.65, 1.2, 0.14),
+        cut: 0.56, farN: 700, farCut: 0.62, farZ: -34,
+        rows: [{ z0: -20, z1: -28, step: 6, h0: 4.0, h1: 5.4 }] }),
+      c: () => ({ top: 0x90c2de, hor: 0xc6d9d9, cloud: 0xdce5e3, cloudA: 0.55, rays: 0.08, mountH: 0.55, snow: 0, blob: 0.12,
+        mount: veil(0xaec5d0, 0xaec5d0, [0.86, 0.86, 0.86, 0.88], 0.3, 0, 0),
+        land: veil(0xa8c68e, 0xb1cbb8, [0.1, 0.62, 0.7, 0.85], 0.7, 0, 0.1),
+        grass: veil(0xa8c68e, 0xb1cbb8, [0.12, 0.88, 0.92, 0.92], 0.7, 0, 0),
+        tree: veil(0x95ba9c, 0xa3c1b7, [0.52, 0.58, 0.74, 0.88], 0.65, 1.2, 0.12),
+        cut: 0.58, farN: 1100, farCut: 0.6, farZ: -36,
+        rows: [{ z0: -17, z1: -22, step: 8, h0: 5.0, h1: 6.6 }, { z0: -24, z1: -30, step: 6.5, h0: 4.6, h1: 6.0 }] })
+    })[BG_KEY]();
+
     // ================= TRỜI =================
     const SUN_DIR = new THREE.Vector3(0.40, 0.17, -0.89).normalize();
     // uLift: ở góc nhìn thẳng (Build/Draw) ống kính hẹp chỉ thấy sát đường chân trời (toàn màu nhạt) → nâng dải màu trời lên
@@ -84,14 +115,25 @@ window.StarWorld = (function () {
         '  c += vec3(1.0, 0.86, 0.6) * (pow(s, 6.0) * 0.28 + pow(s, 60.0) * 0.6 + pow(s, 900.0) * 14.0);',
         '  gl_FragColor = vec4(c, 1.0);',
         '}'].join('\n') });
+    if (BG) { // trời êm: 2 màu nhạt, quầng nắng rất nhẹ thay cho mặt trời loá
+      skyU.uTop = { value: air(BG.top) }; skyU.uHor = { value: air(BG.hor) }; skyU.uLow = { value: BG.mount.f };
+      skyMat.fragmentShader = ['uniform float uLift; uniform vec3 uSun, uTop, uHor, uLow; varying vec3 vDir;',
+        'void main(){',
+        '  vec3 d = normalize(vDir); float h = d.y + uLift * (1.0 + d.y * 22.0);',
+        '  vec3 c = mix(uHor, uTop, smoothstep(-0.01, 0.15, h)); c = mix(uLow, c, smoothstep(-0.034, 0.014, d.y));',
+        '  c *= 1.0 + vec3(0.10, 0.07, 0.02) * pow(max(dot(d, uSun), 0.0), 8.0);',
+        '  gl_FragColor = vec4(c, 1.0);',
+        '}'].join('\n');
+    }
     const sky = new THREE.Mesh(new THREE.SphereGeometry(390, 48, 24), skyMat); sky.renderOrder = -10; sky.frustumCulled = false; scene.add(sky);
-    const rays = new THREE.Sprite(new THREE.SpriteMaterial({ map: TEX.rays, color: G.hdr(0xfff4d8, 1.0), blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, transparent: true, fog: false, opacity: 0.6 }));
+    const rays = new THREE.Sprite(new THREE.SpriteMaterial({ map: TEX.rays, color: G.hdr(0xfff4d8, 1.0), blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, transparent: true, fog: false, opacity: BG ? BG.rays : 0.6 }));
     rays.scale.set(130, 130, 1); rays.renderOrder = -5; scene.add(rays);
 
     // mây bông: mỗi đám = nhiều cụm khói chồng lên, gộp thành 1 hình (1 lượt vẽ / đám)
     const clouds = [];
     (function () {
-      const mat = new THREE.MeshBasicMaterial({ map: TEX.cloud, vertexColors: true, transparent: true, depthWrite: false, fog: false });
+      const mat = new THREE.MeshBasicMaterial({ map: TEX.cloud, vertexColors: true, transparent: true, depthWrite: false, fog: false }); mat.name = 'cloud';
+      if (BG) { mat.opacity = BG.cloudA; mat.color = air(BG.cloud); mat.onBeforeCompile = function (sh) { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', 'vec4 cl = texture2D(map, vUv); diffuseColor *= vec4(mix(vec3(1.0), cl.rgb, 0.3), cl.a);').replace('#include <color_fragment>', 'diffuseColor.rgb *= mix(vec3(1.0), vColor, 0.12);'); }; } // mây chỉ sáng hơn trời một chút, không trắng loá
       for (let i = 0; i < 16; i++) {
         const w = 16 + rnd(i + 1) * 20, n = 6 + Math.floor(rnd(i + 2) * 4), quads = [];
         const add = function (x, y, r, shade, zz) { const g = new THREE.PlaneGeometry(r * 2.6, r * 2.1); g.translate(x, y, zz);
@@ -125,10 +167,11 @@ window.StarWorld = (function () {
     }
     const rockC = lin(0x5878d6), rockD = lin(0x3450a0), snowC = lin(0xffffff), hazeC = lin(0xa8c6f2);
     const mountMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, envMapIntensity: 0.3, fog: false });
-    heightField(-220, 440, -330, -170, 250, 64, mountH, function (x, y, z, c) {
+    if (BG) G.airify(mountMat, BG.mount);
+    const mountMesh = heightField(-220, 440, -330, -170, 250, 64, mountH, function (x, y, z, c) {
       const n = fbm(x * 0.09, z * 0.09, 3), sn = smooth(18 + n * 6, 22 + n * 6, y);
-      c.copy(rockD).lerp(rockC, clamp(y / 24 + n * 0.3, 0, 1)).lerp(snowC, sn).lerp(hazeC, 0.10 + smooth(12, 2, y) * 0.32);
-    }, mountMat);
+      c.copy(rockD).lerp(rockC, clamp(y / 24 + n * 0.3, 0, 1)).lerp(snowC, BG ? sn * BG.snow : sn).lerp(hazeC, 0.10 + smooth(12, 2, y) * 0.32);
+    }, mountMat); if (BG) mountMesh.scale.y = BG.mountH;
 
     // ================= ĐỒI + ĐỒNG CỎ PHÍA SAU (1 tấm đất liền, mép trước sát lưng màn chơi) =================
     function terrH(x, z) {
@@ -144,7 +187,37 @@ window.StarWorld = (function () {
       c.copy(meadowC).lerp(hillC, k * 0.9).lerp(hillD, smooth(0.45, 0.6, n) * k).lerp(farC, smooth(-70, -140, z) * 0.6);
       c.multiplyScalar(0.8 + n * 0.4 + (G.vnoise(x * 2.3, z * 2.3) - 0.5) * 0.12);
     }, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, envMapIntensity: 0.4 }));
-    terrain.receiveShadow = true;
+    terrain.receiveShadow = true; if (BG) { terrain.material.fog = false; G.airify(terrain.material, BG.land); }
+    // ================= THÀNH PHỐ XA (chỉ kiểu nền b) =================
+    // 3 lớp nhà = 3 tấm phẳng dán ảnh tự vẽ (đỏ = độ đậm nhà, xanh = chưa dùng, trong suốt = khoảng trời). Màu lấy từ BG.city: [thân nhà, chân nhà chìm trong sương]
+    if (BG && BG.city) BG.city.forEach(function (cols, L) {
+      const tex = G.canvasTex(2048, 512, function (g, w, h) {
+        let x = -20, i = L * 100 + 1;
+        while (x < w - 30) {
+          const r = rnd(i * 3.7), tall = G.vnoise(x * 0.006 + L * 9, L) , bw = 32 + rnd(i * 1.9) * 50, bh = 90 + tall * 190 + r * 120, y = h - bh, v = 200 + Math.floor(rnd(i * 5.3) * 55);
+          const col = function (k) { return 'rgb(' + Math.round(v * k) + ',0,0)'; };
+          g.fillStyle = col(1); g.beginPath();
+          let st = Math.floor(rnd(i * 7.1) * 6); if (st === 3 && bw > 54) st = 1;
+          if (st === 0) { g.rect(x, y, bw, bh); g.rect(x + bw * 0.2, y - 16, bw * 0.4, 18); }                                   // mái bằng + buồng thang
+          else if (st === 1) { g.rect(x, y + 26, bw, bh); g.rect(x + bw * 0.16, y, bw * 0.68, 40); g.rect(x + bw * 0.32, y - 26, bw * 0.36, 40); } // giật cấp
+          else if (st === 2) { g.moveTo(x, y + 26); g.lineTo(x + bw, y - 8); g.lineTo(x + bw, h); g.lineTo(x, h); }              // mái xiên
+          else if (st === 3) { g.rect(x, y + bw * 0.3, bw, bh); g.ellipse(x + bw / 2, y + bw * 0.3, bw / 2, bw * 0.34, 0, Math.PI, 0); } // mái vòm
+          else if (st === 4) { g.rect(x, y, bw, bh); g.moveTo(x + bw * 0.2, y + 1); g.lineTo(x + bw * 0.5, y - 44); g.lineTo(x + bw * 0.8, y + 1); g.rect(x + bw * 0.5 - 1.5, y - 74, 3, 40); } // chóp nhọn
+          else { g.rect(x, y, bw * 0.55, bh); g.rect(x + bw * 0.5, y + 44, bw * 0.5, bh); }                                     // nhà đôi
+          g.fill();
+          g.fillStyle = col(0.90); g.fillRect(x + bw * 0.72, y + 48, bw * 0.28, bh); // mặt khuất
+          if (L < 2) { g.fillStyle = col(0.72); for (let wy = y + 58; wy < h - 60; wy += 15) for (let wx = x + 7; wx < x + bw - 9; wx += 11) if (rnd(wx * 1.3 + wy * 7.7) < 0.62) g.fillRect(wx, wy, 5, 7); } // cửa sổ rất mờ
+          x += bw + (rnd(i * 2.9) < 0.25 ? 10 + rnd(i * 8.1) * 30 : -2); i++;
+        }
+      }, { srgb: false });
+      tex.wrapS = THREE.RepeatWrapping;
+      const P = [[-108, 104, 14], [-128, 122, 16.5], [-148, 142, 19]][L], W = 700, H = P[2] * 1.25;
+      const geo = new THREE.PlaneGeometry(W, H); for (let q = 0, uv = geo.attributes.uv; q < 4; q++) uv.setX(q, uv.getX(q) * W / P[1] + L * 0.37);
+      const m = new THREE.Mesh(geo, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: false, uniforms: { t: { value: tex }, uA: { value: air(cols[0]) }, uB: { value: air(cols[1]) } },
+        vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+        fragmentShader: 'uniform sampler2D t; uniform vec3 uA, uB; varying vec2 vUv; void main(){ vec4 s = texture2D(t, vUv, 0.3); if (s.a < 0.01) discard; vec3 c = mix(uB, uA * (0.55 + 0.5 * s.r / max(s.a, 0.01)), smoothstep(0.15, 0.7, vUv.y)); gl_FragColor = vec4(c, s.a); }' }));
+      m.material.name = 'city'; m.position.set(110, H / 2 - 1.5, P[0]); m.renderOrder = -1 - L; m.frustumCulled = false; scene.add(m);
+    });
 
     // ================= CÂY THÔNG (ảnh cây lông nặn trong Blender) =================
     // 11-14: cây nón dựng bằng code (pineGeo + dải lông + thân trụ) đã gỡ sau khi Nam gật cây Blender — bản cũ còn ở world_v6_backup.js
@@ -156,6 +229,7 @@ window.StarWorld = (function () {
     // màu ×(1.0, 1.08, 0.94): bù nhẹ bước "màu phim" của game; sương riêng cho cây ảnh = XANH LAM ĐẬM như cây xa trong hình đích (sương trời trắng làm cây bạc như ma)
     const boardHaze = new THREE.Color(0x5a8a86);
     const boardMat = G.hazeify(G.windify(new THREE.MeshBasicMaterial({ map: pineTex, color: new THREE.Color(0.82, 0.86, 0.9), alphaTest: 0.5, alphaToCoverage: true, side: THREE.DoubleSide }), 'tree'), 0.0, 0.45, boardHaze);
+    if (BG) { boardMat.fog = false; G.airify(boardMat, BG.tree); blobMat.opacity = BG.blob; }
     function boardGeo(v) { // ô thứ v trong tấm 3 cây. Khung chụp Blender: cao 1.12, rộng 0.7467, gốc cây cách mép dưới 0.04
       const g = new THREE.PlaneGeometry(0.7467, 1.12); g.translate(0, 0.56 - 0.04, 0);
       const uv = g.attributes.uv, ps = g.attributes.position, sw = new Float32Array(uv.count);
@@ -169,8 +243,8 @@ window.StarWorld = (function () {
       // 11-14c: rừng mọc thành CỤM, giữa các cụm là khoảng trống nhìn ra đồi (mắt có chỗ nghỉ) — trước đây cây rải đều kín bề ngang thành 1 bức tường.
       // grove(x) = nhiễu chậm theo chiều ngang, dùng CHUNG cho cả 4 hàng → khoảng trống của các hàng trùng nhau. Dưới GROVE_CUT = không có cây (~1/3 bề ngang).
       // Cây ở rìa cụm thấp hơn → cụm có dáng gò; hàng đầu thưa (vài cây "chính"), hàng sau dày hơn nhưng đã phủ sương nên đọc thành 1 mảng.
-      const GROVE_CUT = 0.44, grove = function (x) { return G.vnoise(x * 0.052 + 3.7, 1.3) * 0.75 + G.vnoise(x * 0.13 + 9.1, 4.2) * 0.25; };
-      for (const row of [{ z0: -4.2, z1: -5.6, step: 7.5, h0: 6.0, h1: 7.8 }, { z0: -7.5, z1: -10, step: 6.5, h0: 5.4, h1: 7.0 }, { z0: -12, z1: -16, step: 5.6, h0: 5.0, h1: 6.6, lo: 1 }, { z0: -18, z1: -26, step: 5.2, h0: 4.6, h1: 6.2, lo: 1 }])
+      const GROVE_CUT = BG ? BG.cut : 0.44, grove = function (x) { return G.vnoise(x * 0.052 + 3.7, 1.3) * 0.75 + G.vnoise(x * 0.13 + 9.1, 4.2) * 0.25; };
+      for (const row of BG ? BG.rows : [{ z0: -4.2, z1: -5.6, step: 7.5, h0: 6.0, h1: 7.8 }, { z0: -7.5, z1: -10, step: 6.5, h0: 5.4, h1: 7.0 }, { z0: -12, z1: -16, step: 5.6, h0: 5.0, h1: 6.6, lo: 1 }, { z0: -18, z1: -26, step: 5.2, h0: 4.6, h1: 6.2, lo: 1 }])
         for (let x = XA + 6 + rnd(k) * 2; x < XB - 6; x += row.step * (0.75 + rnd(k++ * 1.7) * 0.5)) {
           const gv = grove(x); if (gv < GROVE_CUT) continue;
           const z = row.z0 + (row.z1 - row.z0) * rnd(k * 3.3), h = (row.h0 + (row.h1 - row.h0) * rnd(k * 2.1)) * (0.72 + 0.28 * clamp((gv - GROVE_CUT) / 0.1, 0, 1));
@@ -190,10 +264,11 @@ window.StarWorld = (function () {
       // 11-14e: rừng xa cũng dùng ảnh cây lông Blender (trước: 2 hình nón nhựa chồng nhau); màu từng cây = độ đậm nhạt nhân lên ảnh, sương xanh lam cố định 30%
       const g = boardGeo(1);
       const mat = G.hazeify(new THREE.MeshBasicMaterial({ map: pineTex, alphaTest: 0.5, alphaToCoverage: true, side: THREE.DoubleSide }), 0.3, 0.0, boardHaze);
+      if (BG) { mat.fog = false; G.airify(mat, BG.tree); }
       const spots = [], span = XB + 30 + 60;
-      for (let i = 0; i < 14000 && spots.length < 3600; i++) {
+      for (let i = 0; i < 14000 && spots.length < (BG ? BG.farN : 3600); i++) {
         const x = -60 + rnd(i * 1.1) * span, z = -30 - Math.pow(rnd(i * 2.3), 0.8) * 115;
-        if (fbm(x * 0.06 + 7, z * 0.07, 3) < 0.5) continue;
+        if (fbm(x * 0.06 + 7, z * 0.07, 3) < (BG ? BG.farCut : 0.5) || (BG && z > BG.farZ)) continue;
         spots.push([x, z]);
       }
       const im = new THREE.InstancedMesh(g, mat, spots.length), c = new THREE.Color();
@@ -213,6 +288,7 @@ window.StarWorld = (function () {
     const steelMat = new THREE.MeshStandardMaterial({ color: 0xe8edf3, roughness: 0.18, metalness: 1 }), plateMat = new THREE.MeshStandardMaterial({ color: 0x3a4150, roughness: 0.45, metalness: 0.8 });
     const gold = new THREE.MeshStandardMaterial({ color: 0xffc53d, roughness: 0.22, metalness: 1, emissive: 0x6b3a00, emissiveIntensity: 0.25 });
     const grassMat = G.windify(new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.75, envMapIntensity: 0.5 }), 'grass');
+    const meadowMat = BG ? G.airify(G.windify(new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.75, envMapIntensity: 0.5, fog: false }), 'grass'), BG.grass) : grassMat; // cỏ đồng SAU làn chơi: cùng màn sương với đồi (cỏ trên làn giữ nguyên màu)
     const flowerMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, envMapIntensity: 0.8 });
     const daisyMat = new THREE.MeshStandardMaterial({ map: TEX.daisy, transparent: true, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.7 });
     const strokeMat = new THREE.MeshStandardMaterial({ color: 0x161c28, roughness: 0.5, envMapIntensity: 0.7 });
@@ -220,10 +296,62 @@ window.StarWorld = (function () {
     const grassSet = new Set(); let grassK = 1;
     function addGrass(im) { im.userData.fullN = im.count; im.count = Math.round(im.userData.fullN * grassK); im.receiveShadow = true; grassSet.add(im); return im; }
 
+    // ================= MẶT ĐẤT (chỗ đứng) =================
+    // 12-22 (Nam: "cái nền cỏ làm chói quá, hay là bỏ luôn đi"): đo ra chói ở lá cỏ vàng chanh + đốm sáng-tối giữa các lá + hoa. Đổi bằng 1 chữ ở đây; ?grass=1|2|3|4|old trên link để xem thử.
+    // 1 = cỏ ngắn màu ô-liu dịu · 2 = thảm rêu trơn, mép bo tròn · 3 = đường đất, không cỏ · 4 = đá lát · old = cỏ trước 12-22. Mặt trên luôn đúng y = 0 của khối (chỗ chân đứng), va chạm không đổi.
+    const GRASS_DEFAULT = '3', GRASS_KEY = (location.search.match(/[?&]grass=(old|[1-4])(?=&|$)/) || [])[1] || GRASS_DEFAULT, GR = GRASS_KEY === 'old' ? 0 : +GRASS_KEY;
+    if (GR && BG) { BG.land.k[0] = 0.8; BG.land.k[1] = 0.84; BG.land.k[2] = 0.86; BG.land.sat = 0.5; BG.grass.k[0] = 0.86; BG.grass.k[1] = 0.95; } // cỏ đồng sát lưng làn chơi cũng phải dịu, không thì nó thành chỗ chói mới
+    const capNoise = GR > 1 ? G.pixelTex(256, 256, function (u, v) { // nhiễu lặp được: đỏ = mảng lớn, lục = sợi / hạt mịn
+      const t = (f, k, s) => { const n = (a, b) => fbm(a + s, b + s, k); return n(u * f, v * f) * (1 - u) * (1 - v) + n(u * f - f, v * f) * u * (1 - v) + n(u * f, v * f - f) * (1 - u) * v + n(u * f - f, v * f - f) * u * v; };
+      return [clamp((t(5, 3, 40) - 0.2) * 1.6, 0, 1) * 255, clamp((t(46, 3, 90) - 0.2) * 1.6, 0, 1) * 255, 0]; }, { repeat: true, srgb: false }) : null;
+    // màu lấy theo vị trí trong thế giới (không theo từng khối) → nhiều khối đặt sát nhau vẫn liền 1 mảng, không lộ vệt nối
+    function capMatOf(c1, c2, big, grain, rim) {
+      const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, envMapIntensity: 0.3 });
+      m.onBeforeCompile = function (sh) {
+        sh.uniforms.uCN = { value: capNoise }; sh.uniforms.uC1 = { value: lin(c1) }; sh.uniforms.uC2 = { value: lin(c2) }; sh.uniforms.uCK = { value: new THREE.Vector3(big, grain, rim) };
+        sh.vertexShader = 'varying vec3 vCW;\n' + sh.vertexShader.replace('#include <fog_vertex>', 'vCW = (modelMatrix * vec4(transformed, 1.0)).xyz;\n#include <fog_vertex>');
+        sh.fragmentShader = 'varying vec3 vCW; uniform sampler2D uCN; uniform vec3 uC1, uC2, uCK;\n' + sh.fragmentShader.replace('#include <color_fragment>',
+          'vec2 cu = vec2(vCW.x, vCW.z - vCW.y); float cb = texture2D(uCN, cu * uCK.x).r, cg = texture2D(uCN, cu * 0.31).g; diffuseColor.rgb = mix(uC1, uC2, smoothstep(0.2, 0.8, cb)) * (1.0 + (cg - 0.5) * uCK.y) * vColor;')
+          .replace('#include <output_fragment>', 'outgoingLight *= 1.0 + uCK.z * pow(1.0 - clamp(abs(dot(normalize(vViewPosition), normal)), 0.0, 1.0), 2.5);\n#include <output_fragment>');
+      };
+      m.customProgramCacheKey = function () { return 'cap'; }; m.name = 'groundTop'; return m;
+    }
+    // tấm phủ mặt khối [x0..x1] × [z0..z1]: mặt trên phẳng ở y = 0, mép trước bo tròn rồi rủ xuống `t`. o = { r: bo mép trước/sau, rs: bo 2 đầu, out: nhô ra, t: dày, wav: mép dưới lượn, step, lip: mép trước sáng hơn mặt trên bao nhiêu (mép đứng ít ăn đèn; Build nhìn thẳng chỉ thấy mép này) }
+    function capGeo(x0, x1, z0, z1, o, seed, tone) {
+      const w = x1 - x0, n = Math.max(1, Math.ceil(w / o.step)), pts = [], pos = [], col = [], idx = [], A = [0, 0.4, 0.8, 1.2, 1.5708];
+      for (let i = 0; i <= n; i++) pts.push([x0 + w * i / n, z1, i === 0 ? -1 : i === n ? 1 : 0, 1]);
+      for (let i = n; i >= 0; i--) pts.push([x0 + w * i / n, z0, i === 0 ? -1 : i === n ? 1 : 0, -1]);
+      const N = pts.length, R = A.length + 2;
+      pts.forEach(function (p, i) {
+        const t = o.t * (1 + o.wav * (G.vnoise(p[0] * 1.7 + seed * 3.1, p[3] * 4 + seed) * 1.3 + G.vnoise(p[0] * 4.3 + seed, p[3] * 9) * 0.7 - 1)), put = (e, es, y, c) => { pos.push(p[0] + p[2] * es, y, p[1] + p[3] * e); c *= tone; col.push(c, c, c); };
+        for (const a of A) put(o.out - o.r + o.r * Math.sin(a), o.outS - o.rs + o.rs * Math.sin(a), -o.r * (1 - Math.cos(a)), 1 + (o.lip - 1) * Math.pow(Math.sin(a), 2));
+        put(o.out, o.outS, -t, o.lip * 0.86); put(-0.12, -0.12, -t - 0.05, 0.5);
+      });
+      for (let i = 0; i < N; i++) { const j = (i + 1) % N; for (let r = 0; r < R - 1; r++) { const a = i * R + r, b = j * R + r; idx.push(a, a + 1, b, b, a + 1, b + 1); } }
+      for (let i = 0; i < n; i++) { const a = i * R, b = (i + 1) * R, c = (N - 1 - i) * R, d = (N - 2 - i) * R; idx.push(a, b, d, a, d, c); }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
+    }
+    const calmGround = GR === 1 ? new THREE.MeshStandardMaterial({ color: 0x465c33, roughness: 1, envMapIntensity: 0.3 }) : null;
+    const capMat = GR === 2 ? capMatOf(0x4b6338, 0x5b7244, 0.045, 0.34, 0.25) : GR === 3 ? capMatOf(0x7a6248, 0x8b7353, 0.05, 0.36, 0.0) : GR === 4 ? capMatOf(0x72736a, 0x7f7d72, 0.07, 0.3, 0.0) : null;
+    const jointMat = GR === 4 ? new THREE.MeshStandardMaterial({ color: 0x3a472d, roughness: 1, envMapIntensity: 0.3 }) : null;
+    function blockTop(w, d, seed) { // trả về các hình phủ mặt khối (kiểu 2 / 3 / 4)
+      const zf = d / 2, out = [];
+      if (GR === 2) out.push(new THREE.Mesh(capGeo(0, w, -zf, zf, { r: 0.16, rs: 0.07, out: 0.12, outS: 0.07, t: 0.34, wav: 0.38, step: 0.22, lip: 1.5 }, seed, 1), capMat));
+      else if (GR === 3) out.push(new THREE.Mesh(capGeo(0, w, -zf, zf, { r: 0.09, rs: 0.05, out: 0.09, outS: 0.05, t: 0.24, wav: 0.3, step: 0.3, lip: 2.1 }, seed, 1), capMat));
+      else {
+        const gs = [], rows = d > 4 ? 2 : 1, G2 = 0.035; // đá lát: mỗi viên 1-3 ô, 1-2 hàng, khe rêu
+        for (let r = 0; r < rows; r++) { const za = -zf + d * r / rows, zb = -zf + d * (r + 1) / rows;
+          for (let x = 0, k = 0; x < w - 0.01; k++) { const s = seed * 5.3 + r * 17.1 + k * 2.9, wd = Math.min(w - x, rnd(s) < 0.25 ? 1 : rnd(s) < 0.8 ? 2 : 3);
+            gs.push(capGeo(x + G2, x + wd - G2, za + (r ? G2 : 0), zb - (r < rows - 1 ? G2 : 0), { r: 0.07, rs: 0.06, out: r === rows - 1 ? 0.1 : 0, outS: 0, t: 0.27, wav: 0, step: 9, lip: r === rows - 1 ? 1.9 : 0.9 }, s, 0.9 + rnd(s + 1.3) * 0.2)); x += wd; } }
+        out.push(new THREE.Mesh(BGU.mergeBufferGeometries(gs), capMat)); gs.forEach(g => g.dispose());
+        const j = new THREE.Mesh(new THREE.BoxGeometry(w - 0.1, 0.2, d).translate(w / 2, -0.15, 0), jointMat); j.receiveShadow = true; out.push(j);
+      }
+      out[0].receiveShadow = true; return out;
+    }
     // hình dùng chung
     const bladeGeo = (function () {
       // 11-14: gốc→ngọn chênh ít hơn (ngọn vàng chanh 0xc4d84c → xanh nắng 0xa2c24a), bản lá rộng hơn → thảm cỏ liền, mịn như hình đích
-      const pos = [], col = [], nor = [], sway = [], idx = [], segs = 3, base = lin(0x2f581a), midc = lin(0x5a8c28), tipc = lin(0x8cb03c);
+      const pos = [], col = [], nor = [], sway = [], idx = [], segs = 3, base = lin(GR ? 0x4a6034 : 0x2f581a), midc = lin(GR ? 0x506939 : 0x5a8c28), tipc = lin(GR ? 0x58703f : 0x8cb03c);
       for (let s = 0; s <= segs; s++) { const t = s / segs, w = 0.05 * Math.pow(1 - t, 0.9), z = 0.18 * t * t;
         const c = t < 0.5 ? base.clone().lerp(midc, t * 2) : midc.clone().lerp(tipc, (t - 0.5) * 2);
         if (s < segs) { pos.push(-w, t, z, w, t, z); col.push(c.r, c.g, c.b, c.r, c.g, c.b); nor.push(0, 0.92, 0.38, 0, 0.92, 0.38); sway.push(t, t); }
@@ -242,21 +370,22 @@ window.StarWorld = (function () {
       const p = g.attributes.position; for (let i = 0; i < p.count; i++) { v3a.fromBufferAttribute(p, i); const k = 0.78 + fbm(v3a.x * 2 + 5, v3a.y * 2 + v3a.z, 3) * 0.45; v3a.multiplyScalar(k); v3a.y *= 0.62; p.setXYZ(i, v3a.x, v3a.y, v3a.z); }
       g.computeVertexNormals(); return g;
     })();
-    const FLOWER_COLS = [0xff8a3d, 0xff5fa2, 0xffffff, 0xffd43b, 0xc084fc].map(lin);
+    const FLOWER_COLS = (GR ? [0xd9b08a, 0xcfa0ae, 0xdcdccb, 0xd6c481, 0xb3a3c6] : [0xff8a3d, 0xff5fa2, 0xffffff, 0xffd43b, 0xc084fc]).map(lin), GRC = new THREE.Color(1.02, 1.0, 1.0);
 
     // 1 lá cỏ ở (x, y, z): hgt = cao, kiểu rủ mép (fr = ±1) hay mọc thẳng (fr = 0)
     function bladeAt(m, c, x, y, z, hgt, j, fr) {
+      if (GR) hgt = fr ? hgt * 0.75 : Math.min(hgt, 0.26) * 0.7; // cỏ dịu: thảm ngắn, không bụi cao
       if (fr) e4.set(fr * (1.1 + rnd(j * 4.7) * 0.9), rnd(j * 9.1) * TAU * 0.3, (rnd(j * 2.2 + 1) - 0.5) * 0.6, 'YXZ');
       else e4.set((rnd(j * 3.1) - 0.5) * 0.35, rnd(j * 6.1) * TAU, (rnd(j * 1.3) - 0.5) * 0.3 + (rnd(j * 8.3) - 0.5) * 0.2, 'YXZ');
       q4.setFromEuler(e4); v3c.set(x, y - 0.02, z); v3b.set(1 + rnd(j * 5.5) * 0.6, hgt, 1); m.compose(v3c, q4, v3b);
       // màu theo MẢNG LỚN trên mặt đất (nhiễu theo toạ độ), không ngẫu nhiên từng lá — cách cỏ của Ghost of Tsushima / Zelda; bỏ 6% lá vàng chói (11-14)
-      const k = fbm(x * 0.32 + 7.3, z * 0.45 + 1.9, 3), e = (rnd(j * 7.7) - 0.5) * 0.06; const kk = Math.max(0, Math.min(1, (k - 0.3) * 2.2)); c.setRGB((0.66 + kk * 0.5 + e) * 1.22, (0.74 + kk * 0.38 + e) * 1.06, (0.72 + kk * 0.16 + e) * 1.12); // ×: bù đèn "trời mát" (11-14d) để cỏ về đúng màu Nam đã gật
+      const k = fbm(x * 0.32 + 7.3, z * 0.45 + 1.9, 3), e = (rnd(j * 7.7) - 0.5) * 0.06; const kk = Math.max(0, Math.min(1, (k - 0.3) * 2.2)); c.setRGB((0.66 + kk * 0.5 + e) * 1.22, (0.74 + kk * 0.38 + e) * 1.06, (0.72 + kk * 0.16 + e) * 1.12); if (GR) { c.lerp(GRC, 0.8); if (fr) c.multiplyScalar(1.45); } // ×: bù đèn "trời mát" (11-14d) để cỏ về đúng màu Nam đã gật
     }
     // cỏ đồng phía sau màn chơi (đứng yên, chia cụm 16 ô)
     (function () {
       for (let x0 = -12; x0 < MAXC + 12; x0 += 16) {
-        const n = 16 * 90;
-        scene.add(addGrass(inst(bladeGeo, grassMat, n, 1.2, function (i, m, c) { const j = x0 * 977 + i, fx = x0 + rnd(j * 1.71) * 16, fz = -2.55 - Math.pow(rnd(j * 2.93), 1.5) * 10; bladeAt(m, c, fx, terrH(fx, fz), fz, 0.15 + rnd(j * 4.9) * 0.18 + (rnd(j * 6.3) < 0.08 ? 0.16 : 0), j, 0); }, true)));
+        const n = GR ? (GR === 1 ? 16 * 40 : 0) : 16 * 90; if (!n) break; // kiểu 2 / 3 / 4: đồng phía sau cũng trơn
+        scene.add(addGrass(inst(bladeGeo, meadowMat, n, 1.2, function (i, m, c) { const j = x0 * 977 + i, fx = x0 + rnd(j * 1.71) * 16, fz = -2.55 - Math.pow(rnd(j * 2.93), 1.5) * 10; bladeAt(m, c, fx, terrH(fx, fz), fz, 0.15 + rnd(j * 4.9) * 0.18 + (rnd(j * 6.3) < 0.08 ? 0.16 : 0), j, 0); }, true)));
       }
     })();
     // vách đất phía sau màn chơi (thấy được ở chỗ hố / hồ: không có đất che)
@@ -280,14 +409,15 @@ window.StarWorld = (function () {
     // ================= CÁC MÓN TRONG MÀN (mỗi món 1 cụm; gốc cụm = góc TRÊN-TRÁI của món, y đi xuống là âm) =================
     function buildBlock(w, h, floating, seed) {
       const grp = new THREE.Group(), d = floating ? 3 : DEPTH, zf = d / 2, bot = floating ? -(h + 0.25) : -(h + 9), sideBot = floating ? bot : -(h + 3);
-      const top = new THREE.Mesh(new THREE.PlaneGeometry(w + 0.1, d + 0.1).rotateX(-Math.PI / 2), groundMat); top.position.set(w / 2, 0, 0); top.receiveShadow = true;
+      const top = new THREE.Mesh(new THREE.PlaneGeometry(w + 0.1, d + 0.1).rotateX(-Math.PI / 2), GR === 1 ? calmGround : groundMat); top.position.set(w / 2, 0, 0); top.receiveShadow = true;
       { const a = top.geometry.attributes.uv.array; for (let i = 0; i < a.length; i++) a[i] = a[i] * (i % 2 ? d : w) / 4 + (i % 2 ? 0 : seed * 0.37); }
-      grp.add(top);
+      if (GR > 1) { top.geometry.dispose(); for (const m of blockTop(w, d, seed)) grp.add(m); } else grp.add(top);
       const faces = [];
-      let f = faceGeo(w, 0, bot, 0.32, seed, 1); f.translate(w / 2, 0, zf); faces.push(f);
-      f = faceGeo(d, 0, sideBot, 0.25, seed + 1.7, 0.9); f.rotateY(-Math.PI / 2); faces.push(f);
-      f = faceGeo(d, 0, sideBot, 0.25, seed + 2.9, 0.9); f.rotateY(Math.PI / 2); f.translate(w, 0, 0); faces.push(f);
-      if (floating) { f = faceGeo(w, 0, bot, 0.32, seed + 4.1, 0.8); f.rotateY(Math.PI); f.translate(w / 2, 0, -zf); faces.push(f); }
+      const wt = GR > 1 ? -0.1 : 0; // có tấm phủ thì vách đất bắt đầu thấp hơn một chút, khỏi lòi lên khe
+      let f = faceGeo(w, wt, bot, 0.32, seed, 1); f.translate(w / 2, 0, zf); faces.push(f);
+      f = faceGeo(d, wt, sideBot, 0.25, seed + 1.7, 0.9); f.rotateY(-Math.PI / 2); faces.push(f);
+      f = faceGeo(d, wt, sideBot, 0.25, seed + 2.9, 0.9); f.rotateY(Math.PI / 2); f.translate(w, 0, 0); faces.push(f);
+      if (floating) { f = faceGeo(w, wt, bot, 0.32, seed + 4.1, 0.8); f.rotateY(Math.PI); f.translate(w / 2, 0, -zf); faces.push(f); }
       const wg = BGU.mergeBufferGeometries(faces); faces.forEach(g => g.dispose()); wg.computeVertexNormals();
       const wall = new THREE.Mesh(wg, soilMat); wall.receiveShadow = true; grp.add(wall);
       if (floating) { // lõi đất bên trong: đổ bóng xuống đất + làm mặt đáy
@@ -297,7 +427,9 @@ window.StarWorld = (function () {
       const dens = floating ? 130 : 100;
       for (let x0 = 0; x0 < w; x0 += 16) {
         const bw = Math.min(16, w - x0), n = Math.floor(bw * d * dens), nf = Math.floor(bw * 40) * (floating ? 2 : 1), tot = n + nf, stride = Math.max(2, Math.floor(tot / Math.max(1, nf))), s0 = seed * 13.7 + x0 * 31.3;
-        grp.add(addGrass(inst(bladeGeo, grassMat, tot, 1.2, function (i, m, c) {
+        if (GR === 3) { // đường đất: lác đác vài túm cỏ nhỏ sát hai mép, chừa làn đi ở giữa
+          const nt = Math.round(bw * 0.3), per = 16; if (nt) grp.add(addGrass(inst(bladeGeo, grassMat, nt * per, 1.2, function (i, m, c) { const q = s0 + Math.floor(i / per) * 7.7, j = s0 + i; bladeAt(m, c, x0 + 0.3 + rnd(q * 1.9) * Math.max(0.05, bw - 0.6) + (rnd(j * 1.37) - 0.5) * 0.4, 0, (rnd(q * 3.3) < 0.75 ? -zf + 0.3 : zf - 0.25) + (rnd(j * 2.71) - 0.5) * 0.24, 0.22 + rnd(j * 4.4) * 0.14, j, 0); }, true)));
+        } else if (GR < 2) grp.add(addGrass(inst(bladeGeo, grassMat, tot, 1.2, function (i, m, c) {
           const j = s0 + i;
           if (i % stride === 0) { // cỏ rủ xuống mép vách (mép trước; khối lơ lửng có cả mép sau)
             const back = floating && rnd(j * 1.37) < 0.5, fx = x0 + rnd(j * 3.7) * bw;
@@ -308,11 +440,11 @@ window.StarWorld = (function () {
           }
         }, true)));
         const side = function (j, pad) { const back = rnd(j * 3.1) < 0.6; return back ? -zf + 0.2 + rnd(j * 2.9) * Math.max(0.05, zf - pad) : 1.1 + rnd(j * 5.3) * Math.max(0.05, zf - pad); };
-        const nfl = Math.floor(bw * 2.6);
+        const nfl = GR ? (GR === 1 ? Math.floor(bw * 0.3) : 0) : Math.floor(bw * 2.6);
         if (nfl > 0) { const fl = inst(flowerGeo, flowerMat, nfl, 1, function (i, m, c) { const j = s0 + i * 1.91 + 7, s = (0.22 + rnd(j * 3.3) * 0.3) / 0.37; m.makeScale(s, s, s); m.setPosition(x0 + 0.2 + rnd(j * 5.9) * Math.max(0.05, bw - 0.4), 0, side(j, 1.25)); c.copy(FLOWER_COLS[Math.floor(rnd(j * 6.7) * 5)]); }, true); fl.castShadow = true; grp.add(fl); }
-        const nd = bw >= 6 ? Math.floor(bw * 0.9) : 0;
+        const nd = !GR && bw >= 6 ? Math.floor(bw * 0.9) : 0;
         if (nd > 0) grp.add(inst(daisyGeo, daisyMat, nd, 1, function (i, m) { const j = s0 + i * 2.37 + 19, hh = 0.2 + rnd(j * 1.3) * 0.25; e4.set(-0.5 + rnd(j) * 0.3, rnd(j * 3.9) * TAU, 0, 'YXZ'); q4.setFromEuler(e4); v3c.set(x0 + 0.2 + rnd(j * 5.9) * (bw - 0.4), hh, side(j, 1.25)); v3b.set(1, 1, 1); m.compose(v3c, q4, v3b); }, false));
-        const nr = Math.floor(bw * 1.1), nrw = floating ? 0 : Math.floor(bw * 0.55);
+        const nr = GR ? 0 : Math.floor(bw * 1.1), nrw = floating ? 0 : Math.floor(bw * 0.55);
         if (nr + nrw > 0) { const rk = inst(rockGeo, rockMat, nr + nrw, 1, function (i, m) {
             const j = s0 + i * 3.11 + 41, s = i < nr ? 0.12 + rnd(j * 4.1) * 0.2 : 0.2 + rnd(j * 7.3) * 0.35, inWall = i >= nr;
             e4.set(rnd(j * 3.3) * 0.5, rnd(j * 5.1) * TAU, 0, 'XYZ'); q4.setFromEuler(e4);
@@ -1595,6 +1727,7 @@ window.StarWorld = (function () {
       if (rainNear) for (const rm of [rainNear, rainFar]) { rm.uniforms.uA.value = stormK > 0.1 ? stormK : 0; rm.uniforms.uCam.value.set(lookX, lookY); rm.uniforms.uSlant.value = 0.18 + wd * 0.35; }
       duskK = F.dusk || 0; // Cú: chạng vạng tím ấm — chỉ ngả màu, vẫn sáng rõ (không tối đen)
       scene.fog.color.copy(fogDay).lerp(fogStorm, stormK * 0.8).lerp(fogDusk, duskK * 0.5);
+      for (const a of airs) a.cur.copy(a.day).lerp(fogStorm, stormK * 0.75).lerp(fogDusk, duskK * 0.45); // nền xa (trời, núi, cây, đồi) đổi theo bão / chạng vạng
       hemi.intensity = 1.05 - 0.3 * stormK - 0.15 * duskK + flashK * 0.9; sun.intensity = 0.55 - 0.3 * stormK - 0.1 * duskK + flashK * 1.2;
       hemi.color.copy(hemiDay).lerp(hemiDusk, duskK * 0.6);
       if (play && stormK > 0.2 && Math.random() < dt * 30 * stormK) { const rx = lookX + (Math.random() - 0.5) * 22; burst(psNorm, rx, Y(st.groundBelow(rx * CELL, 0)) + 0.05, 3, '#c9dcff', 1.6, { size: 0.12, life: 0.3, grav: 14, up: 1.6, z: (Math.random() - 0.3) * 5, a: 0.7 }); }
@@ -1709,7 +1842,7 @@ window.StarWorld = (function () {
     opt.canvas.addEventListener('webglcontextlost', function (e) { e.preventDefault(); ready = false; failed = 'lost'; if (opt.onGiveUp) opt.onGiveUp('lost'); });
     loadAll(function () { if (!opt.chars.every(id => TPL[id] && (TPL[id].body || TPL[id].idle))) { failed = 'glb'; if (opt.onGiveUp) opt.onGiveUp('glb'); return; } ready = !failed; if (opt.quality !== undefined && opt.quality !== null) setQuality(opt.quality); if (ready && opt.onReady) opt.onReady(); });
 
-    soilMat.name = 'soil'; grassMat.name = 'grass'; boardMat.name = 'pine'; blobMat.name = 'treeShadow'; mountMat.name = 'mountain'; terrain.material.name = 'terrain'; QI.forest.material.name = 'farForest';
+    soilMat.name = 'soil'; grassMat.name = meadowMat.name = 'grass'; boardMat.name = 'pine'; blobMat.name = 'treeShadow'; mountMat.name = 'mountain'; terrain.material.name = 'terrain'; QI.forest.material.name = 'farForest';
     groundMat.name = 'groundTop'; rockMat.name = 'rock'; flowerMat.name = 'flower'; daisyMat.name = 'daisy'; rootMat.name = 'root'; strokeMat.name = 'stroke'; innerMat.name = 'inner'; skyMat.name = 'sky'; waterMat.name = 'water'; waterFrontMat.name = 'waterFront'; flameMat.name = 'flame';
     // cho bộ kiểm: hộp bao (đơn vị ô, trục y hướng lên) của từng cụm loại t — để biết gai/lửa xoay có nằm đúng ô, đúng chiều không
     // (bỏ qua quầng sáng: ảnh phẳng luôn quay về máy quay, cố ý to hơn món)
