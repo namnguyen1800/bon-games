@@ -106,7 +106,7 @@
     rocks:  { w: 1, h: 1, rw: false, rh: false, hz: false, wp: true },
     boss:   { w: 3, h: 3, rw: false, rh: false, hz: false, fix: true },
   };
-  // 12-22 (Nam): thanh món chia nhóm — bấm Objects / Weapons / Enemies thì nhóm đó SỔ NGANG ra, bấm lại thì thu vào; Star, Start đứng riêng ở ngoài; Rules đứng đầu
+  // 12-22 (Nam): thanh món chia nhóm — bấm Objects / Weapons / Enemies thì món của nhóm hiện thành 1 HÀNG NGANG phía trên thanh; bấm nhóm khác thì hàng cũ tự thu, bấm lại thì thu vào; Star, Start đứng riêng ở ngoài; Rules đứng đầu
   const PAL_GROUPS = { objects: { label: 'Objects', items: ['block', 'spike', 'fire', 'water', 'spring', 'wing'] }, weapons: { label: 'Weapons', items: ['gun', 'sword', 'rocks'] }, enemies: { label: 'Enemies', items: ['enemy', 'boss'] } };
   // Đợt 3: vũ khí + boss Vua Sấm (số tim, tốc độ enemy giận, nhịp đánh = mốc thử, chỉnh sau khi Bon chơi)
   const FIRE_V = 600, FIRE_CD = 0.36, ROCK_CD = 0.5, SWORD_CD = 0.42, SWORD_REACH = 78;
@@ -664,6 +664,7 @@
   }
   function showHint(t) { hintText = t; hintT = 4; }
   function setMode(m) {
+    palOpen = null; // đổi mode thì hàng món đang mở thu lại
     if (stroke) endStroke();
     if (overlay === 'win' || overlay === 'ko') overlay = null; // đổi mode / đổi màn thì khung khen tự đóng
     if (m === 'play' && zoomAll) { zoomAll = false; const b = zoomBack || { x: 0, y: 0 }; camX = b.x; camY = b.y; } // Play luôn cỡ thường
@@ -2305,14 +2306,13 @@
     else if (kind === 'boss') { ctx.translate(CELL / 2, CELL / 2 + 5); ctx.scale(0.21, 0.21); drawBoss2D({ kind: bossPick, state: 'fight', phase: 'hover', hp: 0, hurtT: 0 }, t, true); }
     ctx.restore();
   }
-  function sizeIcon(R, turn, more) { // 12-22 (Nam: phải ghi chữ map, không thì không biết nút cộng trừ làm gì): mũi tên ở trên, "Map +" / "Map −" ở dưới; turn = số góc vuông xoay từ hướng →
-    const cx = R.x + R.w / 2; ctx.fillStyle = '#ffffff';
-    ctx.save(); ctx.translate(cx, R.y + 18); ctx.rotate(turn * Math.PI / 2);
-    ctx.beginPath(); ctx.moveTo(-12, -4.5); ctx.lineTo(0, -4.5); ctx.lineTo(0, -11.5); ctx.lineTo(12, 0); ctx.lineTo(0, 11.5); ctx.lineTo(0, 4.5); ctx.lineTo(-12, 4.5); ctx.closePath(); ctx.fill();
+  function sizeIcon(R, turn, more) { // 12-22 tối (Nam: bỏ chữ Map trong 4 nút, ghi "Map:" dưới tên màn): dấu + / − rồi mũi tên; turn = số góc vuông xoay từ hướng →
+    const x = R.x, cy = R.y + R.h / 2;
+    ctx.lineWidth = 4.5; ctx.lineCap = 'round'; ctx.strokeStyle = ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.moveTo(x + 8.5, cy); ctx.lineTo(x + 17.5, cy); if (more) { ctx.moveTo(x + 13, cy - 4.5); ctx.lineTo(x + 13, cy + 4.5); } ctx.stroke();
+    ctx.save(); ctx.translate(x + 38, cy); ctx.rotate(turn * Math.PI / 2);
+    ctx.beginPath(); ctx.moveTo(-12, -5); ctx.lineTo(-1, -5); ctx.lineTo(-1, -13); ctx.lineTo(13, 0); ctx.lineTo(-1, 13); ctx.lineTo(-1, 5); ctx.lineTo(-12, 5); ctx.closePath(); ctx.fill();
     ctx.restore();
-    text('Map', cx - 7, R.y + 41, 16, '#ffffff', 'center', '800');
-    ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.strokeStyle = '#ffffff'; ctx.beginPath(); const px = cx + 18, py = R.y + 41;
-    ctx.moveTo(px - 4.5, py); ctx.lineTo(px + 4.5, py); if (more) { ctx.moveTo(px, py - 4.5); ctx.lineTo(px, py + 4.5); } ctx.stroke();
   }
   function drawTopBar() {
     ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.fillRect(0, 0, WW, BAR);
@@ -2342,7 +2342,7 @@
     // giữa: tên màn đang chơi. Build có thêm 4 nút cỡ map (12-22, Nam: tăng một bên màu xanh, giảm một bên màu đỏ): [↑ →] [↓ ←], chỗ cố định, nút hết dùng được thì mờ đi
     const lname = slotName(save.cur);
     if (mode === 'build') {
-      text(lname, (resetRect().x + resetRect().w + TALL_UI.x) / 2, 33, 19, '#64748b');
+      const nx = (resetRect().x + resetRect().w + TALL_UI.x) / 2; text(lname, nx, 21, 19, '#64748b'); text('Map:', nx, 46, 18, '#334155'); // tên màn nâng lên, "Map:" ở dưới, ngay bên trái 4 nút cỡ map
       for (const [R, turn, more, can, fn] of [[TALL_UI, -1, true, level.rows < MAX_ROWS, makeTaller], [LONG_UI, 0, true, level.cols < MAX_COLS, makeLonger],
         [LOWER_UI, 1, false, level.rows > ROWS, makeLower], [SHORT_UI, 2, false, level.cols > COLS, makeShorter]]) {
         ctx.save(); if (!can) ctx.globalAlpha = 0.4;
@@ -2437,22 +2437,44 @@
   }
   const KIND_LABEL = { block: 'Block', spike: 'Spikes', fire: 'Fire', water: 'Water', spring: 'Spring', wing: 'Wing', enemy: 'Enemy', star: 'Star', start: 'Start', gun: 'Fire gun', sword: 'Sword', rocks: 'Rocks', boss: 'Boss' };
   // thanh dưới Build: 9 món + Undo vừa 1 hàng giữa 2 nút ◀ ▶ (◀ hết ở x=92, ▶ bắt đầu ở x=932)
-  const PAL_UI = { x0: 100, x1: 826, gap: 4, maxW: 92, y: 652, h: 104, undoX: 832, undoW: 92 }; // các ô nằm giữa nút ◀ và Undo
-  // xếp ô từ trái sang; K[nhóm] = đã sổ ra bao nhiêu (0..1) → ô con rộng dần, các ô khác nhường chỗ dần
-  function palTiles(K) {
-    const L = [{ id: '@rules', f: 1 }];
-    for (const g in PAL_GROUPS) { L.push({ id: '@' + g, f: 1, group: g }); if (K[g] > 0) for (const it of PAL_GROUPS[g].items) L.push({ id: it, f: K[g], of: g }); }
-    L.push({ id: 'star', f: 1 }, { id: 'start', f: 1 });
-    const P = PAL_UI, n = L.reduce((a, t) => a + t.f, 0), w = Math.min(P.maxW, (P.x1 - P.x0 - P.gap * (n - 1)) / n); let x = P.x0;
-    for (const t of L) { t.x = x; t.y = P.y; t.w = w * t.f; t.h = P.h; x += (w + P.gap) * t.f; }
-    return L;
+  const PAL_UI = { x0: 100, x1: 826, gap: 4, y: 652, h: 104, undoX: 832, undoW: 92 }; // 6 ô nằm giữa nút ◀ và Undo
+  const POP_UI = { w: 82, h: 86, gap: 6, pad: 8, b: LVB - 8 }; // hàng món nổi phía trên: cỡ 1 ô, đáy khay
+  function palTiles() { // 6 ô luôn đứng yên: Rules, 3 nhóm, Star, Start
+    const P = PAL_UI, L = [{ id: '@rules' }]; for (const g in PAL_GROUPS) L.push({ id: '@' + g, group: g }); L.push({ id: 'star' }, { id: 'start' });
+    const w = (P.x1 - P.x0 - P.gap * (L.length - 1)) / L.length;
+    L.forEach((t, i) => { t.x = P.x0 + i * (w + P.gap); t.y = P.y; t.w = w; t.h = P.h; }); return L;
   }
-  function palStep(dt) { for (const g in palK) palK[g] = TEST ? (palOpen === g ? 1 : 0) : approach(palK[g], palOpen === g ? 1 : 0, dt * 6); }
-  function palTarget() { const K = {}; for (const g in palK) K[g] = palOpen === g ? 1 : 0; return K; }
-  function toggleGroup(g) { // nhóm thu vào thì bỏ luôn món đang cầm của nhóm đó (khỏi cầm món mà không thấy ô nào sáng)
-    const was = palOpen; palOpen = palOpen === g ? null : g;
-    if (was && tool && PAL_GROUPS[was].items.indexOf(tool) >= 0) tool = null;
-    noise('click');
+  function popBox(g) { // khay của nhóm g: nằm ngay trên ô nhóm, không lấn ra ngoài 2 đầu thanh món
+    const U = POP_UI, P = PAL_UI, its = PAL_GROUPS[g].items, a = palTiles().find(t => t.group === g), w = its.length * (U.w + U.gap) - U.gap + U.pad * 2, h = U.h + U.pad * 2;
+    const cx = a.x + a.w / 2, x = clamp(cx - w / 2, P.x0, P.x1 - w), y = U.b - h;
+    return { x: x, y: y, w: w, h: h, cx: cx, tiles: its.map((id, i) => ({ id: id, x: x + U.pad + i * (U.w + U.gap), y: y + U.pad, w: U.w, h: U.h, of: g })) };
+  }
+  function palStep(dt) { for (const g in palK) palK[g] = TEST ? (palOpen === g ? 1 : 0) : approach(palK[g], palOpen === g ? 1 : 0, dt * (palOpen === g ? 3.2 : 7)); }
+  function heldGroup() { for (const g in PAL_GROUPS) if (PAL_GROUPS[g].items.indexOf(tool) >= 0) return g; return null; }
+  function toggleGroup(g) { palOpen = palOpen === g ? null : g; if (palOpen) sel = null; noise('click'); } // món đang cầm vẫn giữ: ô nhóm hiện hình món đó
+  function pickTool(id) { // chọn xong thì hàng món tự thu lại, vì nó che mất mặt đất chỗ Bon cần đặt
+    if (id === 'boss' && tool !== 'boss') { palOpen = null; overlay = 'bosspick'; sel = null; noise('click'); return; } // Đợt 4: chọn con boss trước (như chọn baby)
+    tool = tool === id ? null : id; if (tool) palOpen = null; noise('click');
+    showHint(tool ? 'Tap the level to put it down' : 'Pick a piece below, then tap the level');
+  }
+  function drawTile(t, fn) { // 1 ô món: hình + tên; đang cầm thì vàng
+    const on = tool === t.id, cx = t.x + t.w / 2, k = t.h / 104;
+    button(t.x, t.y, t.w, t.h, on ? '#fde68a' : '#f8fafc', on ? '#d97706' : '#cbd5e1', fn);
+    const s = t.id === 'enemy' ? 36 : 46; drawKindIcon(t.id, cx - s / 2, t.y + t.h * 0.4 - s / 2 - (k < 1 ? 1 : 0) - (s < 46 ? 3 : 0), s, clock); // bạn thú (Gà đội mũ) cao hơn 1 ô → nhỏ lại, khỏi đè lên chữ
+    fitText(KIND_LABEL[t.id], cx, t.y + t.h - (k < 1 ? 14 : 22), k < 1 ? 15 : 16, t.w - 8, on ? '#92400e' : '#475569');
+  }
+  function drawPop(g) { // hàng món bật lên từ ô nhóm: khay phồng ra trước, từng món nảy theo sau
+    const k = palK[g]; if (k <= 0) return;
+    const B = popBox(g), back = q => { q = clamp(q, 0, 1) - 1; return 1 + 2.7 * q * q * q + 1.7 * q * q; }, e = back(k), ready = k > 0.9 && palOpen === g;
+    ctx.save(); ctx.globalAlpha = Math.min(1, k * 2);
+    ctx.translate(B.cx, LVB); ctx.scale(0.4 + 0.6 * e, e); ctx.translate(-B.cx, -LVB);
+    button(B.x, B.y, B.w, B.h, 'rgba(237,233,254,0.96)', '#7c3aed', palOpen === g ? function() {} : null); // bấm trúng khe giữa 2 món: không lọt xuống màn
+    ctx.fillStyle = '#7c3aed'; ctx.beginPath(); ctx.moveTo(B.cx - 14, B.y + B.h); ctx.lineTo(B.cx, B.y + B.h + 13); ctx.lineTo(B.cx + 14, B.y + B.h); ctx.closePath(); ctx.fill();
+    B.tiles.forEach((t, i) => {
+      const q = Math.max(0.01, back(k * (1 + 0.12 * B.tiles.length) - 0.12 * i)), cx = t.x + t.w / 2, cy = t.y + t.h;
+      ctx.save(); ctx.translate(cx, cy); ctx.scale(q, q); ctx.translate(-cx, -cy); drawTile(t, ready ? function() { pickTool(t.id); } : null); ctx.restore();
+    });
+    ctx.restore();
   }
   function fitText(str, x, y, size, w, col) { // chữ tự nhỏ lại cho vừa bề ngang w
     ctx.font = '800 ' + size + 'px -apple-system, "Segoe UI", sans-serif'; const m = ctx.measureText(str).width;
@@ -2468,43 +2490,28 @@
     drawArrows();
     if (mode === 'build') {
       const P = PAL_UI;
-      const L = palTiles(palK);
-      for (const g in palK) if (palK[g] > 0) { // khay màu nối ô nhóm với các món của nó
-        const a = L.find(t => t.group === g), it = L.filter(t => t.of === g), z = it[it.length - 1];
-        rr(a.x - 2, P.y - 5, z.x + z.w - a.x + 4, P.h + 10, 16); ctx.fillStyle = 'rgba(139,92,246,' + 0.2 * palK[g] + ')'; ctx.fill();
-      }
-      for (const t of L) {
-        const id = t.id, cx = t.x + t.w / 2;
-        ctx.save(); if (t.f < 1) { ctx.globalAlpha = t.f; ctx.beginPath(); ctx.rect(t.x, P.y - 4, t.w, P.h + 8); ctx.clip(); }
-        const ready = t.f > 0.9; // đang sổ / đang thu: chưa bấm được ô con
-        if (id === '@rules') {
-          button(t.x, P.y, t.w, P.h, '#fffdf7', '#f59e0b', function() { overlay = 'rules'; sel = null; tool = null; noise('click'); });
+      const held = heldGroup();
+      for (const t of palTiles()) {
+        const cx = t.x + t.w / 2;
+        if (t.id === '@rules') {
+          button(t.x, P.y, t.w, P.h, '#fffdf7', '#f59e0b', function() { overlay = 'rules'; sel = null; tool = null; palOpen = null; noise('click'); });
           ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.strokeStyle = '#b45309'; ctx.beginPath();
-          for (let q = 0; q < 3; q++) { ctx.moveTo(cx - 14, 672 + q * 13); ctx.lineTo(cx + 14, 672 + q * 13); }
+          for (let q = 0; q < 3; q++) { ctx.moveTo(cx - 16, 676 + q * 13); ctx.lineTo(cx + 16, 676 + q * 13); }
           ctx.stroke();
-          fitText('Rules', cx, 734, 15, t.w - 8, '#b45309');
-        } else if (t.group) { // ô nhóm: hình món tiêu biểu + mũi tên nhỏ (▸ còn sổ ra được · ◂ bấm để thu vào)
-          const g = t.group, on = palOpen === g;
-          button(t.x, P.y, t.w, P.h, on ? '#ddd6fe' : '#f5f3ff', on ? '#7c3aed' : '#a78bfa', function() { toggleGroup(g); });
-          const s = Math.min(40, t.w - 22); drawKindIcon(g === 'objects' ? 'block' : g === 'weapons' ? 'sword' : 'enemy', cx - s / 2 - 6, 688 - s / 2, s, clock);
-          const ax = t.x + t.w - 9, d = on ? -1 : 1; ctx.fillStyle = '#6d28d9'; ctx.beginPath(); ctx.moveTo(ax - 5 * d, 679); ctx.lineTo(ax + 4 * d, 688); ctx.lineTo(ax - 5 * d, 697); ctx.closePath(); ctx.fill();
-          fitText(PAL_GROUPS[g].label, cx, 734, 15, t.w - 7, '#5b21b6');
-        } else {
-          const on = tool === id;
-          button(t.x, P.y, t.w, P.h, on ? '#fde68a' : '#f8fafc', on ? '#d97706' : '#cbd5e1', !ready ? null : function() {
-            if (id === 'boss' && tool !== 'boss') { overlay = 'bosspick'; sel = null; noise('click'); return; } // Đợt 4: chọn con boss trước (như chọn baby)
-            tool = tool === id ? null : id; noise('click');
-            showHint(tool ? 'Tap the level to put it down' : 'Pick a piece below, then tap the level');
-          });
-          const s = Math.min(46, Math.max(10, t.w - 12)); drawKindIcon(id, cx - s / 2, 685 - s / 2, s, clock);
-          fitText(KIND_LABEL[id], cx, 734, 15, Math.max(8, t.w - 7), on ? '#92400e' : '#475569');
-        }
-        ctx.restore();
+          fitText('Rules', cx, 734, 16, t.w - 8, '#b45309');
+        } else if (t.group) { // ô nhóm: hình món tiêu biểu (đang cầm món của nhóm → hình món đó, ô vàng) + mũi tên ▴ mở lên / ▾ thu xuống
+          const g = t.group, on = palOpen === g, has = held === g;
+          button(t.x, P.y, t.w, P.h, on ? '#ddd6fe' : has ? '#fde68a' : '#f5f3ff', on ? '#7c3aed' : has ? '#d97706' : '#a78bfa', function() { toggleGroup(g); });
+          const ic = has ? tool : g === 'objects' ? 'block' : g === 'weapons' ? 'sword' : 'enemy', s = ic === 'enemy' ? 36 : 46; drawKindIcon(ic, cx - 8 - s / 2, (s < 46 ? 690 : 694) - s / 2, s, clock);
+          const ax = cx + 34, d = on ? 1 : -1; ctx.fillStyle = has && !on ? '#92400e' : '#6d28d9'; ctx.beginPath(); ctx.moveTo(ax - 10, 694 - 6 * d); ctx.lineTo(ax, 694 + 6 * d); ctx.lineTo(ax + 10, 694 - 6 * d); ctx.closePath(); ctx.fill();
+          fitText(PAL_GROUPS[g].label, cx, 734, 16, t.w - 8, has && !on ? '#92400e' : '#5b21b6');
+        } else drawTile(t, function() { palOpen = null; pickTool(t.id); });
       }
       const ux = P.undoX + P.undoW / 2;
       button(P.undoX, P.y, P.undoW, P.h, undoStack.length ? '#f8fafc' : '#eef2f6', '#cbd5e1', undo);
       undoIcon(ux, 690, undoStack.length ? '#334155' : '#94a3b8');
       text('Undo', ux, 734, 17, undoStack.length ? '#334155' : '#94a3b8');
+      for (const g in palK) drawPop(g);
     } else {
       const has = level.lines.length > 0;
       button(352, 652, 150, 104, has ? '#f8fafc' : '#eef2f6', '#cbd5e1', undo);
@@ -2858,7 +2865,7 @@
         lines: level.lines.length, objs: level.objs.length, undo: undoStack.length, hint: hintText, home: HOME,
         bumps: bumps, hp: hp, ko: ko, wingsGot: gotWing.size, praise: praiseText,
         enemies: enemies.map(e => ({ x: e.x, y: e.y, dir: e.dir, n: e.n, rc: e.rc, id: e.id, gone: e.gone, grounded: e.grounded, walk: e.walk, swim: e.swim })) }; },
-      ui: function() { return { pal: palTiles(palTarget()), palOpen: palOpen, palUI: Object.assign({}, PAL_UI), reset: resetRect(), tall: Object.assign({}, TALL_UI), longer: Object.assign({}, LONG_UI), lower: Object.assign({}, LOWER_UI), shorter: Object.assign({}, SHORT_UI), zoom: Object.assign({}, ZOOM_UI), arw: JSON.parse(JSON.stringify(ARW)), rules: JSON.parse(JSON.stringify(RULES_UI)) }; },
+      ui: function() { return { pal: palTiles().concat(palOpen ? popBox(palOpen).tiles : []), palOpen: palOpen, pop: palOpen ? popBox(palOpen) : null, palUI: Object.assign({}, PAL_UI), reset: resetRect(), tall: Object.assign({}, TALL_UI), longer: Object.assign({}, LONG_UI), lower: Object.assign({}, LOWER_UI), shorter: Object.assign({}, SHORT_UI), zoom: Object.assign({}, ZOOM_UI), arw: JSON.parse(JSON.stringify(ARW)), rules: JSON.parse(JSON.stringify(RULES_UI)) }; },
       setCamY: setCamY, taller: makeTaller, lower: makeLower,
       level: function() { return clone(level); },
       setLevel: function(L) { normLevel(L); save.slots[save.cur] = L; level = L; persist(); setMode(mode); },
