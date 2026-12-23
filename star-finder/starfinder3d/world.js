@@ -1811,7 +1811,7 @@ window.StarWorld = (function () {
       sun.position.set(lookX + 16, 30, 14); sun.target.position.set(lookX, 4, 0); sun.target.updateMatrixWorld();
       psScale = G.innerH() / (2 * Math.tan(camera.fov * Math.PI / 360));
       psAdd.update(dt); psSpark.update(dt); psNorm.update(dt); psPuff.update(dt);
-      renderer.info.reset(); G.render({ time: clock, exposure: EXPOSURE * (1 - 0.25 * stormK), tilt: 0.55 * vk, storm: stormK, flash: flashK }); // bão: cả cảnh tối đi một phần tư
+      renderer.info.reset(); G.render({ time: clock, exposure: EXPOSURE * (1 - 0.25 * stormK), tilt: 0, /* 12-22 Nam: lúc chơi mép trên bị mờ → bỏ nhoè mép trên / dưới */ storm: stormK, flash: flashK }); // bão: cả cảnh tối đi một phần tư
       frames++;
       return true;
     }

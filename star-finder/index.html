@@ -6,7 +6,7 @@
 <title>Bon's Star Finder</title>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
-  html, body { width: 100%; height: 100%; overflow: hidden; background: #5bb3bd;
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #9fb8c3;
     -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none;
     -webkit-touch-callout: none; touch-action: none; font-family: -apple-system, "Segoe UI", sans-serif; }
   canvas { display: block; touch-action: none; }
@@ -106,8 +106,8 @@
     rocks:  { w: 1, h: 1, rw: false, rh: false, hz: false, wp: true },
     boss:   { w: 3, h: 3, rw: false, rh: false, hz: false, fix: true },
   };
-  const PALETTE = ['block', 'spike', 'fire', 'water', 'spring', 'wing', 'enemy', 'star', 'start'];
-  const PALETTE2 = ['gun', 'sword', 'rocks', 'boss']; // trang 2 của thanh món (bấm ô "More")
+  // 12-22 (Nam): thanh món chia nhóm — bấm Objects / Weapons / Enemies thì nhóm đó SỔ NGANG ra, bấm lại thì thu vào; Star, Start đứng riêng ở ngoài; Rules đứng đầu
+  const PAL_GROUPS = { objects: { label: 'Objects', items: ['block', 'spike', 'fire', 'water', 'spring', 'wing'] }, weapons: { label: 'Weapons', items: ['gun', 'sword', 'rocks'] }, enemies: { label: 'Enemies', items: ['enemy', 'boss'] } };
   // Đợt 3: vũ khí + boss Vua Sấm (số tim, tốc độ enemy giận, nhịp đánh = mốc thử, chỉnh sau khi Bon chơi)
   const FIRE_V = 600, FIRE_CD = 0.36, ROCK_CD = 0.5, SWORD_CD = 0.42, SWORD_REACH = 78;
   const BOSS_R = 60, BOSS_HP = 5, BOSS_TRIG = 10 * 32, RAGE_K = 1.6, WIND_MAX = 110;
@@ -636,7 +636,8 @@
   let particles = [];
   // Đợt 3 — trạng thái đánh nhau (dựng lại mỗi lần rebuild: đổi mode / sửa màn; baby về Start thì GIỮ vũ khí + tim boss)
   let bossObjs = [], bosses = []; // 12-16: mọi boss của màn; `boss` = con đang được để ý (đang đánh + gần baby nhất) — bảng tim, bộ thử, hình 3D dựa vào nó
-  let weaponObjs = [], bossObj = null, weaponList = [], autoRock = null, palPage = 0;
+  let weaponObjs = [], bossObj = null, weaponList = [], autoRock = null;
+  let palOpen = null; const palK = { objects: 0, weapons: 0, enemies: 0 }; // nhóm đang sổ ra (mỗi lúc 1 nhóm) · đang sổ tới đâu (0..1)
   let hp = 0, hpT = 0, ko = false, koT = 0, koPick = KO_DEF; // 12-22 luật KO: tim còn lại · tim vừa mất đang nảy · đã KO · bao lâu rồi · số tim nhớ lại khi bật lại KO
   let bag = [], taken = new Set(); // 12-16 (Nam): món lượm xong biến mất khỏi màn, cất vào túi (đá: mỗi đống = 1 viên, có thể trùng) · nút Switch đổi món đang cầm
   let weapon = null, atkCd = 0, atkKey = false, shots = [], slashT = 0, slashDir = 1, boss = null, bolts = [], wind = { dir: 0, t: 2, str: 0 }, storm = 0, rage = false, lockT = 0, noWpT = 0;
@@ -678,7 +679,7 @@
   function loadSlot(i) {
     save.cur = i; level = save.slots[i]; persist();
     undoStack = []; tool = null; zoomAll = false; camX = 0; camY = 0;
-    palPage = 0;
+    palOpen = null; for (const g in palK) palK[g] = 0;
     setMode(isSample(i) ? 'draw' : 'build');
   }
   function setChar(id) { save.char = id; save.picked = true; hero.id = id; for (const e of enemies) e.id = enemyId(e.k); persist(); }
@@ -1608,8 +1609,8 @@
     text('When a weapon hits an enemy:', 242, 225, 21, '#334155', 'left');
     card(U.kill, isKill, 'Kill', 'The enemy is gone.', function() { delete level.hitMode; });
     card(U.bounce, !isKill, 'Bounce', 'The enemy only bounces away.', function() { level.hitMode = 'bounce'; });
-    text('When Baby gets hit:', 242, 369, 21, '#334155', 'left');
-    card(U.hitBounce, !K, 'Bounce', 'Baby only bounces away.', function() { if (level.ko) koPick = level.ko; delete level.ko; });
+    text('When Player gets hit:', 242, 369, 21, '#334155', 'left');
+    card(U.hitBounce, !K, 'Bounce', 'Player only bounces away.', function() { if (level.ko) koPick = level.ko; delete level.ko; });
     card(U.hitKO, !!K, 'KO', 'Lose a heart. No hearts = KO!', function() { if (!level.ko) level.ko = koPick; });
     // số tim: − bên trái đỏ, + bên phải xanh; đang để Bounce thì mờ đi, bấm không ăn
     const n = K || koPick; ctx.save(); if (!K) ctx.globalAlpha = 0.35;
@@ -1948,7 +1949,8 @@
   function resize() {
     DPR = window.devicePixelRatio || 1;
     // iPad mở từ icon: thanh giờ/pin đè lên thanh nút trên cùng → dời cả khung chơi xuống dưới thanh đó (TI = 0 trên máy tính / trong Safari; xem __topInset ở publish_bon_games.py)
-    const TI = window.__topInset ? window.__topInset() : 0;
+    // 12-22 (Nam: "màn hình game nhỏ lại, vì lúc chơi bị che mờ một phần nhỏ ở trên"): iPad / iPhone (iPad tự khai là Mac có cảm ứng; laptop cảm ứng thì không) → luôn chừa thêm một dải trống phía trên, cả game thu nhỏ theo cho vừa
+    const T0 = window.__topInset ? window.__topInset() : 0, TI = navigator.maxTouchPoints > 1 && /Mac|iPad|iPhone/.test(navigator.platform) ? Math.max(T0, 24) + 16 : T0;
     W = document.body.clientWidth || window.innerWidth; H = (document.body.clientHeight || window.innerHeight) - TI;
     c.style.marginTop = TI + 'px';
     c.width = Math.floor(W * DPR); c.height = Math.floor(H * DPR); c.style.width = W + 'px'; c.style.height = H + 'px';
@@ -2303,12 +2305,14 @@
     else if (kind === 'boss') { ctx.translate(CELL / 2, CELL / 2 + 5); ctx.scale(0.21, 0.21); drawBoss2D({ kind: bossPick, state: 'fight', phase: 'hover', hp: 0, hurtT: 0 }, t, true); }
     ctx.restore();
   }
-  function sizeIcon(x, cy, turn, more) { // dấu + / − rồi mũi tên trắng; turn = số góc vuông xoay từ hướng → (theo kim đồng hồ)
-    ctx.lineWidth = 4.5; ctx.lineCap = 'round'; ctx.strokeStyle = ctx.fillStyle = '#ffffff';
-    ctx.beginPath(); ctx.moveTo(x + 8.5, cy); ctx.lineTo(x + 17.5, cy); if (more) { ctx.moveTo(x + 13, cy - 4.5); ctx.lineTo(x + 13, cy + 4.5); } ctx.stroke();
-    ctx.save(); ctx.translate(x + 38, cy); ctx.rotate(turn * Math.PI / 2);
-    ctx.beginPath(); ctx.moveTo(-12, -5); ctx.lineTo(-1, -5); ctx.lineTo(-1, -13); ctx.lineTo(13, 0); ctx.lineTo(-1, 13); ctx.lineTo(-1, 5); ctx.lineTo(-12, 5); ctx.closePath(); ctx.fill();
+  function sizeIcon(R, turn, more) { // 12-22 (Nam: phải ghi chữ map, không thì không biết nút cộng trừ làm gì): mũi tên ở trên, "Map +" / "Map −" ở dưới; turn = số góc vuông xoay từ hướng →
+    const cx = R.x + R.w / 2; ctx.fillStyle = '#ffffff';
+    ctx.save(); ctx.translate(cx, R.y + 18); ctx.rotate(turn * Math.PI / 2);
+    ctx.beginPath(); ctx.moveTo(-12, -4.5); ctx.lineTo(0, -4.5); ctx.lineTo(0, -11.5); ctx.lineTo(12, 0); ctx.lineTo(0, 11.5); ctx.lineTo(0, 4.5); ctx.lineTo(-12, 4.5); ctx.closePath(); ctx.fill();
     ctx.restore();
+    text('Map', cx - 7, R.y + 41, 16, '#ffffff', 'center', '800');
+    ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.strokeStyle = '#ffffff'; ctx.beginPath(); const px = cx + 18, py = R.y + 41;
+    ctx.moveTo(px - 4.5, py); ctx.lineTo(px + 4.5, py); if (more) { ctx.moveTo(px, py - 4.5); ctx.lineTo(px, py + 4.5); } ctx.stroke();
   }
   function drawTopBar() {
     ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.fillRect(0, 0, WW, BAR);
@@ -2343,7 +2347,7 @@
         [LOWER_UI, 1, false, level.rows > ROWS, makeLower], [SHORT_UI, 2, false, level.cols > COLS, makeShorter]]) {
         ctx.save(); if (!can) ctx.globalAlpha = 0.4;
         button(R.x, R.y, R.w, R.h, more ? '#22c55e' : '#ef4444', more ? '#15803d' : '#b91c1c', can ? fn : null);
-        sizeIcon(R.x, R.y + R.h / 2, turn, more); ctx.restore();
+        sizeIcon(R, turn, more); ctx.restore();
       }
     } else text(lname, 586, 33, 22, '#64748b');
     // phải: baby đang chơi · chọn màn · loa
@@ -2433,7 +2437,27 @@
   }
   const KIND_LABEL = { block: 'Block', spike: 'Spikes', fire: 'Fire', water: 'Water', spring: 'Spring', wing: 'Wing', enemy: 'Enemy', star: 'Star', start: 'Start', gun: 'Fire gun', sword: 'Sword', rocks: 'Rocks', boss: 'Boss' };
   // thanh dưới Build: 9 món + Undo vừa 1 hàng giữa 2 nút ◀ ▶ (◀ hết ở x=92, ▶ bắt đầu ở x=932)
-  const PAL_UI = { x0: 100, step: 73, w: 70, y: 652, h: 104, undoX: 832, undoW: 92 }; // Đợt 3: 10 ô (ô thứ 10 = More/Rules) → ô 74 → 70, Undo 102 → 92
+  const PAL_UI = { x0: 100, x1: 826, gap: 4, maxW: 92, y: 652, h: 104, undoX: 832, undoW: 92 }; // các ô nằm giữa nút ◀ và Undo
+  // xếp ô từ trái sang; K[nhóm] = đã sổ ra bao nhiêu (0..1) → ô con rộng dần, các ô khác nhường chỗ dần
+  function palTiles(K) {
+    const L = [{ id: '@rules', f: 1 }];
+    for (const g in PAL_GROUPS) { L.push({ id: '@' + g, f: 1, group: g }); if (K[g] > 0) for (const it of PAL_GROUPS[g].items) L.push({ id: it, f: K[g], of: g }); }
+    L.push({ id: 'star', f: 1 }, { id: 'start', f: 1 });
+    const P = PAL_UI, n = L.reduce((a, t) => a + t.f, 0), w = Math.min(P.maxW, (P.x1 - P.x0 - P.gap * (n - 1)) / n); let x = P.x0;
+    for (const t of L) { t.x = x; t.y = P.y; t.w = w * t.f; t.h = P.h; x += (w + P.gap) * t.f; }
+    return L;
+  }
+  function palStep(dt) { for (const g in palK) palK[g] = TEST ? (palOpen === g ? 1 : 0) : approach(palK[g], palOpen === g ? 1 : 0, dt * 6); }
+  function palTarget() { const K = {}; for (const g in palK) K[g] = palOpen === g ? 1 : 0; return K; }
+  function toggleGroup(g) { // nhóm thu vào thì bỏ luôn món đang cầm của nhóm đó (khỏi cầm món mà không thấy ô nào sáng)
+    const was = palOpen; palOpen = palOpen === g ? null : g;
+    if (was && tool && PAL_GROUPS[was].items.indexOf(tool) >= 0) tool = null;
+    noise('click');
+  }
+  function fitText(str, x, y, size, w, col) { // chữ tự nhỏ lại cho vừa bề ngang w
+    ctx.font = '800 ' + size + 'px -apple-system, "Segoe UI", sans-serif'; const m = ctx.measureText(str).width;
+    text(str, x, y, m > w ? size * w / m : size, col);
+  }
   // 4 nút cỡ map ở thanh trên Build: nhóm xanh [cao thêm, dài thêm] · khe 22 · nhóm đỏ [thấp bớt, ngắn bớt]
   const TALL_UI = { x: 570, y: 6, w: 56, h: 52 }, LONG_UI = { x: 632, y: 6, w: 56, h: 52 }, LOWER_UI = { x: 710, y: 6, w: 56, h: 52 }, SHORT_UI = { x: 772, y: 6, w: 56, h: 52 };
   // thanh dưới: đồ nghề theo mode (Build: ◀ các món Undo ▶ · Draw: ◀ Undo Clear ▶ · Play: nút đi/nhảy)
@@ -2444,32 +2468,38 @@
     drawArrows();
     if (mode === 'build') {
       const P = PAL_UI;
-      // Đợt 3: thanh món có 2 trang, 10 ô — trang 1 = 9 món cũ + ô "More" · trang 2 = ô "Back" + 3 vũ khí + boss + ô "Rules" (luật của màn)
-      const tiles = palPage === 0 ? PALETTE.concat(['@more']) : ['@back'].concat(PALETTE2, ['@rules']);
-      for (let i = 0; i < tiles.length; i++) {
-        const kd = tiles[i], bx = P.x0 + i * P.step, cx = bx + P.w / 2;
-        if (kd === '@more' || kd === '@back') {
-          button(bx, P.y, P.w, P.h, '#ede9fe', '#8b5cf6', function() { palPage = palPage ? 0 : 1; tool = null; noise('click'); });
-          ctx.fillStyle = '#6d28d9'; ctx.beginPath();
-          if (kd === '@more') { ctx.moveTo(cx - 10, 668); ctx.lineTo(cx + 14, 686); ctx.lineTo(cx - 10, 704); } else { ctx.moveTo(cx + 10, 668); ctx.lineTo(cx - 14, 686); ctx.lineTo(cx + 10, 704); }
-          ctx.closePath(); ctx.fill();
-          text(kd === '@more' ? 'More' : 'Back', cx, 734, 15, '#5b21b6');
-        } else if (kd === '@rules') {
-          button(bx, P.y, P.w, P.h, '#fffdf7', '#f59e0b', function() { overlay = 'rules'; sel = null; tool = null; noise('click'); });
+      const L = palTiles(palK);
+      for (const g in palK) if (palK[g] > 0) { // khay màu nối ô nhóm với các món của nó
+        const a = L.find(t => t.group === g), it = L.filter(t => t.of === g), z = it[it.length - 1];
+        rr(a.x - 2, P.y - 5, z.x + z.w - a.x + 4, P.h + 10, 16); ctx.fillStyle = 'rgba(139,92,246,' + 0.2 * palK[g] + ')'; ctx.fill();
+      }
+      for (const t of L) {
+        const id = t.id, cx = t.x + t.w / 2;
+        ctx.save(); if (t.f < 1) { ctx.globalAlpha = t.f; ctx.beginPath(); ctx.rect(t.x, P.y - 4, t.w, P.h + 8); ctx.clip(); }
+        const ready = t.f > 0.9; // đang sổ / đang thu: chưa bấm được ô con
+        if (id === '@rules') {
+          button(t.x, P.y, t.w, P.h, '#fffdf7', '#f59e0b', function() { overlay = 'rules'; sel = null; tool = null; noise('click'); });
           ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.strokeStyle = '#b45309'; ctx.beginPath();
-          for (let r = 0; r < 3; r++) { ctx.moveTo(cx - 14, 672 + r * 13); ctx.lineTo(cx + 14, 672 + r * 13); }
+          for (let q = 0; q < 3; q++) { ctx.moveTo(cx - 14, 672 + q * 13); ctx.lineTo(cx + 14, 672 + q * 13); }
           ctx.stroke();
-          text('Rules', cx, 734, 15, '#b45309');
+          fitText('Rules', cx, 734, 15, t.w - 8, '#b45309');
+        } else if (t.group) { // ô nhóm: hình món tiêu biểu + mũi tên nhỏ (▸ còn sổ ra được · ◂ bấm để thu vào)
+          const g = t.group, on = palOpen === g;
+          button(t.x, P.y, t.w, P.h, on ? '#ddd6fe' : '#f5f3ff', on ? '#7c3aed' : '#a78bfa', function() { toggleGroup(g); });
+          const s = Math.min(40, t.w - 22); drawKindIcon(g === 'objects' ? 'block' : g === 'weapons' ? 'sword' : 'enemy', cx - s / 2 - 6, 688 - s / 2, s, clock);
+          const ax = t.x + t.w - 9, d = on ? -1 : 1; ctx.fillStyle = '#6d28d9'; ctx.beginPath(); ctx.moveTo(ax - 5 * d, 679); ctx.lineTo(ax + 4 * d, 688); ctx.lineTo(ax - 5 * d, 697); ctx.closePath(); ctx.fill();
+          fitText(PAL_GROUPS[g].label, cx, 734, 15, t.w - 7, '#5b21b6');
         } else {
-          const on = tool === kd;
-          button(bx, P.y, P.w, P.h, on ? '#fde68a' : '#f8fafc', on ? '#d97706' : '#cbd5e1', function() {
-            if (kd === 'boss' && tool !== 'boss') { overlay = 'bosspick'; sel = null; noise('click'); return; } // Đợt 4: chọn con boss trước (như chọn baby)
-            tool = tool === kd ? null : kd; noise('click');
+          const on = tool === id;
+          button(t.x, P.y, t.w, P.h, on ? '#fde68a' : '#f8fafc', on ? '#d97706' : '#cbd5e1', !ready ? null : function() {
+            if (id === 'boss' && tool !== 'boss') { overlay = 'bosspick'; sel = null; noise('click'); return; } // Đợt 4: chọn con boss trước (như chọn baby)
+            tool = tool === id ? null : id; noise('click');
             showHint(tool ? 'Tap the level to put it down' : 'Pick a piece below, then tap the level');
           });
-          drawKindIcon(kd, bx + (P.w - 46) / 2, 662, 46, clock);
-          text(KIND_LABEL[kd], cx, 734, 15, on ? '#92400e' : '#475569');
+          const s = Math.min(46, Math.max(10, t.w - 12)); drawKindIcon(id, cx - s / 2, 685 - s / 2, s, clock);
+          fitText(KIND_LABEL[id], cx, 734, 15, Math.max(8, t.w - 7), on ? '#92400e' : '#475569');
         }
+        ctx.restore();
       }
       const ux = P.undoX + P.undoW / 2;
       button(P.undoX, P.y, P.undoW, P.h, undoStack.length ? '#f8fafc' : '#eef2f6', '#cbd5e1', undo);
@@ -2733,6 +2763,7 @@
     animHero(dt, mode === 'play');
     animEnemies(dt, mode === 'play');
     anim.forEach(function(v, k) { if (v - dt <= 0) anim.delete(k); else anim.set(k, v - dt); });
+    palStep(dt);
     if (hintT > 0) hintT -= dt;
     if (flash) { flash.t -= dt; if (flash.t <= 0) flash = null; }
     if (shakeT > 0) shakeT -= dt;
@@ -2827,7 +2858,7 @@
         lines: level.lines.length, objs: level.objs.length, undo: undoStack.length, hint: hintText, home: HOME,
         bumps: bumps, hp: hp, ko: ko, wingsGot: gotWing.size, praise: praiseText,
         enemies: enemies.map(e => ({ x: e.x, y: e.y, dir: e.dir, n: e.n, rc: e.rc, id: e.id, gone: e.gone, grounded: e.grounded, walk: e.walk, swim: e.swim })) }; },
-      ui: function() { return { pal: PALETTE.slice(), palUI: Object.assign({}, PAL_UI), reset: resetRect(), tall: Object.assign({}, TALL_UI), longer: Object.assign({}, LONG_UI), lower: Object.assign({}, LOWER_UI), shorter: Object.assign({}, SHORT_UI), zoom: Object.assign({}, ZOOM_UI), arw: JSON.parse(JSON.stringify(ARW)), rules: JSON.parse(JSON.stringify(RULES_UI)) }; },
+      ui: function() { return { pal: palTiles(palTarget()), palOpen: palOpen, palUI: Object.assign({}, PAL_UI), reset: resetRect(), tall: Object.assign({}, TALL_UI), longer: Object.assign({}, LONG_UI), lower: Object.assign({}, LOWER_UI), shorter: Object.assign({}, SHORT_UI), zoom: Object.assign({}, ZOOM_UI), arw: JSON.parse(JSON.stringify(ARW)), rules: JSON.parse(JSON.stringify(RULES_UI)) }; },
       setCamY: setCamY, taller: makeTaller, lower: makeLower,
       level: function() { return clone(level); },
       setLevel: function(L) { normLevel(L); save.slots[save.cur] = L; level = L; persist(); setMode(mode); },
@@ -2869,7 +2900,7 @@
       rotate: function() { if (sel) rotateObj(sel); },
       // Đợt 3: trạng thái đánh nhau (bản chép để đọc) · bấm Attack · giữ Attack · đổi luật của màn · trang thanh món
       fight: function() { return { weapon: weapon, bag: bag.slice(), taken: taken.size, kinds: bagKinds(), shots: shots.length, boss: boss ? clone(boss) : null, bolts: bolts.map(L => ({ x: L.x, y: L.y, phase: L.phase })), storm: storm, dusk: dusk, rage: rage, locked: starLocked(),
-        wind: clone(wind), n: clone(fightN), autoRock: autoRock ? clone(autoRock) : null, items: weaponList.map(o => ({ t: o.t, x: o.x, y: o.y })), palPage: palPage, slots: NSLOT, bossSlot: BOSS_SLOT, ctrl: clone(CTRL), slashT: slashT }; },
+        wind: clone(wind), n: clone(fightN), autoRock: autoRock ? clone(autoRock) : null, items: weaponList.map(o => ({ t: o.t, x: o.x, y: o.y })), slots: NSLOT, bossSlot: BOSS_SLOT, ctrl: clone(CTRL), slashT: slashT }; },
       attack: attack, holdAttack: function(on) { atkKey = !!on; },
       rules: function(bossOn, hitMode) { if (bossOn) level.bossStar = true; else delete level.bossStar; if (hitMode === 'bounce') level.hitMode = 'bounce'; else delete level.hitMode; afterEdit(); },
       bosses: function() { return clone(bosses); }, setBossN: function(i, o) { Object.assign(bosses[i], o); }, // 12-16: nhiều boss
