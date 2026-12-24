@@ -824,7 +824,15 @@
     /* ---------- dấu hiệu trên bàn: nước đi được, ô chọn, nước vừa đi, chiếu, Select ---------- */
     const COL = () => (style === 'crystal' ? 0x5ff4ff : style === 'warriors' ? 0x6cf06a : 0xffd36a);
     function clearMarks() { while (markGrp.children.length) markGrp.remove(markGrp.children[0]); }
-    let marks = { sel: -1, moves: [], last: null, check: -1, chosen: [] };
+    let marks = { sel: -1, moves: [], last: null, check: -1, chosen: [], arrows: [] };
+    // bản 14 (Coach): mũi tên trên bàn { from, to, color } — nằm trên hình quân, trong suốt để vẫn thấy quân
+    function arrowMesh(a) {
+      const p = sqV(a.from, 0), q = sqV(a.to, 0), dx = q.x - p.x, dz = q.z - p.z, len = Math.hypot(dx, dz), L = len - 0.12, w = 0.1, h = 0.27, n = 0.42;
+      const s = new T.Shape(); s.moveTo(0.22, -w); s.lineTo(L - n, -w); s.lineTo(L - n, -h); s.lineTo(L, 0); s.lineTo(L - n, h); s.lineTo(L - n, w); s.lineTo(0.22, w); s.closePath();
+      const m = new T.Mesh(new T.ShapeGeometry(s), new T.MeshBasicMaterial({ color: a.color, transparent: true, opacity: 0.82, depthWrite: false, depthTest: false, toneMapped: false, side: T.DoubleSide }));
+      m.rotation.x = -Math.PI / 2; m.renderOrder = 5;
+      const g = new T.Group(); g.add(m); g.rotation.y = -Math.atan2(dz, dx); g.position.set(p.x, TOP + 0.09, p.z); return g;
+    }
     function drawMarks() {
       clearMarks();
       const c = COL();
@@ -832,6 +840,7 @@
         const q = new T.Mesh(new T.PlaneGeometry(0.985, 0.985), new T.MeshBasicMaterial({ color: style === 'flat' ? 0xf7f34a : 0xffe08a, transparent: true, opacity: style === 'flat' ? 0.6 : style === 'crystal' ? 0.16 : 0.22, depthWrite: false, toneMapped: style !== 'flat' }));   // 13q: bàn phẳng — ô đi / ô tới vàng rõ như chess.com
         q.rotation.x = -Math.PI / 2; q.position.copy(sqV(s, TOP + 0.002)); markGrp.add(q);
       }
+      for (const a of marks.arrows || []) markGrp.add(arrowMesh(a));
       if (marks.sel >= 0) {
         const g = new T.Mesh(new T.PlaneGeometry(1.3, 1.3), new T.MeshBasicMaterial({ map: TEX.glow, color: c, transparent: true, blending: T.AdditiveBlending, depthWrite: false, opacity: 0.9 }));
         g.rotation.x = -Math.PI / 2; g.position.copy(sqV(marks.sel, TOP + 0.004)); markGrp.add(g);
@@ -3337,7 +3346,7 @@
     setStyle('classic');
     requestAnimationFrame(loop);
     return {
-      canvas, sync, setStyle, get style() { return style; }, setMarks, pick, play, demo, screenOf,
+      canvas, sync, setStyle, get style() { return style; }, setMarks, get marks() { return marks; }, pick, play, demo, screenOf,
       get marks() { return JSON.parse(JSON.stringify(marks)); }, get speed() { return speed; },
       setCfg(c) { if (c.view) setView(c.view); const rest = Object.assign({}, c); delete rest.view; Object.assign(cfg, rest); },
       get cfg() { return Object.assign({ view: viewMode }, cfg); },

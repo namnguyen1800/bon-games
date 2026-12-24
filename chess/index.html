@@ -118,6 +118,33 @@
   #mvBar { display:none; gap:8px; padding:6px 8px; background:#1d1b19; }
   #mvBar.show { display:flex; }
   #mvBar .btn { flex:1; font-size:18px; min-height:46px; border-radius:12px; padding:0 8px; }
+  /* bản 14 COACH: đầu vịt (hình D, 4 mặt trong 1 dải ảnh) + bong bóng + mức + nút */
+  .cface { display:inline-block; background:url(assets/coach.webp) 0 0/400% 100% no-repeat; flex:none; }
+  .cface.f2 { background-position-x:33.333%; } .cface.f3 { background-position-x:66.667%; } .cface.f4 { background-position-x:100%; }
+  .cface.npcface { width:40px; height:40px; vertical-align:-10px; }
+  #coach { position:absolute; display:none; box-sizing:border-box; align-items:center; gap:22px; padding:6px 10px 6px 6px; --cf:180px; z-index:4; }
+  body.coach.solo:not(.setting) #coach { display:flex; }
+  #coach .big { width:var(--cf); height:var(--cf); }
+  #coach .cside { flex:1; min-width:0; display:flex; flex-direction:column; align-items:flex-start; gap:9px; }
+  .cbub { position:relative; box-sizing:border-box; width:100%; min-height:62px; display:flex; align-items:center; background:#fffdf5; color:#1d1610; border-radius:18px; padding:9px 15px; font:800 22px/1.2 "Chalkboard SE","Comic Sans MS","Marker Felt","Segoe UI",sans-serif; }
+  .cbub::before { content:""; position:absolute; left:-15px; top:22px; border:9px solid transparent; border-left:0; border-right:16px solid #fffdf5; }
+  .clv { color:#fff; font-size:23px; font-weight:800; border-radius:11px; padding:3px 15px; }
+  .cask { display:flex; gap:9px; width:100%; } .cask .btn { flex:1 1 0; } #coach .btn { min-height:48px; font-size:18px; padding:0 9px; border-radius:13px; white-space:nowrap; }
+  .chint { padding:0 16px !important; } .chint.dim { opacity:.4; }
+  #coach.small { gap:14px; } #coach.small .cside { gap:5px; } #coach.small .cbub { font-size:15px; min-height:44px; padding:5px 10px; border-radius:13px; } #coach.small .cbub::before { top:12px; border-width:7px 12px 7px 0; left:-11px; }
+  #coach.small .clv { font-size:15px; padding:2px 9px; } #coach.small .btn { min-height:44px; font-size:14px; padding:0 9px; } #coach.small .cask { gap:6px; position:absolute; left:4px; right:4px; bottom:4px; width:auto; }
+  #coach.small.asking { align-items:flex-start; } #coach.small.asking .big { width:min(var(--cf), 76px); height:min(var(--cf), 76px); }
+  .cbtns { display:flex; gap:9px; flex-wrap:wrap; } .ctitle { font-size:18px; font-weight:800; color:var(--gold); } #coach .cbtns .btn { padding:0 13px !important; }
+  #coach.small .cbtns { gap:5px; } #coach.small .cbtns .btn { padding:0 8px !important; } #coach.small .ctitle { display:none; }
+  body.lesson .panel .flag, body.lesson .panel .newg, body.lesson .panel .flagmenu { display:none; }
+  #lesPop { position:fixed; inset:0; z-index:60; display:flex; align-items:center; justify-content:center; background:rgba(0,0,0,.62); } #lesPop.hidden { display:none; }
+  #lesPop .card { width:min(680px,94vw); max-height:92vh; overflow:auto; box-sizing:border-box; background:#201a16; border:2px solid var(--line); border-radius:22px; padding:16px 18px 20px; }
+  .les-head { display:flex; justify-content:space-between; align-items:center; gap:10px; } .les-head h2 { margin:0; }
+  .les-row { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:6px; }
+  .btn.les { min-height:64px; font-size:19px; display:flex; align-items:center; gap:10px; text-align:left; white-space:normal; line-height:1.15; padding:8px 14px; } .btn.les .st { font-size:26px; flex:none; } .btn.les.done { border-color:var(--gold); }
+  .les-game { display:none; margin-top:14px; width:100%; min-height:52px; } body.lesson .les-game { display:block; }
+  body.coach .mvrow { grid-template-columns:34px 1fr 1fr; font-size:17px; } body.coach .mvrow .no { padding-left:8px; font-size:14px; }
+  body.coach .mv { flex-wrap:wrap; padding:3px 5px; justify-content:flex-start; } .mvg { flex-basis:100%; width:max-content; max-width:max-content; font-size:12px; line-height:1.25; color:#fff; border-radius:5px; padding:1px 6px; }
   body.solo .panel { overflow:visible; }
   body.solo .pin { position:relative; left:0; top:0; box-sizing:border-box; width:100%; transform:none; padding:10px 18px; }
   body.solo .panel { z-index:3; }
@@ -348,6 +375,10 @@
 </div></div>
 <div id="boardWrap"><div id="board3d"></div></div>
 <div id="moves"><div id="mvList"></div><div id="mvBar"><button class="btn gold" id="mvLive">▶ Back to game</button><button class="btn" id="mvPause">⏸ Pause</button></div></div>
+<div id="coach"><span class="cface big f1"></span><div class="cside"><div class="cbub" aria-live="polite"></div><div class="clv hidden"></div>
+  <div class="ctitle hidden"></div><div class="cask hidden"><button class="btn gold cretry">↩ Try again</button><button class="btn cgo">Keep going</button></div><div class="cbtns"><button class="btn chint">💡 Hint</button><button class="btn cles">📚 Lessons</button><button class="btn cquit hidden">✕ Back to game</button></div>
+  <div class="cask lend hidden"><button class="btn gold lnext">Next lesson</button><button class="btn lmenu">📚 Lessons</button></div></div></div>
+<div id="lesPop" class="hidden"><div class="card"><div class="les-head"><h2>📚 Lessons with Coach</h2><button class="btn les-close" aria-label="Close">✕</button></div><div class="les-rows"></div><button class="btn les-game">▶ Back to our game</button></div></div>
 <div id="cardPop" class="hidden"></div>
 <div id="xinfo" class="hidden"><div class="xi-card"><div class="xi-top"><span class="xi-ic"></span><span class="xi-nm"></span></div>
   <div class="xi-grids"><div><div class="xi-g">Move</div><div class="xg" data-g="move"></div></div><div><div class="xi-g">Attack</div><div class="xg" data-g="attack"></div></div></div></div></div>
@@ -369,7 +400,7 @@
 
 <button id="gear" title="Settings">⚙</button>
 <button id="homeBtn" class="hidden" title="Bon's Games" aria-label="Bon's Games">🏠</button>
-<div id="ver">v13t</div>
+<div id="ver">v15</div>
 <div id="leavePop" class="hidden"></div>
 <div id="dragGhost" class="hidden"></div>
 <div id="pickPop" class="hidden"><div class="card">
@@ -386,17 +417,19 @@
 <div id="sheet" class="hidden"><div class="card">
   <h2>⚙ Settings</h2>
   <div class="note">Your choices are saved automatically.</div>
-  <div class="grp">🎮 Game mode</div>
-  <div class="opts seg" data-k="ability"><button class="opt" data-v="off">Normal — no abilities</button><button class="opt" data-v="on">Abilities — with cards</button></div>
+  <div class="grp noCoach">🎮 Game mode</div>
+  <div class="opts seg noCoach" data-k="ability"><button class="opt" data-v="off">Normal — no abilities</button><button class="opt" data-v="on">Abilities — with cards</button></div>
   <div class="grp">🤖 Play vs computer</div>
-  <div class="opts seg" data-k="npc"><button class="opt" data-v="off">🙂🙂 2 players</button><button class="opt" data-v="on">1 player</button><button class="opt" data-v="watch">Watch — 2 friends play</button></div>
+  <div class="opts seg" data-k="npc"><button class="opt" data-v="off">🙂🙂 2 players</button><button class="opt" data-v="on">1 player</button><button class="opt" data-v="coach">Coach</button><button class="opt" data-v="watch">Watch — 2 friends play</button></div>
   <div id="npcBox" class="off">
-    <div class="grp" id="npcT1">Computer player</div>
-    <div class="opts seg npcf" data-k="npcFriend"><button class="opt" data-v="froggy"><img alt=""><span>Froggy</span></button><button class="opt" data-v="chicken"><img alt=""><span>Chicken Banana</span></button><button class="opt" data-v="babyfrog"><img alt=""><span>Baby Froggy</span></button><button class="opt" data-v="pillow"><img alt=""><span>Pillow</span></button></div>
+    <div class="grp noCoach" id="npcT1">Computer player</div>
+    <div class="opts seg npcf noCoach" data-k="npcFriend"><button class="opt" data-v="froggy"><img alt=""><span>Froggy</span></button><button class="opt" data-v="chicken"><img alt=""><span>Chicken Banana</span></button><button class="opt" data-v="babyfrog"><img alt=""><span>Baby Froggy</span></button><button class="opt" data-v="pillow"><img alt=""><span>Pillow</span></button></div>
     <div class="grp npcYou">You play</div>
     <div class="opts seg npcYou" data-k="npcColor"><button class="opt" data-v="w">♔ White</button><button class="opt" data-v="b">♚ Black</button><button class="opt" data-v="r">🎲 Random</button></div>
-    <div class="grp elo">Level (Elo)<span> — scroll up or down</span></div>
-    <div id="eloWheel" class="wheel"><div class="ew-band"></div><div class="ew-list"></div><div class="ew-hint">easy ↑ · ↓ hard</div></div>
+    <div class="grp onlyCoach hidden">Coach level (Elo) — scroll up or down</div>
+    <div id="coachWheel" class="wheel onlyCoach hidden"><div class="ew-band"></div><div class="ew-list"></div><div class="ew-hint">easy ↑ · ↓ hard</div></div>
+    <div class="grp elo noCoach">Level (Elo)<span> — scroll up or down</span></div>
+    <div id="eloWheel" class="wheel noCoach"><div class="ew-band"></div><div class="ew-list"></div><div class="ew-hint">easy ↑ · ↓ hard</div></div>
     <div id="npcBox2" class="hidden">
       <div class="grp">♚ Black player</div>
       <div class="opts seg npcf" data-k="npcFriend2"><button class="opt" data-v="froggy"><img alt=""><span>Froggy</span></button><button class="opt" data-v="chicken"><img alt=""><span>Chicken Banana</span></button><button class="opt" data-v="babyfrog"><img alt=""><span>Baby Froggy</span></button><button class="opt" data-v="pillow"><img alt=""><span>Pillow</span></button></div>
@@ -412,13 +445,13 @@
   <div class="opts seg noWatch" data-k="battleLen"><button class="opt" data-v="long">Long — blocks back and forth</button><button class="opt" data-v="short">Short — one round</button><button class="opt" data-v="off">Off — no battle</button></div>
   <div class="grp noWatch">Close-up</div>
   <div class="opts seg noWatch" data-k="cutscene"><button class="opt" data-v="toward">Faces the player who captured</button><button class="opt" data-v="side">Side view</button></div>
-  <div class="grp">🎲 Dice card</div>
-  <div class="opts seg" data-k="dice"><button class="opt" data-v="off">Off</button><button class="opt" data-v="all">All — every battle</button><button class="opt" data-v="select">Select — pick pieces…</button></div>
+  <div class="grp noCoach">🎲 Dice card</div>
+  <div class="opts seg noCoach" data-k="dice"><button class="opt" data-v="off">Off</button><button class="opt" data-v="all">All — every battle</button><button class="opt" data-v="select">Select — pick pieces…</button></div>
   <div class="grp">Sound</div>
   <div class="opts seg" data-k="sound"><button class="opt" data-v="on">On</button><button class="opt" data-v="off">Off</button></div>
   <div class="acts"><button class="btn" id="sNew">New game</button><button class="btn" id="sClose">Close</button></div>
-  <div class="grp">🧱 Walls + your own pieces</div>
-  <div class="acts" style="margin-top:6px"><button class="btn gold" id="sSetup">🧱 Set up board</button><button class="btn" id="sMake">⭐ Make a piece</button></div>
+  <div class="grp noCoach">🧱 Walls + your own pieces</div>
+  <div class="acts noCoach" style="margin-top:6px"><button class="btn gold" id="sSetup">🧱 Set up board</button><button class="btn" id="sMake">⭐ Make a piece</button></div>
   <div class="note" style="margin-top:14px;font-size:12px;opacity:.6">Levels above 2000 use Stockfish.js 19 (GPLv3) · github.com/nmrugg/stockfish.js</div>
 </div></div>
 
@@ -454,6 +487,9 @@
 <script src="chess_core.js"></script>
 <script src="chess_ai.js"></script>
 <script src="chess_sf.js"></script>
+<script src="chess_coach.js"></script>
+<script src="chess_lessons.js"></script>
+<script src="assets/coach_sounds.js"></script>
 <script src="assets/knight_tex.js"></script>
 <script src="chess_knights.js"></script>
 <script src="assets/spr_kn.js"></script>

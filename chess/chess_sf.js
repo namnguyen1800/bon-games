@@ -109,11 +109,11 @@
   function run(job, S, o) {
     return start().then(e => new Promise((res, rej) => {
       if (job.dead) { rej(new Error('cancelled')); return; }
-      const lv = levelFor(o.elo), pv = o.vary && !lv.limit ? 4 : 1, t0 = Date.now(), set = (k, v) => e.io.send(`setoption name ${k} value ${v}`);
+      const an = !!o.analyse, lv = an ? { limit: false, nodes: 300000, ms: 1500 } : levelFor(o.elo), pv = an ? 3 : o.vary && !lv.limit ? 4 : 1, t0 = Date.now(), set = (k, v) => e.io.send(`setoption name ${k} value ${v}`);
       if (e.limit !== lv.limit) { set('UCI_LimitStrength', lv.limit); e.limit = lv.limit; }
       if (lv.limit && e.elo !== lv.elo) { set('UCI_Elo', lv.elo); e.elo = lv.elo; }
       if (e.pv !== pv) { set('MultiPV', pv); e.pv = pv; }
-      const lines = {};
+      const lines = {}, early = [];
       let best = '', depth = 0, nodes = 0;
       const to = setTimeout(() => e.fail(new Error('stockfish: move timeout')), (o.ms || lv.ms) + T.extra);   // đơ → bỏ máy này, lần sau mở máy mới
       e.waits.push({
@@ -122,6 +122,7 @@
           if (d && mv && sc && !/bound/.test(l)) {
             depth = +d[1]; const n = / nodes (\d+)/.exec(l); if (n) nodes = +n[1];
             const id = +((/ multipv (\d+)/.exec(l) || [0, 1])[1]);
+            if (id === 1 && depth >= 2 && depth <= 5 && !early.includes(mv[1])) early.push(mv[1]);   // nước mà tìm NÔNG đã thấy (Coach: nước hay mà không nằm đây = khó thấy)
             lines[id] = { m: mv[1], v: sc[1] === 'cp' ? +sc[2] : (+sc[2] > 0 ? 30000 - +sc[2] : -30000 - +sc[2]) };
           }
           if (l.indexOf('bestmove') !== 0) return false;
@@ -131,6 +132,7 @@
         res() {
           clearTimeout(to);
           if (job.dead) { rej(new Error('cancelled')); return; }
+          if (an) { res({ ok: true, lines: Object.keys(lines).sort((a, b) => a - b).map(k => lines[k]), early, depth, nodes, ms: Date.now() - t0 }); return; }
           if (pv > 1 && lines[1]) {                      // 2 máy đánh nhau: bốc 1 trong các nước gần như tốt bằng nhau cho mỗi ván mỗi khác
             const near = Object.keys(lines).map(k => lines[k]).filter(x => x.v >= lines[1].v - 30);
             best = near[Math.floor((o.rng || Math.random)() * near.length)].m;
@@ -141,6 +143,7 @@
         }
       });
       job.stop = () => e.io.send('stop');
+      if (an) e.io.send('setoption name Clear Hash');      // sổ cũ còn thì tìm nông cũng «thấy» nước sâu → chấm Tricky sai
       e.io.send(position(S, o.prev));
       e.io.send(`go nodes ${o.nodes || lv.nodes} movetime ${o.ms || lv.ms}`);
     }));
@@ -154,8 +157,17 @@
     chain = p.catch(() => {});
     return p;
   }
+  /* analyse(S, { prev }) → Promise({ lines: [{ m, v }] tốt → tệ (tối đa 3), early, depth, ms }) — bản 14, cho Coach chấm nước. Đánh hết sức, không theo Elo.
+     Xếp hàng sau việc đang chạy; think() mới KHÔNG huỷ nó. dead() trả true = khỏi làm nữa (ván đã đổi). */
+  function analyse(S, o) {
+    o = Object.assign({ analyse: true }, o);
+    const job = { dead: false, stop: null };
+    const p = chain.then(() => { if (o.dead && o.dead()) throw new Error('cancelled'); return run(job, S, o); });
+    chain = p.catch(() => {});
+    return p;
+  }
   function cancel() { if (cur) { cur.dead = true; if (cur.stop) { try { cur.stop(); } catch (e) { /* bỏ qua */ } } cur = null; } }
 
-  return { canUse, think, cancel, preload, levelFor, toFEN, uci, position, T, FILE,
+  return { canUse, think, analyse, cancel, preload, levelFor, toFEN, uci, position, T, FILE,
     get loaded() { return !!eng; }, _spawn(f) { spawnFn = f; failedAt = 0; if (eng) drop(eng); eng = null; } };
 }));

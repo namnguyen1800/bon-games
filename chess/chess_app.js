@@ -18,6 +18,7 @@
     npc: 'off', npcFriend: 'froggy', npcElo: 800, npcColor: 'w',
     // 13q XEM 2 MÁY ĐÁNH (Nam 12-20: «2 bot play with each other … tùy theo elo»): npc = 'watch' → npcFriend/npcElo cầm Trắng, 2 mục dưới cầm Đen
     npcFriend2: 'chicken', npcElo2: 800,
+    coachElo: 800, coachPrev: null, lessons: {},   // bản 14 COACH (Bon 12-23; Nam «Bon tự chọn mức»): npc = 'coach'. coachPrev = thẻ luật / xúc xắc đang bật trước khi vào Coach → ra thì trả lại
     customs: [], layout: { walls: [], pieces: [], removed: [] } };
   const set = Object.assign({}, DEF);
   try { Object.assign(set, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { /* chỗ lưu bị chặn → dùng mặc định */ }
@@ -97,14 +98,14 @@
   /* 13q CHƠI MỘT MÌNH = 1 chiều nhìn (Nam 12-20). solo() đúng cả lúc xếp bàn, để màn không xoay qua xoay lại. orient giữ 'portrait' khi solo:
      mọi thứ tính góc theo orient (máy quay, bảng phong cấp, trận đánh) tự xuôi về phía người ngồi dưới, dù iPad đang ngang. */
   const solo = () => set.npc !== 'off';
-  const movesEl = $('#moves');
+  const movesEl = $('#moves'), coachEl = $('#coach');
   function layoutSolo(ti, vw, vh, land) {
     const [nearP, farP] = flipped ? [pB, pW] : [pW, pB], setting = mode === 'setup';
     let bs, cx, cw;
     if (land) { bs = Math.floor(Math.min(vh - 8, vw - 300)); cx = bs + 12; cw = vw - cx - 4; }
     else {
       const tray = set.ability === 'on' ? 102 : 0, slim = vw < 600 ? 50 : 0;
-      bs = Math.floor(Math.max(200, Math.min(vw - 8, vh - (74 + tray + slim) - (86 + tray + slim) - 150))); cx = 0; cw = vw;
+      bs = Math.floor(Math.max(200, Math.min(vw - 8, vh - (74 + tray + slim) - (86 + tray + slim) - (coachOn() ? 210 : 150)))); cx = 0; cw = vw;
     }
     document.body.classList.toggle('side', land); document.body.classList.toggle('slim', !land && vw < 600);
     for (const P of [nearP, farP]) {
@@ -118,7 +119,15 @@
     const nt = land ? (setting ? ti + fh : ti + vh - nh) : top + bs;
     nearP.style.top = nt + 'px';
     const mt = land ? ti + fh : nt + nh, mb = land ? nt : ti + vh - 6;
-    Object.assign(movesEl.style, { left: (cx + 6) + 'px', width: (cw - 12) + 'px', top: mt + 'px', height: Math.max(0, mb - mt) + 'px' });
+    let mx = cx + 6, my = mt, mw = cw - 12, mh = Math.max(0, mb - mt);
+    if (coachOn() && !setting) {                         // bản 14: Coach bên TRÁI bảng nước đi; cột cao (iPad ngang) → Coach nằm trên
+      const tall = mh > 330 && mw < 560, w = tall ? mw : Math.round(mw * 0.63), h = tall ? Math.min(300, Math.round(mh * 0.55)) : mh;
+      Object.assign(coachEl.style, { left: mx + 'px', top: my + 'px', width: w + 'px', height: h + 'px' });
+      coachEl.style.setProperty('--cf', Math.round(Math.max(56, Math.min(h - 12, w * 0.38, 190))) + 'px');
+      coachEl.classList.toggle('small', w < 400 || h < 200);
+      if (tall) { my += h + 6; mh -= h + 6; } else { mx += w + 6; mw -= w + 6; }
+    }
+    Object.assign(movesEl.style, { left: mx + 'px', width: mw + 'px', top: my + 'px', height: mh + 'px' });
   }
   // bảng cao thấp theo thứ đang hiện (menu 🏳, khay thẻ, nút New game) → cỡ đổi thì xếp lại chỗ cột bên phải
   let soloT = 0;
@@ -134,7 +143,7 @@
     const vw = window.innerWidth, vh = window.innerHeight - ti, minP = set.ability === 'on' ? 192 : 150;
     const land = vw >= vh * 1.05, one = solo();
     orient = land && !one ? 'landscape' : 'portrait';
-    document.body.classList.toggle('solo', one); document.body.classList.toggle('watch', set.npc === 'watch'); document.body.classList.toggle('setting', mode === 'setup');
+    document.body.classList.toggle('solo', one); document.body.classList.toggle('watch', set.npc === 'watch'); document.body.classList.toggle('coach', coachOn()); document.body.classList.toggle('setting', mode === 'setup');
     if (!one) document.body.classList.remove('side', 'slim');
     // 13m: màn lật (đánh với máy, người cầm Đen) → 2 bảng đổi chỗ: bảng Đen (người) xuống dưới / sang trái, đọc xuôi; bảng máy lên đầu kia
     const [nearP, farP] = flipped ? [pB, pW] : [pW, pB];
@@ -179,7 +188,7 @@
   let S = null, sel = -1, busy = false, pendingPromo = null, mode = 'play';
   // 12-13 (bản 13p, Nam Notion «Chess»: «Undo button. when we playing» + popup «Lùi tới đầu ván»): mỗi nước = 1 ván cũ trên chồng.
   // Ván (S) không bao giờ bị sửa tại chỗ (chess_core.play trả ván MỚI) → giữ tham chiếu là đủ. Ván mới / mở lại ván đã lưu / xếp bàn → chồng rỗng.
-  let hist = [], diceGen = 0;
+  let hist = [], diceGen = 0, gameNo = 0;                // gameNo đổi = đã sang ván khác → nước đang diễn dở của ván cũ bỏ luôn
   /* 13q BẢNG NƯỚC ĐI (Nam 12-20: «cái bảng bên phải y chang vậy luôn, để khi mình bấm vô cái bước đó mình có thể thấy được cái bước đi»;
      popup: «Bàn hiện lại lúc đó … tô vàng … Ván không bị đổi»). Mỗi nước 1 mục { c, more, fig, def, text, last, ck, key, irr, res, p }:
      p = chụp bàn SAU nước đó [ô, id, loại, màu, id quân tự chế, mạng] — gọn đủ để lưu cùng ván, mở lại app vẫn bấm xem được.
@@ -214,14 +223,14 @@
     if (aiThinking) { aiThinking = false; aiGen++; }                    // máy thôi nghĩ, về ván thì nghĩ lại
     viewIdx = i; sel = -1; hideCardPop();
     view.sync(pastState(mlog[i]));
-    view.setMarks({ sel: -1, moves: [], last: mlog[i].last, check: mlog[i].ck, chosen: [] });
+    view.setMarks({ sel: -1, moves: [], last: mlog[i].last, check: mlog[i].ck, chosen: [], arrows: [] }); hintStep = 0;
     sfx('select', 0.4); refresh();
   }
   function goLive(quiet) {
     wantLook = -1;
     if (viewIdx < 0) return;
     viewIdx = -1;
-    view.sync(S); view.setMarks({ sel: -1, moves: [], last: lastOf(), check: -1, chosen: [] });
+    view.sync(S); view.setMarks({ sel: -1, moves: [], last: lastOf(), check: -1, chosen: [], arrows: [] });
     if (!quiet) refresh();
   }
   function paintMoves() {
@@ -250,7 +259,11 @@
       b.innerHTML = (e.fig ? '<span class="fig">' + (e.fig === 'x' ? iconHTML(defById(e.def), 24) : FIG[e.fig] + String.fromCharCode(0xFE0E)) + '</span>' : '') + esc(e.text);
       cellOf(e.c).appendChild(b); drawn.push(e);
     }
-    for (const b of $$('.mv', list)) b.classList.toggle('on', +b.dataset.i === cur);
+    for (const b of $$('.mv', list)) {
+      b.classList.toggle('on', +b.dataset.i === cur);
+      const e = mlog[+b.dataset.i], g = (e && e.g) || '', lv = g && KO && KO.LEVELS[g];       // bản 14: tên mức Coach chấm, nằm dưới nước đi
+      if ((b.dataset.g || '') !== g) { b.dataset.g = g; const o = $('.mvg', b); if (o) o.remove(); if (lv) b.insertAdjacentHTML('beforeend', '<span class="mvg" style="background:' + lv.color + '">' + lv.label + '</span>'); if (live && atEnd) list.scrollTop = list.scrollHeight; }
+    }
     if (live && ((added && atEnd) || !grow || !wasLive)) list.scrollTop = list.scrollHeight;
     wasLive = live;
   }
@@ -294,8 +307,8 @@
   }
   function newGame() {
     if (aiThinking) { aiThinking = false; aiGen++; }
-    pickAiSide(true);
-    S = applyLayout(C.newGame()); hist = []; clearLog();
+    gameNo++; lessonDrop(); pickAiSide(true); coachReset(); coachPhase = '';
+    S = coachOn() ? C.newGame() : applyLayout(C.newGame()); hist = []; clearLog();   // Coach dạy trên bàn cờ thường; bàn Bon xếp vẫn còn nguyên trong ⚙
     C.setupCards(S, diceBadges(), {}, diceGameCards());
     sel = -1; pendingPromo = null; mode = 'play'; selCard = null; reviveId = null; hideCardPop();
     clock = fullClock(); clkLast = performance.now();   // 13n: ván mới = đủ giờ
@@ -528,7 +541,7 @@
     if (viewIdx < 0) view.setMarks({ check: ck });
     paintMoves();
     renderTrays();
-    paintNpcPanels();
+    paintNpcPanels(); paintCoach();
     syncFlip();
     paintClocks(); saveGame();                          // 13n
     setTimeout(maybeAI, 0);
@@ -541,12 +554,13 @@
   const aiLog = [];                                    // bộ thử đọc: mỗi nước máy đi { ply, move, ms, mode, depth }
   // 13q: aiSide = 'both' → 2 máy tự đánh. Trắng dùng npcFriend / npcElo, Đen dùng npcFriend2 / npcElo2.
   const isAI = c => aiSide === 'both' || aiSide === c;
-  const botOf = c => (aiSide === 'both' && c === 'b' ? { friend: set.npcFriend2, elo: set.npcElo2 } : { friend: set.npcFriend, elo: set.npcElo });
-  const npcName = c => { const F = window.ChessFriends, id = botOf(c).friend; const f = F && F.LIST.find(x => x.id === id); return f ? f.name : 'Computer'; };
+  const botOf = c => (aiSide === 'both' && c === 'b' ? { friend: set.npcFriend2, elo: set.npcElo2 } : coachOn() ? { friend: 'coach', elo: lesson ? lesson.elo : set.coachElo } : { friend: set.npcFriend, elo: set.npcElo });
+  const npcName = c => { if (coachOn()) return 'Coach'; const F = window.ChessFriends, id = botOf(c).friend; const f = F && F.LIST.find(x => x.id === id); return f ? f.name : 'Computer'; };
+  const coachOn = () => set.npc === 'coach', vsAi = () => set.npc === 'on' || coachOn();
   function pickAiSide(fresh) {
     if (set.npc === 'watch') { aiSide = 'both'; return; }
     if (aiSide === 'both') aiSide = null;
-    if (set.npc !== 'on') { aiSide = null; return; }
+    if (!vsAi()) { aiSide = null; return; }
     let human = set.npcColor;
     if (human === 'r') human = fresh || !aiSide ? (rand() < 0.5 ? 'w' : 'b') : (aiSide === 'w' ? 'b' : 'w');
     aiSide = human === 'w' ? 'b' : 'w';
@@ -569,8 +583,8 @@
       const isAi = isAI(c), bot = botOf(c);
       P.classList.toggle('ai', isAi);
       if (isAi) {
-        const F = window.ChessFriends, src = F && F.isReady ? F.url(bot.friend, 64) : '';
-        const html = (src ? '<img class="npcface" alt="" src="' + src + '">' : '🤖') + ' ' + esc(npcName(c)) + ' <span class="npcelo">' + bot.elo + '</span>';
+        const F = window.ChessFriends, src = !coachOn() && F && F.isReady ? F.url(bot.friend, 64) : '';
+        const html = (coachOn() ? '<span class="cface npcface f1"></span>' : src ? '<img class="npcface" alt="" src="' + src + '">' : '🤖') + ' ' + esc(npcName(c)) + ' <span class="npcelo">' + bot.elo + '</span>';
         if (who.dataset.npc !== html) { who.innerHTML = html; who.dataset.npc = html; }
       } else if (who.dataset.npc) { who.innerHTML = WHO0[c]; delete who.dataset.npc; }
       $('.flag', P).style.display = isAi ? 'none' : '';
@@ -604,7 +618,7 @@
     return ownThink(S0, elo, vary);
   }
   const SF = window.ChessSF || null;
-  const warmSF = () => { if (SF && ((set.npc !== 'off' && set.npcElo > 2000) || (set.npc === 'watch' && set.npcElo2 > 2000))) SF.preload(); };   // chỉ ai chọn trên 2000 mới tải Stockfish
+  const warmSF = () => { if (SF && (coachOn() || (set.npc !== 'off' && set.npcElo > 2000) || (set.npc === 'watch' && set.npcElo2 > 2000))) SF.preload(); };   // chỉ ai chọn trên 2000 mới tải Stockfish
   function ownThink(S0, elo, vary) {
     return new Promise(res => {
       const local = () => setTimeout(() => { const r = window.ChessAI.think(S0, { elo, vary }); r.mode = 'main'; res(r); }, 30);
@@ -617,7 +631,7 @@
     });
   }
   function maybeAI() {
-    if (!aiSide || !S || S.result || mode !== 'play' || busy || aiThinking || !isAI(S.turn) || pendingPromo) return;
+    if (coachHold || !aiSide || !S || S.result || mode !== 'play' || busy || aiThinking || !isAI(S.turn) || pendingPromo) return;
     if (view && view.playing) return;
     if (viewIdx >= 0 || paused) return;                // 13q: đang xem lại nước cũ / bấm Pause → máy chờ
     if (aiSide === 'both' && !sheet.classList.contains('hidden')) return;   // đang mở ⚙ → 2 máy chờ
@@ -638,12 +652,174 @@
       }, Math.max(0, 700 - (Date.now() - t0)));
     });
   }
+  /* ---------- bản 14 COACH (Bon 12-23: «the coach is just big head … ranking is on the side … let us redo the move … or just continue»; hình D)
+     chess_coach.js tính, chess_sf.js analyse() cho điểm; ở đây lo LÚC NÀO + màn hình.
+     Người đi → coachHold (máy chờ, đồng hồ dừng) → chấm → Wrong / Error thì hỏi «Try again» / «Keep going» → thả cho Coach đánh.
+     Mỗi thế cờ chỉ phân tích 1 lần (coachMemo). coachGen đổi = ván đã khác → bỏ kết quả cũ. ---------- */
+  const KO = window.ChessCoach || null;
+  let coachHold = false, coachAsk = false, coachGen = 0, coachPhase = '', coachLv = '', coachText = '', coachFace = 1, coachN = 0, hintStep = 0, hintBusy = false;
+  /* bản 15 BÀI RIÊNG (Nam «Chọn bài riêng»): chess_lessons.js giữ 12 bài + status(); ở đây: bày thế, chờ máy đáp, sao, cất ván đang chơi rồi trả lại.
+     lesson = bài đang tập (null = đang đánh ván) · lesEnd = '' | 'win' | 'fail' · lesKeep = ván cất. Bài KHÔNG ghi vào chỗ lưu ván → tắt app giữa bài vẫn còn ván cũ. */
+  const LS = window.ChessLessons || null, lesPop = $('#lesPop');
+  let lesson = null, lesEnd = '', lesKeep = null;
+  let coachMemo = new WeakMap();
+  function coachReset() { coachHush(); coachGen++; coachHold = coachAsk = hintBusy = false; hintStep = 0; coachLv = ''; coachText = ''; coachFace = 1; if (view) view.setMarks({ arrows: [] }); }
+  function coachMode() {                                 // vào Coach: tắt thẻ luật + xúc xắc (nhớ lại); ra: trả đúng như cũ
+    if (coachOn() && !set.coachPrev) { set.coachPrev = { ability: set.ability, dice: set.dice }; set.ability = 'off'; set.dice = 'off'; }
+    else if (!coachOn() && set.coachPrev) { Object.assign(set, set.coachPrev); set.coachPrev = null; }
+    else return;
+    save(); applyAbility(); applyDiceToCurrent(); paintSheet();
+  }
+  let coachSeen = false;
+  function coachSee(S0, prev) {                          // điểm của 1 thế cờ; hỏng → null (KHÔNG chấm bừa bằng máy yếu)
+    if (!SF || !SF.canUse(S0)) return Promise.resolve(null);
+    let e = coachMemo.get(S0);
+    if (!e || (!e.done && e.gen !== coachGen)) {         // đang tính dở mà ván vừa lùi / đổi → lần đó đã bị bỏ, tính lại
+      const gen = coachGen; e = { gen, done: false };
+      const me = e; e.p = SF.analyse(S0, { prev, dead: () => gen !== coachGen }).catch(() => null);
+      coachMemo.set(S0, e); e.p.then(r => { if (r) me.done = true; else if (coachMemo.get(S0) === me) coachMemo.delete(S0); });
+    }
+    return Promise.race([e.p, new Promise(r => setTimeout(() => r(null), coachSeen ? 12000 : 5000))]).then(r => { if (r) coachSeen = true; return r; });   // chưa tải được lần nào → chờ 5 giây thôi
+  }
+  function coachStart(before, m, after) {                // gọi ngay lúc bắt đầu diễn nước đi → diễn xong thường đã có điểm
+    const human = !isAI(before.turn), last = lastOf(), prev = hist.slice(0, -1);
+    hintStep = 0;
+    if (human) coachHold = true;
+    return { gen: coachGen, before, m, after, human, last: last && last.length ? last[last.length - 1] : -1,
+      pre: coachSee(before, prev), post: after.result ? Promise.resolve(null) : coachSee(after, hist.slice()) };
+  }
+  async function coachJudge(j, entry) {
+    const [pre, post] = await Promise.all([j.pre, j.post]);
+    if (j.gen !== coachGen) return;
+    const last = j.last >= 0 && hist.length > 1 && hist[hist.length - 2].board[j.last] && !j.before.result ? j.last : -1;
+    const g = pre && (post || j.after.result) ? KO.grade({ S: j.before, move: j.m, after: j.after, pre, post, last, coach: !j.human }) : null;
+    if (g && entry) entry.g = g.level;
+    const over = !!S.result;
+    if (j.human) {
+      coachLv = g ? g.level : '';
+      if (g) { coachSay(KO.say(g.level, coachN++, { loses: KO.losesWhat(j.after, post) }), KO.LEVELS[g.level].face); coachAsk = !!KO.LEVELS[g.level].ask && !over; }
+      else if (!pre || (!post && !over)) coachSay(KO.REST.nograde, 4);
+      if (coachAsk) sfx('check', 0.4); else coachHold = false;
+    } else if (g && g.level === 'errorwrong') { coachLv = g.level; coachSay(KO.say(g.level, coachN++), 4); }
+    else if (!over) {
+      const ph = KO.phase(S);
+      if (ph !== coachPhase) { coachPhase = ph; coachSay(KO.PHASE_SAY[ph], 1); }
+    }
+    if (over) coachOver();
+    refresh();
+  }
+  // tiếng Coach: assets/coach_sounds.js { câu: data-URI }; câu mới ngắt câu cũ
+  const coachBufs = new Map(), coachVoiceLog = [];
+  let coachSrc = null, coachSayN = 0;
+  function coachHush() { coachSayN++; if (coachSrc) { try { coachSrc.stop(); } catch (e) { /* đã dừng */ } coachSrc = null; } }
+  function coachVoice(t) {
+    coachHush();
+    const a = (window.COACH_VOICE || {})[t], ctx = SND.ctx, me = coachSayN, rec = { t, has: !!a, played: false };
+    coachVoiceLog.push(rec); if (coachVoiceLog.length > 100) coachVoiceLog.shift();
+    if (!a || !ctx || set.sound !== 'on') return;
+    if (!coachBufs.has(t)) {
+      const bin = atob(a.split(',')[1]), arr = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+      coachBufs.set(t, new Promise(r => { try { ctx.decodeAudioData(arr.buffer, r, () => r(null)); } catch (e) { r(null); } }));
+    }
+    coachBufs.get(t).then(b => { if (!b || me !== coachSayN || set.sound !== 'on') return; const s = ctx.createBufferSource(); s.buffer = b; s.connect(ctx.destination); s.start(); coachSrc = s; rec.played = true; });
+  }
+  function coachSay(t, face) { coachText = t; coachFace = face || 1; coachVoice(t); }
+  function coachOver() { const w = S.result.winner, t = w === aiSide ? KO.REST.lose : w ? KO.REST.win : KO.REST.draw; if (coachText !== t) coachSay(t, w === aiSide ? 1 : 2); }   // đã nói rồi thì thôi
+  function coachTalk(moment) {
+    if (lesson) return;
+    if (moment === 'start') { coachSay(KO.REST.start, 2); paintCoach(); }
+    else if (S && S.result && !coachHold) { coachOver(); paintCoach(); }      // đầu hàng / hết giờ
+  }
+  function lessonStart(l) {
+    if (!LS || !l || busy) return;
+    if (aiThinking) { aiThinking = false; aiGen++; }
+    goLive(true); if (pendingPromo) { pendingPromo = null; hidePromo(); }
+    if (!lesson) { saveGame(); lesKeep = { S, hist, mlog, clock, aiSide, coachPhase }; }
+    coachReset(); lesson = l; lesEnd = ''; coachHold = true;
+    S = C.fromFEN(l.fen); hist = []; clearLog(); clock = null; aiSide = 'b'; sel = -1; mode = 'play';
+    lesPop.classList.add('hidden'); hideDice(); view.sync(S);
+    view.setMarks({ sel: -1, moves: [], last: null, check: -1, chosen: [], arrows: [] });
+    coachHold = false; coachSay(l.say, 1); layout(); refresh();
+  }
+  function lessonDrop() { lesson = null; lesEnd = ''; lesKeep = null; lesPop.classList.add('hidden'); document.body.classList.remove('lesson'); }   // ván mới / đổi kiểu chơi
+  function lessonQuit(quiet) {                           // về ván đang chơi dở, y như lúc rời
+    if (!lesson || busy) return;
+    if (aiThinking) { aiThinking = false; aiGen++; }
+    const k = lesKeep; coachReset(); lessonDrop();
+    S = k.S; hist = k.hist; mlog = k.mlog; viewIdx = -1; clock = k.clock; aiSide = k.aiSide; coachPhase = k.coachPhase; sel = -1; mode = 'play'; clkLast = performance.now();
+    if (pendingPromo) { pendingPromo = null; hidePromo(); }
+    view.sync(S); view.setMarks({ sel: -1, moves: [], last: lastOf(), check: -1, chosen: [] });
+    if (!quiet) coachSay(KO.REST.back, 1);
+    layout(); refresh();
+  }
+  function lessonCheck() {
+    const r = LS.status(lesson, hist.concat([S]));
+    if (!r && !S.result) return;
+    lesEnd = r || 'fail'; coachHold = true; view.setMarks({ arrows: [] });
+    if (lesEnd === 'win') { if (!set.lessons[lesson.id]) { set.lessons[lesson.id] = 1; save(); } sfx('fanfare', 0.8); coachSay(lesson.win, 2); }
+    else coachSay(KO.REST.almost, 1);
+  }
+  const lessonNext = () => { const i = LS.LESSONS.indexOf(lesson); return LS.LESSONS[(i + 1) % LS.LESSONS.length]; };
+  function lessonMenu() {
+    if (!LS || busy || coachAsk) return;
+    const box = $('.les-rows', lesPop); box.innerHTML = '';
+    for (const g of Object.keys(LS.GROUPS)) {
+      const row = document.createElement('div'); row.className = 'les-g'; row.innerHTML = '<div class="grp">' + esc(LS.GROUPS[g]) + '</div><div class="les-row"></div>';
+      for (const l of LS.LESSONS.filter(x => x.group === g)) {
+        const b = document.createElement('button'), done = !!set.lessons[l.id]; b.className = 'btn les' + (done ? ' done' : ''); b.dataset.id = l.id;
+        b.innerHTML = '<span class="st">' + (done ? '⭐' : '☆') + '</span><span>' + esc(l.title) + '</span>'; b.setAttribute('aria-label', l.title + (done ? ', done' : ''));
+        b.addEventListener('click', () => lessonStart(l)); row.lastElementChild.appendChild(b);
+      }
+      box.appendChild(row);
+    }
+    lesPop.classList.remove('hidden');
+  }
+  lesPop.addEventListener('click', e => { if (e.target === lesPop || e.target.closest('.les-close')) lesPop.classList.add('hidden'); });
+  function coachHint() {
+    if (!coachOn() || !S || S.result || busy || coachHold || hintBusy || isAI(S.turn) || mode !== 'play' || viewIdx >= 0) return;
+    const S0 = S, gen = coachGen; hintBusy = true; paintCoach();
+    coachSee(S0, hist).then(r => {
+      if (gen !== coachGen) return;
+      hintBusy = false; if (S !== S0 || busy || viewIdx >= 0) { paintCoach(); return; }
+      const h = r && r.lines.length ? KO.hint(S0, r.lines[0]) : null;
+      if (lesson && (hintStep === 0 || !h)) { coachSay(lesson.hints[Math.min(hintStep, 1)], 1); hintStep = Math.min(2, hintStep + 1); paintCoach(); return; }   // bài: lần 1 = ý của bài, lần 2 = mũi tên (mất mạng → câu gợi ý thứ 2)
+      if (!h) { coachSay(KO.REST.think, 3); paintCoach(); return; }
+      hintStep = Math.min(2, hintStep + 1); coachLv = '';
+      const red = lesson ? [] : h.threats.map(t => ({ from: t.from, to: t.to, color: 0xe5383b }));
+      view.setMarks({ arrows: hintStep === 2 ? red.concat([{ from: h.from, to: h.to, color: 0x18a558 }]) : red });
+      coachSay(hintStep === 2 ? (lesson ? lesson.hints[1] : h.say2) : h.say, 1); paintCoach();
+    });
+  }
+  function paintCoach() {
+    if (!coachOn() || !KO) return;
+    const lv = KO.LEVELS[coachLv], put = (q, t) => { const e = $(q, coachEl); if (e.textContent !== t) e.textContent = t; return e; };
+    $('.cface', coachEl).className = 'cface big f' + coachFace;
+    put('.cbub', coachHold && !coachAsk && !lesEnd && !busy ? 'Let me see…' : coachText || 'Your move!');
+    const l = put('.clv', lv ? lv.label : ''); l.classList.toggle('hidden', !lv); if (lv) l.style.background = lv.color;
+    $('.cask', coachEl).classList.toggle('hidden', !coachAsk); 
+    const show = (q, on) => $(q, coachEl).classList.toggle('hidden', !on);
+    document.body.classList.toggle('lesson', !!lesson); coachEl.classList.toggle('asking', coachAsk || !!lesEnd);
+    show('.cles', !!LS && !lesson && !coachAsk); show('.cquit', !!lesson && !lesEnd); show('.lend', !!lesEnd);
+    const nx = $('.lnext', coachEl); put('.lnext', lesEnd === 'win' ? 'Next lesson' : '↻ Try again'); nx.classList.toggle('gold', !!lesEnd);
+    if (lesson) { put('.ctitle', (set.lessons[lesson.id] ? '⭐ ' : '📚 ') + lesson.title); } show('.ctitle', !!lesson);
+    const h = $('.chint', coachEl); h.classList.toggle('hidden', coachAsk || !!lesEnd || !S || !!S.result);
+    h.classList.toggle('dim', hintBusy || coachHold || !S || isAI(S.turn)); put('.chint', hintStep === 1 ? '💡 Show me' : '💡 Hint');
+  }
+  $('.chint', coachEl).addEventListener('click', coachHint);
+  $('.cles', coachEl).addEventListener('click', lessonMenu);
+  $('.lmenu', coachEl).addEventListener('click', lessonMenu);
+  $('.cquit', coachEl).addEventListener('click', () => lessonQuit());
+  $('.lnext', coachEl).addEventListener('click', () => { if (lesEnd) lessonStart(lesEnd === 'win' ? lessonNext() : lesson); });
+  $('.les-game', lesPop).addEventListener('click', () => { lesPop.classList.add('hidden'); lessonQuit(); });
+  $('.cretry', coachEl).addEventListener('click', () => { if (!coachAsk) return; if (undo()) { coachSay(KO.REST.retry, 2); paintCoach(); } });   // máy chưa đi → undo() lùi đúng 1 nước
+  $('.cgo', coachEl).addEventListener('click', () => { if (!coachAsk) return; coachAsk = coachHold = false; coachSay(KO.REST.go, 1); refresh(); });
   /* 12-13 (bản 13p) ↩ Undo — lùi 1 nước, bấm tiếp thì lùi tiếp tới đầu ván. Đánh với máy: lùi luôn nước máy vừa đáp → về lượt người chơi
      (máy đang nghĩ → huỷ nước đang nghĩ, chỉ lùi nước của người). Đang diễn trận / xếp bàn → không làm gì. Đồng hồ giữ nguyên, không trả giờ. */
   function undo() {
     if (!hist.length || busy || (view && view.playing) || mode !== 'play' || aiSide === 'both') return false;
     goLive(true);
     if (aiThinking) { aiThinking = false; aiGen++; }
+    coachReset(); lesEnd = '';
     let prev = hist.pop();
     while (aiSide && prev.turn === aiSide && hist.length) prev = hist.pop();
     S = prev;
@@ -658,11 +834,19 @@
     refresh();
     return true;
   }
+  let npcLater = false;                                // đổi sang Coach (hoặc rời bài) đúng lúc quân đang đi / đang đánh → đợi nước đó xong rồi mới áp
   function applyNpc() {                                // đổi cài đặt máy giữa ván: áp ngay
+    if (busy && (coachOn() || lesson)) { npcLater = true; return; }
+    npcLater = false;
+    if (mode === 'setup' && coachOn()) { leaveSetup(); coachMode(); newGame(); warmSF(); return; }   // đang xếp bàn → cất dải nút; bàn đang xếp dở vẫn lưu
     if (aiThinking) { aiThinking = false; aiGen++; }
-    goLive(true); paused = false;
+    if (lesson) lessonQuit(true);
+    if (mode === 'select' && coachOn()) endSelect();   // đang chọn quân 🎲 mà vào Coach → xong phần chọn đã
+    goLive(true); paused = false; coachReset(); coachMode();
+    if (busy && coachOn()) { npcLater = true; return; }   // tắt thẻ luật giữa lượt «đi 2 lần» → máy tự đi nước hết lượt
     if (mode === 'cards' || mode === 'revive') endCardMode();   // 13s: đang cầm dở thẻ bài mà đổi kiểu chơi → bỏ thẻ đang cầm, không thì máy đứng chờ hoài
     pickAiSide(false);
+    if (coachOn() && S && (S.result || !(SF && SF.canUse(S)))) { newGame(); return; }   // bàn đang chơi có tường / quân tự chế → Coach mở bàn thường
     warmSF();
     if (!aiSide && TK) TK.stop();                      // 13o: tắt máy → em thôi nói, gỡ bong bóng
     refresh();
@@ -683,6 +867,7 @@
     return null;
   }
   function talk(moment, c) {
+    if (coachOn()) { coachTalk(moment); return null; }
     if (!TK || !moment || !aiSide || mode !== 'play') return null;
     c = c || (aiSide === 'both' ? 'w' : aiSide);
     return TK.say(botOf(c).friend, moment, panelOf(c));
@@ -695,7 +880,7 @@
     else if (sideCount(before, ot) > sideCount(after, ot)) talk('aiCapture', me);
     else if (sideCount(before, me) > sideCount(after, me)) talk('aiCapture', ot);
   }
-  const talkEnd = () => { if (S && S.result) { if (aiSide === 'both') talkWatch(S, S, false); else talk(talkMoment(S, S, false)); } };   // hết ván không qua nước đi: đầu hàng / hết giờ
+  const talkEnd = () => { if (S && S.result) { if (coachOn()) { if (!lesson) { coachReset(); coachOver(); refresh(); } } else if (aiSide === 'both') talkWatch(S, S, false); else talk(talkMoment(S, S, false)); } };   // hết ván không qua nước đi: đầu hàng / hết giờ
   function hideDice() { for (const P of [pW, pB]) { const d = $('.dice', P); d.textContent = ''; d.classList.remove('win'); } }
   function showDice(side, value, tag) {
     if (tag === 'tie') { for (const P of [pW, pB]) $('.dice', P).textContent = '🎲 ='; return; }
@@ -717,12 +902,20 @@
     busy = true; sel = -1; pendingPromo = null;
     view.setMarks({ sel: -1, moves: [] });
     goLive(true);
-    const before = S, R = C.play(S, m, { rng: rand });
+    const before = S, myGame = gameNo, R = C.play(S, m, { rng: rand });
     pushHist(before);
     hideDice();
     refreshDuring(R.S);
+    if (lesson) { coachHush(); hintStep = 0; coachHold = true; }                  // bài: chờ xem đạt chưa rồi máy mới đáp
+    const judged = !lesson && coachOn() && aiSide && m.k === 'mv' ? coachStart(before, m, R.S) : null;
+    view.setMarks({ arrows: [] });
     view.setCfg({ battleLen: set.npc === 'watch' ? 'off' : set.battleLen });   // 13r (Nam 12-21): xem 2 máy = không hiện 2 con đánh nhau; mức đã chọn cho kiểu chơi khác giữ nguyên
     await view.play(R.ev, before, R.S, { dice: showDice });
+    if (myGame !== gameNo) {                           // New game / đổi kiểu chơi lúc quân đang đi: trước đây ván cũ hiện lại, đè ván mới
+      busy = false; view.sync(S); view.setMarks({ sel: -1, moves: [], last: lastOf(), check: -1, chosen: [], arrows: [] });
+      if (npcLater) { applyNpc(); layout(); } else refresh();
+      return;
+    }
     S = R.S;
     logMove(before, m, R);
     if (aiSide === 'both' && !S.result) {              // luật hoà — chỉ cho 2 máy tự đánh, không thì có ván đi hoài không hết
@@ -736,6 +929,9 @@
     if (S.result) sfx('fanfare', 0.9); else if (chk) sfx('check', 0.7);
     if (aiSide === 'both') talkWatch(before, S, chk); else talk(talkMoment(before, S, chk));                  // 13o: em làm máy nói (hết ván / chiếu / ăn quân)
     busy = false;
+    if (npcLater) { if (lesson) coachHold = false; applyNpc(); layout(); return; }
+    if (lesson) { coachHold = false; lessonCheck(); }
+    if (judged) coachJudge(judged, mlog[mlog.length - 1]);
     refresh();
     if (S.pending) { sel = C.findSq(S, S.pending.id); markMoves(sel); }
     // bản 13: thẻ bật khi luật của thẻ vừa chạy (sau khi cảnh đi / đánh xong) — mọi thẻ trong TCARD
@@ -991,6 +1187,7 @@
   const eloW = makeWheel(wheel, ELOS, v => v, () => set.npcElo, v => { set.npcElo = v; save(); sfx('select', 0.35); warmSF(); refresh(); });
   const wheelTo = (v, smooth) => eloW.to(v, smooth);
   const eloW2 = makeWheel($('#eloWheel2'), ELOS, v => v, () => set.npcElo2, v => { set.npcElo2 = v; save(); sfx('select', 0.35); warmSF(); refresh(); });
+  const coachW = makeWheel($('#coachWheel'), ELOS.filter(e => e <= 2000), v => v, () => set.coachElo, v => { set.coachElo = v; save(); sfx('select', 0.35); refresh(); });
   // 13n (Nam 12-07: «add timer, roll như là elo: no timer, 1 mins, 5 min, 15 min, 20 min, 30 min, 1 hr, 2 hr, 5 hr, 10 hr, 1 day … 5 day»)
   const TIMES = [0, 60, 300, 900, 1200, 1800, 3600, 7200, 18000, 36000, 86400, 172800, 259200, 345600, 432000];   // giây; 0 = không giờ
   const timeLabel = v => !v ? 'No timer' : v < 3600 ? (v / 60) + ' min' : v < 86400 ? (v / 3600) + ' hr' : (v / 86400) + (v === 86400 ? ' day' : ' days');
@@ -1017,7 +1214,7 @@
       el.classList.toggle('low', clock[c] < Math.min(10000, set.timer * 100));
     }
   }
-  const clockRuns = () => !!clock && !!S && !S.result && mode === 'play' && viewIdx < 0 && !paused && !busy && !(view && view.playing) && document.visibilityState === 'visible';
+  const clockRuns = () => !!clock && !!S && !S.result && mode === 'play' && viewIdx < 0 && !paused && !coachHold && !busy && !(view && view.playing) && document.visibilityState === 'visible';
   setInterval(() => {
     const now = performance.now(), dt = Math.min(1000, now - clkLast);   // app ngủ / tab ẩn: không trừ phần giờ đó (giờ chỉ chạy khi mở app)
     clkLast = now;
@@ -1036,8 +1233,10 @@
   }, 200);
   function saveGame() {
     lastSaveT = performance.now();
-    if (!S || mode === 'setup') return;
-    try { localStorage.setItem(GKEY, JSON.stringify({ v: 1, S, clock, timer: set.timer, aiSide, board: set.cur, at: Date.now(), mlog })); } catch (e) { /* đầy / bị chặn → bỏ qua */ }
+    if (!S || mode === 'setup' || lesson) return;
+    // Coach đang chấm / đang hỏi «Try again» mà app bị tắt → lưu thế TRƯỚC nước đó: mở lại là được đi lại, không bị Coach ăn mất quân ngay
+    const back = coachOn() && coachHold && !S.result && hist.length > 0;
+    try { localStorage.setItem(GKEY, JSON.stringify({ v: 1, S: back ? hist[hist.length - 1] : S, clock, timer: set.timer, aiSide, board: set.cur, at: Date.now(), mlog: back ? mlog.slice(0, -1) : mlog })); } catch (e) { /* đầy / bị chặn → bỏ qua */ }
   }
   function restoreGame() {
     let g = null;
@@ -1046,11 +1245,13 @@
     S = g.S; hist = []; clearLog();
     if (Array.isArray(g.mlog)) mlog = g.mlog;
     clock = set.timer ? (g.clock && g.timer === set.timer ? g.clock : fullClock()) : null;
-    aiSide = set.npc === 'watch' ? 'both' : set.npc === 'on' && g.aiSide !== 'both' ? (g.aiSide || null) : null;
-    if (set.npc === 'on' && !aiSide) pickAiSide(true);
+    aiSide = set.npc === 'watch' ? 'both' : vsAi() && g.aiSide !== 'both' ? (g.aiSide || null) : null;
+    if (vsAi() && !aiSide) pickAiSide(true);
+    coachReset(); coachPhase = C.newGame && window.ChessCoach ? window.ChessCoach.phase(S) : '';
     sel = -1; pendingPromo = null; mode = 'play'; selCard = null; reviveId = null;
     view.sync(S);
     view.setMarks({ sel: -1, moves: [], last: lastOf(), check: -1, chosen: [] });
+    if (coachOn() && S.result) coachOver();
     hideDice(); clkLast = performance.now(); refresh();
     return true;
   }
@@ -1065,6 +1266,9 @@
     for (const [q, chu] of [['#sClose', 'Close'], ['.setuprow .done', '✓ Done'], ['.seldone', 'Done']]) for (const e of $$(q)) e.textContent = two ? '▶ Play' : chu;
     $('#npcT1').textContent = two ? '♔ White player' : 'Computer player';
     for (const e of $$('.npcYou', box)) e.classList.toggle('hidden', two);
+    for (const e of $$('.noCoach', sheet)) e.classList.toggle('hidden', coachOn() || (two && (e.classList.contains('noWatch') || e.classList.contains('npcYou'))));
+    for (const e of $$('.onlyCoach', sheet)) e.classList.toggle('hidden', !coachOn());
+    if (coachOn()) requestAnimationFrame(() => coachW.to(set.coachElo, false));
     if (was2 && two) requestAnimationFrame(() => eloW2.to(set.npcElo2, false));
     if (wasOff && set.npc !== 'off') requestAnimationFrame(() => wheelTo(set.npcElo, false));   // bánh xe vừa hiện → về đúng mức đã lưu
     const F = window.ChessFriends;
@@ -1073,7 +1277,7 @@
       if (img && src && img.getAttribute('src') !== src) img.src = src;
     }
   }
-  $('#gear').addEventListener('click', () => { paintNpcBox(); requestAnimationFrame(() => { wheelTo(set.npcElo, false); eloW2.to(set.npcElo2, false); timeW.to(set.timer, false); }); });
+  $('#gear').addEventListener('click', () => { paintNpcBox(); requestAnimationFrame(() => { wheelTo(set.npcElo, false); coachW.to(set.coachElo, false); eloW2.to(set.npcElo2, false); timeW.to(set.timer, false); }); });
   if (window.ChessFriends && window.ChessFriends.ready) window.ChessFriends.ready.then(() => { paintNpcBox(); if (S) refresh(); });
   /* ---------- trận thử mấy em — CHỈ cho bộ thử (tools/test_friends.py): __chess.setDemoFriend(id) rồi __chess.friendDemo(true|false).
      Bản 13h (12-04): Nam chọn kiểu «Themselves» (chính em ra đánh) → bỏ phần «🐸 SAMPLE» khỏi ⚙ (nút xem thử + kiểu «chiến binh đỏ»),
@@ -1173,10 +1377,13 @@
   function endSetup() {
     if (C.inCheck(applyLayout(C.newGame()), 'b')) { toastSetup('Black’s king is in check — move a piece first'); return; }
     if (!C.legalMoves(S).length) { toastSetup('White can’t move — change the board first'); return; }   // Trắng đi trước mà 0 nước = ván kẹt (lõi chỉ xét hết ván SAU một nước đi)
+    leaveSetup();
+    newGame(); layout();
+  }
+  function leaveSetup() {
     closePick(); erasing = false;
     mode = 'play';
     for (const P of [pW, pB]) { P.classList.remove('setup', 'far'); $('.setuprow', P).classList.add('hidden'); }
-    newGame(); layout();
   }
   function setupTap(sq) {
     if (sq < 0) return;
@@ -1620,7 +1827,9 @@
     talk: m => talk(m), talkMoment,
     wheelTo: v => wheelTo(v, false),
     undo: () => undo(), get histLen() { return hist.length; },
-    load(fen, cards, players, game) { S = C.fromFEN(fen); hist = []; clearLog(); S.customDefs = set.customs.map(C.normDef); C.setupCards(S, cards || diceBadges(), players || {}, game || diceGameCards()); view.sync(S); refresh(); }
+    lesson: { get cur() { return lesson && lesson.id; }, get end() { return lesEnd; }, start: id => lessonStart(LS.LESSONS.find(l => l.id === id)), quit: () => lessonQuit(), menu: lessonMenu },
+    coach: { voiceLog: coachVoiceLog, get hold() { return coachHold; }, get ask() { return coachAsk; }, get level() { return coachLv; }, get text() { return coachText; }, get hint() { return hintStep; }, see: S0 => coachSee(S0, []) },
+    load(fen, cards, players, game) { gameNo++; lessonDrop(); coachReset(); S = C.fromFEN(fen); hist = []; clearLog(); S.customDefs = set.customs.map(C.normDef); C.setupCards(S, cards || diceBadges(), players || {}, game || diceGameCards()); view.sync(S); refresh(); }
   };
 
   function boot() {
