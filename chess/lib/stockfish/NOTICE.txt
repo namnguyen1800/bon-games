@@ -1,0 +1,5 @@
+Stockfish.js 19.0.1 (lite, single-threaded), unmodified.
+(c) 2026 Chess.com, LLC and Nathan Rugg. Based on Stockfish (c) the Stockfish developers.
+License: GNU General Public License v3 - see Copying.txt in this folder.
+Source code: https://github.com/nmrugg/stockfish.js (release v19.0.1)
+Upstream engine: https://github.com/official-stockfish/Stockfish

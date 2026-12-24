@@ -596,6 +596,16 @@
   const seenBefore = () => { const k = C.posKey(S); return mlog.filter(e => e.key === k).length > 1; };
   function aiThink(S0) {
     const elo = botOf(S0.turn).elo, vary = aiSide === 'both' && (mlog.length < 8 || seenBefore());
+    // 13t: trên 2000 + bàn cờ thường → Stockfish; hỏng / tải không được / quá giờ → máy cũ đánh thay. 'cancelled' = nước này đã bị bỏ (aiGen khác) → khỏi nghĩ
+    if (elo > 2000 && SF && SF.canUse(S0)) {
+      return SF.think(S0, { elo, vary, prev: hist }).then(d => { d.mode = 'sf'; return d; },
+        e => (e && e.message === 'cancelled' ? { move: null, info: {} } : ownThink(S0, elo, vary)));
+    }
+    return ownThink(S0, elo, vary);
+  }
+  const SF = window.ChessSF || null;
+  const warmSF = () => { if (SF && ((set.npc !== 'off' && set.npcElo > 2000) || (set.npc === 'watch' && set.npcElo2 > 2000))) SF.preload(); };   // chỉ ai chọn trên 2000 mới tải Stockfish
+  function ownThink(S0, elo, vary) {
     return new Promise(res => {
       const local = () => setTimeout(() => { const r = window.ChessAI.think(S0, { elo, vary }); r.mode = 'main'; res(r); }, 30);
       const w = getWorker();
@@ -653,6 +663,7 @@
     goLive(true); paused = false;
     if (mode === 'cards' || mode === 'revive') endCardMode();   // 13s: đang cầm dở thẻ bài mà đổi kiểu chơi → bỏ thẻ đang cầm, không thì máy đứng chờ hoài
     pickAiSide(false);
+    warmSF();
     if (!aiSide && TK) TK.stop();                      // 13o: tắt máy → em thôi nói, gỡ bong bóng
     refresh();
   }
@@ -977,9 +988,9 @@
     return { to };
   }
   const wheel = $('#eloWheel');
-  const eloW = makeWheel(wheel, ELOS, v => v, () => set.npcElo, v => { set.npcElo = v; save(); sfx('select', 0.35); refresh(); });
+  const eloW = makeWheel(wheel, ELOS, v => v, () => set.npcElo, v => { set.npcElo = v; save(); sfx('select', 0.35); warmSF(); refresh(); });
   const wheelTo = (v, smooth) => eloW.to(v, smooth);
-  const eloW2 = makeWheel($('#eloWheel2'), ELOS, v => v, () => set.npcElo2, v => { set.npcElo2 = v; save(); sfx('select', 0.35); refresh(); });
+  const eloW2 = makeWheel($('#eloWheel2'), ELOS, v => v, () => set.npcElo2, v => { set.npcElo2 = v; save(); sfx('select', 0.35); warmSF(); refresh(); });
   // 13n (Nam 12-07: «add timer, roll như là elo: no timer, 1 mins, 5 min, 15 min, 20 min, 30 min, 1 hr, 2 hr, 5 hr, 10 hr, 1 day … 5 day»)
   const TIMES = [0, 60, 300, 900, 1200, 1800, 3600, 7200, 18000, 36000, 86400, 172800, 259200, 345600, 432000];   // giây; 0 = không giờ
   const timeLabel = v => !v ? 'No timer' : v < 3600 ? (v / 60) + ' min' : v < 86400 ? (v / 3600) + ' hr' : (v / 86400) + (v === 86400 ? ' day' : ' days');

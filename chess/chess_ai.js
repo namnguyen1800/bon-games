@@ -687,9 +687,13 @@
     1900: { depth: 64, noise: 0, blunder: 0, ms: 5000, nodes: 30000 },
     2000: { depth: 64, noise: 0, blunder: 0, ms: 6000, nodes: 100000 }
   };
+  const TOP = 3600;
   function levelFor(elo) {
     let k = Math.round((elo || 800) / 50) * 50;
-    k = Math.max(200, Math.min(2000, k));
+    k = Math.max(200, Math.min(TOP, k));
+    // 13t (Nam 12-23: «tạo thêm elo lên tới maximum là 3600», bàn đặc biệt «Vẫn chọn được tới 3600»): trên 2000 bàn cờ thường do Stockfish đánh
+    // (chess_sf.js); máy này chỉ còn lo bàn đặc biệt + lúc Stockfish hỏng → nghĩ nhiều hơn dần (100 nghìn → 1,2 triệu nước), KHÔNG phải sức thật.
+    if (k > 2000) return { depth: 64, noise: 0, blunder: 0, ms: 8000, nodes: Math.round(100000 * Math.pow(12, (k - 2000) / 1600)), sub: k > 2800 ? 6 : 5 };
     if (LEVELS[k]) return Object.assign({}, LEVELS[k]);
     const a = LEVELS[k - 50], b = LEVELS[k + 50];               // nấc lẻ: giữa 2 nấc chẵn
     if (a.nodes && b.nodes) return Object.assign({}, b, { nodes: Math.round(Math.sqrt(a.nodes * b.nodes)) });
@@ -697,7 +701,7 @@
     return { depth: a.depth, noise: (a.noise + b.noise) / 2, blunder: (a.blunder + b.blunder) / 2, ms: Math.max(a.ms, b.ms) };
   }
   const ELOS = [];
-  for (let e = 200; e <= 2000; e += 50) ELOS.push(e);
+  for (let e = 200; e <= TOP; e += 50) ELOS.push(e);
 
   /* think(S, {elo | level, seed}) → { move: nước chess_core, info } — luôn trả nước HỢP LỆ theo chess_core nếu còn nước */
   function think(S, o) {
@@ -720,7 +724,7 @@
       if (typeof console !== 'undefined') console.warn('ChessAI: move not in core list', r.m);
     }
     // bàn có thẻ: nước gốc theo chess_core, phía sau tính bằng bàn nhanh
-    const c = S.turn, sub = Math.max(1, Math.min(4, (lv.depth || 3) - 1));
+    const c = S.turn, sub = Math.max(1, Math.min(lv.sub || 4, (lv.depth || 3) - 1));
     const per = Math.max(20, (lv.ms || 800) / legal.length);
     let best = null, bv = -Infinity;
     if (lv.blunder && rng() < lv.blunder) return { move: legal[Math.floor(rng() * legal.length)], info: { mode: 'cards', random: true } };
