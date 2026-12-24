@@ -10,7 +10,7 @@
      style: kiểu quân khi bàn 3D. fight: 'tilt' (đánh ngay trên bàn cờ — Nam chọn kiểu B 11-29; từ bản 11 là kiểu DUY NHẤT trong ⚙, cả bàn
      phẳng lẫn bàn 3D) — 'arena' (chuyển cảnh) chỉ còn cho bộ thử (?fight= / setOpt) + đường dự phòng máy không có WebGL2.
      customs + layout: quân Bon tự chế + bàn đã xếp (tường…). */
-  const DEF = { board: 'flat', style: 'warriors', fight: 'tilt', art: 'paint', death: 'random', battleLen: 'long', cutscene: 'toward', dice: 'off', diceIds: [], sound: 'on', ability: 'off', friendFight: 'self',
+  const DEF = { board: 'flat', style: 'warriors', fight: 'tilt', art: 'paint', death: 'random', battleLen: 'off', cutscene: 'toward', dice: 'off', diceIds: [], sound: 'on', ability: 'off', friendFight: 'self',
     timer: 0,             // 13n: giây cho mỗi bên (0 = không giờ) — bánh xe ⏱ Timer trong ⚙
     setupColor: 'w',      // 13j: màu đang chọn trong bảng chọn quân lúc xếp bàn — giữ tới khi đổi (Nam 12-05)
     // 13l ĐÁNH VỚI MÁY (Nam 12-05: «tạo NPC… chọn player là froggy, elo… list kéo lên kéo xuống, 600 – 2000, mỗi cái cách 100»).
@@ -43,6 +43,9 @@
   // → ⚙ bỏ ô «3D made with code» và cả hàng «When a piece loses»; mỗi trận tự bốc 1 trong 3 kiểu chết (chess_view.js deathFor).
   // Máy còn lưu kiểu cũ → về mặc định. setOpt vẫn ép được 3D / 1 kiểu chết cố định (bộ thử).
   set.art = DEF.art; set.death = DEF.death;
+  // 12-23 (bản 16): Nam «battle mode để off as default» → mặc định Off; máy đang lưu mức cũ thì về Off ĐÚNG 1 LẦN, sau đó bật lại là giữ.
+  // ?battle=long|short = lần mở đầu có trận bật sẵn (bộ thử cảnh đánh nhau dùng).
+  if (!set.bOff) { set.battleLen = (/[?&]battle=(long|short)\b/.exec(location.search) || [])[1] || DEF.battleLen; set.bOff = 1; }
   const save = () => { set.boards[set.cur] = set.layout; try { localStorage.setItem(KEY, JSON.stringify(set)); } catch (e) { /* bỏ qua */ } };
   const rand = () => { try { return crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296; } catch (e) { return Math.random(); } };
 
@@ -1115,7 +1118,10 @@
 
   /* ---------- ⚙ chỉnh mẫu ---------- */
   const sheet = $('#sheet');
+  // bản 16 (Nam 12-23): Close-up chỉ dùng trong cảnh 2 quân đánh nhau → Battle length = Off (hoặc đang Watch) thì ẩn cả hàng
+  const paintCloseUp = () => { for (const e of $$('.onlyBattle', sheet)) e.classList.toggle('hidden', set.battleLen === 'off' || set.npc === 'watch'); };
   function paintSheet() {
+    paintCloseUp();
     for (const g of $$('.opts', sheet)) {
       const k = g.dataset.k;
       for (const o of $$('.opt', g)) o.classList.toggle('on', String(set[k]) === o.dataset.v);
@@ -1262,6 +1268,7 @@
     box.classList.toggle('off', set.npc === 'off');
     box2.classList.toggle('hidden', !two); box.classList.toggle('two', two);
     for (const e of $$('.noWatch', sheet)) e.classList.toggle('hidden', two);
+    paintCloseUp();
     $('#sClose').classList.toggle('gold', two);
     for (const [q, chu] of [['#sClose', 'Close'], ['.setuprow .done', '✓ Done'], ['.seldone', 'Done']]) for (const e of $$(q)) e.textContent = two ? '▶ Play' : chu;
     $('#npcT1').textContent = two ? '♔ White player' : 'Computer player';
