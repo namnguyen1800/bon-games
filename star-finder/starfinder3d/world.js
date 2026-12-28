@@ -1566,6 +1566,9 @@ window.StarWorld = (function () {
         case 'boss_intro': shake(1.6, 0.09); break;
         case 'kong_leap': burst(psPuff, ex, ey + 0.15, 10, ['#d6cdbd', '#b8ad9a'], 2.6, { size: 0.9, life: 0.6, grow: 1.5, a: 0.5, up: 0.5 }); break;
         case 'kong_land': shake(0.5, 0.32); burst(psPuff, ex, ey + 0.15, 22, ['#d6cdbd', '#b8ad9a', '#fff1d6'], 5.2, { size: 1.0, life: 0.7, grow: 1.7, a: 0.55, up: 0.5 }); burst(psNorm, ex, ey + 0.2, 14, '#9a7f60', 5.5, { size: 0.24, life: 0.55, grav: 12, up: 3 }); break;
+        case 'goat_scrape': burst(psPuff, ex, ey + 0.1, 5, '#d6cdbd', 1.4, { size: 0.6, life: 0.5, grow: 1.3, a: 0.4 }); break;
+        case 'goat_charge': shake(0.2, 0.12); burst(psPuff, ex, ey + 0.15, 12, ['#d6cdbd', '#b8ad9a'], 3, { size: 0.9, life: 0.6, grow: 1.5, a: 0.5, up: 0.5 }); break;
+        case 'goat_bonk': shake(0.4, 0.28); burst(psSpark, ex, ey, 18, SPARK, 6, { size: 0.5, life: 0.6 }); burst(psNorm, ex, ey, 12, '#9a7f60', 5, { size: 0.24, life: 0.55, grav: 12, up: 3 }); break;
         case 'boss_fight': shake(0.4, 0.26); if (curKind === 'thunder') flashK = 1; break;
         // Đợt 4 — Khủng Long Lốc Xoáy
         case 'dino_windup': burst(psPuff, ex, ey + 0.1, 5, '#e7efd2', 1.4, { size: 0.6, life: 0.5, grow: 1.3, a: 0.4 }); break;
@@ -1642,10 +1645,50 @@ window.StarWorld = (function () {
       if (face === 'rest' && Math.random() < dt * 9) { const a = clock * 4 + Math.random() * 6.28; psSpark.add({ x: X(B.x) + Math.cos(a) * R * 0.8, y: y + R * 1.35, z: R * 0.8 + Math.sin(a) * 0.4, vx: -Math.sin(a) * 1.5, vy: 0.4, vz: 0, col: '#fff3a0', size: 0.4, life: 0.5, spin: 3 }); }
       if ((face === 'happy1' || face === 'happy2') && Math.random() < dt * 14) psSpark.add({ x: X(B.x) + (Math.random() - 0.5) * R * 3, y: y + (Math.random() - 0.2) * R * 1.6, z: R * 0.9, vx: (Math.random() - 0.5) * 2, vy: 1 + Math.random() * 2, vz: 0, col: SPARK[Math.floor(Math.random() * 3)], size: 0.45, life: 0.7, spin: 2 });
     }
+    // ---- 12-27: GOAT QUEEN — đi → cào móng (vệt sáng báo đường húc) → húc thẳng → chóng mặt (lúc đánh được) → mừng ----
+    let goatA = null, goatN = null;
+    function drawGoat(B, F, st, dt, clock) {
+      const bo = goatA;
+      if (!B) { bo.root.visible = false; bo.shadow.visible = false; if (goatN) goatN.g.visible = false; return; }
+      const R = bo.R, face = window.SF_GOAT_POSE ? window.SF_GOAT_POSE(B, clock) : 'walk1', fight = B.state === 'fight', ph = fight ? B.phase : '', dir = B.dir > 0 ? 1 : -1;
+      if (face !== bo.face || dir !== bo.dir) { bo.face = face; bo.dir = dir; bo.setPose(face, dir); }
+      bo.root.visible = true; bo.root.position.set(X(B.x), Y(B.y), 0);
+      const walking = ph === 'walk', scrape = ph === 'scrape', charge = ph === 'charge', rest = ph === 'rest', happy = B.state === 'happy', step = Math.sin(clock * 7);
+      const br = Math.sin(clock * (face === 'sleep' ? 1.4 : rest ? 5 : 2.4)); let up = 0, rz = 0, sx = 1 + br * 0.012, sy = 1 - br * 0.018;   // thở
+      if (happy) { up = Math.abs(Math.sin(clock * 5)) * 0.6; rz = Math.sin(clock * 7) * 0.05; }
+      if (B.state === 'intro' && B.t < 0.55) up = Math.sin(Math.min(1, B.t / 0.3) * Math.PI) * 0.7;
+      if (walking) { up = Math.abs(step) * 0.05 * R; rz = step * 0.025; }
+      if (scrape) { rz = -dir * 0.03 + Math.sin(clock * 30) * 0.008; sx *= 1.02; }
+      if (charge) { up = Math.abs(Math.sin(clock * 25)) * 0.12 * R; rz = -dir * 0.07; sx *= 1.05; sy *= 0.97; }
+      if (rest) rz = Math.sin(clock * 3) * 0.05;
+      if (face === 'hurt' && B.hurtT > 0) { const k = B.hurtT / 0.45; sx = 1 - k * 0.08; sy = 1 + k * 0.06; rz += Math.sin(clock * 50) * 0.05 * k; }
+      bo.wob.position.y = up; bo.spr.scale.set(bo.W * sx, bo.H * sy, 1); bo.mat.rotation = rz;
+      const hu = B.hurtT > 0 ? B.hurtT / 0.45 : 0, rage = !hu && fight && B.hp <= 2 ? 0.06 + 0.04 * Math.sin(clock * 9) : 0;
+      bo.mat.color.setRGB(1 + hu * 0.6 + rage, 1 + hu * 0.6 - rage * 0.5, 1 + hu * 0.6 - rage * 0.5);
+      const gy = Y(B.y) - R; bo.shadow.visible = true; bo.shadow.position.set(X(B.x), gy + 0.03, 0.3); bo.shadow.scale.set(R * 2.7, R * 0.9, 1); bo.shadow.material.opacity = 0.45 - Math.min(0.2, up * 0.3);
+      for (let i = 0; i < 3; i++) { const z = bo.zs[i], t = (clock * 0.45 + i / 3) % 1; z.visible = face === 'sleep'; z.position.set(R * (0.9 + t), R * (0.4 + t * 1.2), R * 0.8); const s = (0.5 + t * 0.7) * R * 0.45; z.scale.set(s, s, 1); z.material.opacity = Math.sin(t * Math.PI); }
+      const on = scrape || charge;
+      if (on && !goatN) {
+        const g = new THREE.Group(), mk = function (geo, col, op) { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: op, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })); m.material.userData.own = true; m.material.name = 'goatWarn'; g.add(m); return m; };
+        const flat = new THREE.PlaneGeometry(1, 1); flat.rotateX(-Math.PI / 2);
+        goatN = { g: g, lane: mk(flat, G.hdr(0xd946ef, 1.3), 0.4), arrows: [0, 1, 2].map(function () { return mk(flat, G.hdr(0xffd6ff, 1.8), 0.8); }), end: mk(W_GEO.ring, G.hdr(0xffa8ff, 1.8), 0.8) };
+        g.renderOrder = 4; FX3.add(g);
+      }
+      if (goatN) { goatN.g.visible = on;
+        if (on) { const kk = scrape ? clamp(1 - B.pt / 1.1, 0, 1) : 1, x1 = X(B.x), x2 = X(B.endX) + dir * R, len = Math.max(0.01, Math.abs(x2 - x1)), pulse = 0.5 + 0.5 * Math.sin(clock * 20 * (0.5 + kk));
+          goatN.g.position.set(0, gy + 0.09, 0.2); goatN.lane.position.set((x1 + x2) / 2, 0, 0); goatN.lane.scale.set(len, 1, 1.5); goatN.lane.material.opacity = (0.2 + 0.4 * pulse) * (0.4 + 0.6 * kk);
+          goatN.arrows.forEach(function (a, i) { const q = (clock * 1.6 + i / 3) % 1; a.position.set(x1 + (x2 - x1) * q, 0.01, 0); a.scale.set(0.35, 1, 1.5); a.material.opacity = 0.8 * Math.sin(q * Math.PI); });
+          goatN.end.position.set(x2, 0.02, 0); goatN.end.scale.setScalar(1.1 - 0.2 * pulse); goatN.end.material.opacity = 0.4 + 0.5 * kk; } }
+      const back = X(B.x) - dir * R;
+      if (scrape && Math.random() < dt * 14) psPuff.add({ x: X(B.x) + dir * R * 0.7, y: gy + 0.15, z: 0.6, vx: -dir * (1 + Math.random() * 2), vy: 0.8, vz: 0, col: '#d6cdbd', size: 0.6, life: 0.5, grow: 1.5, a: 0.5, drag: 1 });
+      if (charge && Math.random() < dt * 40) psPuff.add({ x: back, y: gy + 0.2, z: (Math.random() - 0.3), vx: -dir * (1 + Math.random() * 2), vy: 0.6 + Math.random(), vz: 0, col: '#d6cdbd', size: 0.9, life: 0.5, grow: 1.6, a: 0.5, drag: 1 });
+      if (rest && Math.random() < dt * 9) { const a = clock * 4 + Math.random() * 6.28; psSpark.add({ x: X(B.x) + dir * R * 0.6 + Math.cos(a) * R * 0.8, y: Y(B.y) + R * 1.5, z: R * 0.8 + Math.sin(a) * 0.4, vx: -Math.sin(a) * 1.5, vy: 0.4, vz: 0, col: '#fff3a0', size: 0.4, life: 0.5, spin: 3 }); }
+      if (happy && Math.random() < dt * 14) psSpark.add({ x: X(B.x) + (Math.random() - 0.5) * R * 3, y: Y(B.y) + (Math.random() - 0.2) * R * 1.6, z: R * 0.9, vx: (Math.random() - 0.5) * 2, vy: 1 + Math.random() * 2, vz: 0, col: SPARK[Math.floor(Math.random() * 3)], size: 0.45, life: 0.7, spin: 2 });
+    }
     // 12-20: 1 màn tối đa 3 boss. Mỗi hàm drawXxx ở trên dùng các biến "bộ hình của loại đó" (rockA, swirlN…) → mỗi CHỖ boss (0, 1, 2) giữ 1 bộ biến riêng, tới lượt con nào thì nạp bộ đó.
     const bossSlots = [{}, {}, {}]; let slotOn = 0;
-    function slotSave(i) { const s = bossSlots[i]; s.bossA = bossA; s.rockA = rockA; s.dinoA = dinoA; s.swirlN = swirlN; s.whaleA = whaleA; s.gustG = gustG; s.robotA = robotA; s.fieldN = fieldN; s.beeA = beeA; s.beeKit = beeKit; s.swarmG = swarmG; s.pathG = pathG; s.owlA = owlA; s.owlLine = owlLine; s.iceA = iceA; s.iceKit = iceKit; s.laneG = laneG; s.ballM = ballM; s.dragonA = dragonA; s.stripN = stripN; s.octoA = octoA; s.ringO = ringO; s.kongA = kongA; s.kongN = kongN; s.curA = curA; s.curKind = curKind; }
-    function slotLoad(i) { const s = bossSlots[i]; bossA = s.bossA || null; rockA = s.rockA || null; dinoA = s.dinoA || null; swirlN = s.swirlN || null; whaleA = s.whaleA || null; gustG = s.gustG || null; robotA = s.robotA || null; fieldN = s.fieldN || null; beeA = s.beeA || null; beeKit = s.beeKit || null; swarmG = s.swarmG || null; pathG = s.pathG || null; owlA = s.owlA || null; owlLine = s.owlLine || null; iceA = s.iceA || null; iceKit = s.iceKit || null; laneG = s.laneG || null; ballM = s.ballM || null; dragonA = s.dragonA || null; stripN = s.stripN || null; octoA = s.octoA || null; ringO = s.ringO || null; kongA = s.kongA || null; kongN = s.kongN || null; curA = s.curA || null; curKind = s.curKind || null; slotOn = i; }
+    function slotSave(i) { const s = bossSlots[i]; s.bossA = bossA; s.rockA = rockA; s.dinoA = dinoA; s.swirlN = swirlN; s.whaleA = whaleA; s.gustG = gustG; s.robotA = robotA; s.fieldN = fieldN; s.beeA = beeA; s.beeKit = beeKit; s.swarmG = swarmG; s.pathG = pathG; s.owlA = owlA; s.owlLine = owlLine; s.iceA = iceA; s.iceKit = iceKit; s.laneG = laneG; s.ballM = ballM; s.dragonA = dragonA; s.stripN = stripN; s.octoA = octoA; s.ringO = ringO; s.kongA = kongA; s.kongN = kongN; s.goatA = goatA; s.goatN = goatN; s.curA = curA; s.curKind = curKind; }
+    function slotLoad(i) { const s = bossSlots[i]; bossA = s.bossA || null; rockA = s.rockA || null; dinoA = s.dinoA || null; swirlN = s.swirlN || null; whaleA = s.whaleA || null; gustG = s.gustG || null; robotA = s.robotA || null; fieldN = s.fieldN || null; beeA = s.beeA || null; beeKit = s.beeKit || null; swarmG = s.swarmG || null; pathG = s.pathG || null; owlA = s.owlA || null; owlLine = s.owlLine || null; iceA = s.iceA || null; iceKit = s.iceKit || null; laneG = s.laneG || null; ballM = s.ballM || null; dragonA = s.dragonA || null; stripN = s.stripN || null; octoA = s.octoA || null; ringO = s.ringO || null; kongA = s.kongA || null; kongN = s.kongN || null; goatA = s.goatA || null; goatN = s.goatN || null; curA = s.curA || null; curKind = s.curKind || null; slotOn = i; }
     function drawBossSlot(B, F, st, dt, clock) { // mỗi loại boss 1 bộ hình, dựng lần đầu khi màn cần tới
       const bk = B ? (B.kind || 'thunder') : null; curKind = bk;
       if (bk === 'thunder' && !bossA && bossKit) { bossA = bossKit.build(); bossA.body.material.name = 'boss'; }
@@ -1670,7 +1713,9 @@ window.StarWorld = (function () {
       if (octoA) drawOcto(bk === 'octo' ? B : null, F, st, dt, clock);
       if (bk === 'kong' && !kongA && bossKit && window.SFBossKong) kongA = window.SFBossKong.create({ G: G, scene: scene, R: BR, kit: bossKit }).build();
       if (kongA) drawKong(bk === 'kong' ? B : null, F, st, dt, clock);
-      curA = bk === 'kong' ? kongA : bk === 'thunder' ? bossA : bk === 'rock' ? rockA : bk === 'dino' ? dinoA : bk === 'whale' ? whaleA : bk === 'robot' ? robotA : bk === 'bee' ? beeA : bk === 'owl' ? owlA : bk === 'ice' ? iceA : bk === 'dragon' ? dragonA : bk === 'octo' ? octoA : null;
+      if (bk === 'goat' && !goatA && bossKit && window.SFBossGoat) goatA = window.SFBossGoat.create({ G: G, scene: scene, R: BR }).build();
+      if (goatA) drawGoat(bk === 'goat' ? B : null, F, st, dt, clock);
+      curA = bk === 'goat' ? goatA : bk === 'kong' ? kongA : bk === 'thunder' ? bossA : bk === 'rock' ? rockA : bk === 'dino' ? dinoA : bk === 'whale' ? whaleA : bk === 'robot' ? robotA : bk === 'bee' ? beeA : bk === 'owl' ? owlA : bk === 'ice' ? iceA : bk === 'dragon' ? dragonA : bk === 'octo' ? octoA : null;
     }
     function fightFrame(st, dt, clock) {
       const F = st.fight; if (!F) return;
@@ -1733,7 +1778,7 @@ window.StarWorld = (function () {
       if (play && stormK > 0.2 && Math.random() < dt * 30 * stormK) { const rx = lookX + (Math.random() - 0.5) * 22; burst(psNorm, rx, Y(st.groundBelow(rx * CELL, 0)) + 0.05, 3, '#c9dcff', 1.6, { size: 0.12, life: 0.3, grav: 14, up: 1.6, z: (Math.random() - 0.3) * 5, a: 0.7 }); }
     }
     function fightInfo() { // cho bộ kiểm
-      slotSave(slotOn); return { all: bossSlots.map(s => s.curA && s.curA.root.visible ? { kind: s.curKind, x: s.curA.root.position.x, y: s.curA.root.position.y, face: s.curA.face } : null), kong: kongA ? { chest: kongA.chK || 0, sit: kongA.sit || 0, up: kongA.upK || 0 } : null, kring: kongN && kongN.g.visible ? [kongN.g.position.x, kongN.g.position.y] : null, boss: curA ? [curA.root.position.x, curA.root.position.y, curA.root.visible ? 1 : 0, curA.face] : null, kind: curKind, sit: rockA ? rockA.sit || 0 : 0, lift: rockA ? rockA.lift || 0 : 0, vis: { thunder: !!bossA && bossA.root.visible, rock: !!rockA && rockA.root.visible, dino: !!dinoA && dinoA.root.visible, whale: !!whaleA && whaleA.root.visible, robot: !!robotA && robotA.root.visible, bee: !!beeA && beeA.root.visible, owl: !!owlA && owlA.root.visible, ice: !!iceA && iceA.root.visible, dragon: !!dragonA && dragonA.root.visible, octo: !!octoA && octoA.root.visible, kong: !!kongA && kongA.root.visible },
+      slotSave(slotOn); return { goat: goatA ? { dir: goatA.dir, lane: goatN && goatN.g.visible ? [goatN.end.position.x, goatN.lane.scale.x] : null } : null, all: bossSlots.map(s => s.curA && s.curA.root.visible ? { kind: s.curKind, x: s.curA.root.position.x, y: s.curA.root.position.y, face: s.curA.face } : null), kong: kongA ? { chest: kongA.chK || 0, sit: kongA.sit || 0, up: kongA.upK || 0 } : null, kring: kongN && kongN.g.visible ? [kongN.g.position.x, kongN.g.position.y] : null, boss: curA ? [curA.root.position.x, curA.root.position.y, curA.root.visible ? 1 : 0, curA.face] : null, kind: curKind, sit: rockA ? rockA.sit || 0 : 0, lift: rockA ? rockA.lift || 0 : 0, vis: { thunder: !!bossA && bossA.root.visible, rock: !!rockA && rockA.root.visible, dino: !!dinoA && dinoA.root.visible, whale: !!whaleA && whaleA.root.visible, robot: !!robotA && robotA.root.visible, bee: !!beeA && beeA.root.visible, owl: !!owlA && owlA.root.visible, ice: !!iceA && iceA.root.visible, dragon: !!dragonA && dragonA.root.visible, octo: !!octoA && octoA.root.visible, kong: !!kongA && kongA.root.visible },
         octo: octoA ? { bow: octoA.bow || 0, arm: octoA.arm.visible ? 1 : 0, armEnd: octoA.arm.visible ? [octoA.segs[octoA.segs.length - 1].position.x, octoA.segs[octoA.segs.length - 1].position.y] : null } : null, oring: ringO && ringO.visible ? 1 : 0,
         dragon: dragonA ? { belly: dragonA.belly || 0, bow: dragonA.bow || 0 } : null, strip: stripN && stripN.g.visible ? (stripN.plate.material.opacity > 0.8 ? 2 : 1) : 0,
         ice: iceA ? { shield: iceA.shieldK || 0, wand: iceA.wandK || 0 } : null, lane: laneG && laneG.visible ? 1 : 0, ball: ballM && ballM.visible ? 1 : 0,

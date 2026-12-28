@@ -112,16 +112,16 @@
   const FIRE_V = 600, FIRE_CD = 0.36, ROCK_CD = 0.5, SWORD_CD = 0.42, SWORD_REACH = 78;
   const BOSS_R = 60, BOSS_HP = 5, BOSS_TRIG = 10 * 32, RAGE_K = 1.6, WIND_MAX = 110;
   // Đợt 4: nhiều loại boss. Bon chọn trong bảng "Pick a boss!" (Nam chọn 11-14: giống bảng chọn baby). Boss trong màn: { t: 'boss', id } — không có id = Vua Sấm (save cũ y nguyên)
-  const BOSS_KINDS = ['thunder', 'rock', 'dino', 'whale', 'robot', 'bee', 'owl', 'ice', 'dragon', 'octo', 'kong']; // đủ 10 boss + Gorilla King (12-20)
+  const BOSS_KINDS = ['thunder', 'rock', 'dino', 'whale', 'robot', 'bee', 'owl', 'ice', 'dragon', 'octo', 'kong', 'goat']; // đủ 10 boss + Gorilla King (12-20) + Goat Queen (12-27)
   const KO_MAX = 10, KO_DEF = 3; // 12-22 (Nam): luật KO — level.ko = số tim của Baby (1–10), không có = Bounce (chỉ văng ra, không bao giờ thua)
   const MAX_BOSS = 3; // 12-16 (Nam: "hơn 1 boss trong 1 màn"): tối đa 3 con / màn (mốc thử — iPad nặng)
-  const BOSS_NAME = { thunder: 'Thunder King', rock: 'Rock Giant', dino: 'Twister Dino', whale: 'Wind Whale', robot: 'Magnet Robot', bee: 'Queen Bee', owl: 'Night Owl', ice: 'Ice Queen', dragon: 'Lava Dragon', octo: 'Big Octopus', kong: 'Gorilla King' };
-  const GROUND_BOSS = { rock: 1, dino: 1, robot: 1, dragon: 1, octo: 1, kong: 1 }; // boss đứng trên đất (đặt lơ lửng thì rơi xuống)
-  const REST_BOSS = { rock: 1, dino: 1, whale: 1, robot: 1, bee: 1, owl: 1, ice: 1, dragon: 1, octo: 1, kong: 1 }; // boss chỉ đánh trúng được lúc nó nghỉ (Vua Sấm thì lúc nào tới được là đánh được)
+  const BOSS_NAME = { thunder: 'Thunder King', rock: 'Rock Giant', dino: 'Twister Dino', whale: 'Wind Whale', robot: 'Magnet Robot', bee: 'Queen Bee', owl: 'Night Owl', ice: 'Ice Queen', dragon: 'Lava Dragon', octo: 'Big Octopus', kong: 'Gorilla King', goat: 'Goat Queen' };
+  const GROUND_BOSS = { rock: 1, dino: 1, robot: 1, dragon: 1, octo: 1, kong: 1, goat: 1 }; // boss đứng trên đất (đặt lơ lửng thì rơi xuống)
+  const REST_BOSS = { rock: 1, dino: 1, whale: 1, robot: 1, bee: 1, owl: 1, ice: 1, dragon: 1, octo: 1, kong: 1, goat: 1 }; // boss chỉ đánh trúng được lúc nó nghỉ (Vua Sấm thì lúc nào tới được là đánh được)
   const FLY_BOSS = { whale: 1, bee: 1, owl: 1, ice: 1 }; // boss bay lơ lửng ở độ cao Bon đặt (pha 'hover'), lúc nghỉ thì hạ xuống ngang tầm baby
   const FLY_UP = 5 * 32; // boss bay (cả Vua Sấm) vào Play thì bay cao hơn mặt đất dưới nó TỐI ĐA chừng này (Nam chọn 11-16 qua 2 vòng xem ảnh: đặt cao quá thì khuất khỏi khung camera → "thấp hơn nữa" → 5 ô cho CẢ 5 con, biết rằng baby nhảy ngay dưới bụng sẽ đụng thân bị hất và chém tới được Vua Sấm)
-  const WAIT_HINT = { rock: 'Wait till it sits down!', dino: 'Wait till it gets dizzy!', whale: 'Wait till it gets tired!', robot: 'Wait till its tummy opens!', bee: 'Wait till she hugs her hive!', owl: 'Wait till it lands!', ice: 'Wait till she sneezes!', dragon: 'Wait till it coughs!', octo: 'Wait till the arm lies down!', kong: 'Wait till he sits down!' };
-  const INTRO_HINT = { rock: 'Hit it when it sits down!', dino: 'Hit it when it gets dizzy!', whale: 'Hit it when it gets tired!', robot: 'Hit it when its tummy opens!', bee: 'Hit her when she hugs her hive!', owl: 'Hit it when it lands!', ice: 'Hit her after she sneezes!', dragon: 'Hit it when it coughs!', octo: 'Hit it when its arm lies down!', kong: 'Hit him when he sits down!' };
+  const WAIT_HINT = { rock: 'Wait till it sits down!', dino: 'Wait till it gets dizzy!', whale: 'Wait till it gets tired!', robot: 'Wait till its tummy opens!', bee: 'Wait till she hugs her hive!', owl: 'Wait till it lands!', ice: 'Wait till she sneezes!', dragon: 'Wait till it coughs!', octo: 'Wait till the arm lies down!', kong: 'Wait till he sits down!', goat: 'Wait till she gets dizzy!' };
+  const INTRO_HINT = { rock: 'Hit it when it sits down!', dino: 'Hit it when it gets dizzy!', whale: 'Hit it when it gets tired!', robot: 'Hit it when its tummy opens!', bee: 'Hit her when she hugs her hive!', owl: 'Hit it when it lands!', ice: 'Hit her after she sneezes!', dragon: 'Hit it when it coughs!', octo: 'Hit it when its arm lies down!', kong: 'Hit him when he sits down!', goat: 'Hit her when she gets dizzy!' };
   // Người Đá (ý ChatGPT, mình chọn bản sửa 11-14): đi chậm tới gần → nhấc chân (bóng báo chỗ đá rơi) → dậm → đá rơi đúng chỗ đã báo → ngồi xoa chân = LÚC ĐÁNH ĐƯỢC
   const ROCK_WALK_V = 70, ROCK_WARN = 1.0, ROCK_REST = 3.2, ROCK_DROP_H = 8 * 32, ROCK_LOOT_T = 8; // mốc thử
   // Khủng Long Lốc Xoáy (ý ChatGPT, bản sửa 11-14): đi tới gần → lấy đà (vòng xoáy báo chỗ nó sẽ lao tới, CHỐT từ lúc báo) → xoay lao 1 đoạn ngắn tới đúng chỗ đó → chóng mặt ngồi xuống = LÚC ĐÁNH ĐƯỢC
@@ -153,6 +153,9 @@
   // Gorilla King (Nam xin 12-16: khỉ đột mặt Bon): đi tới gần → đấm ngực + vòng sáng báo chỗ sẽ đáp (= dưới chân baby lúc báo, CHỐT) → nhảy vòng cung tới đó dậm đất
   // (đứng trong vòng mà không nhảy lên = bị hất, KHÔNG về Start) → ngồi thở = LÚC ĐÁNH ĐƯỢC. Né = chạy khỏi vòng, hoặc nhảy đúng lúc nó đáp.
   const KONG_WALK_V = 75, KONG_WARN = 1.1, KONG_AIR = 0.75, KONG_REACH = 7 * 32, KONG_H = 105, KONG_HALF = 92, KONG_REST = 3.2; // mốc thử
+  // Goat Queen (Nam 12-27: boss dê, mặt giống giống Quỳnh): đi tới gần → cào móng + vệt sáng báo đường húc (CHỐT từ lúc báo) → húc thẳng 1 đường → chóng mặt = LÚC ĐÁNH ĐƯỢC.
+  // Né = chạy ra khỏi vệt, hoặc nhảy qua lưng. Dụ nó húc trúng khối đất thì nó chóng mặt lâu hơn.
+  const GOAT_WALK_V = 80, GOAT_WARN = 1.1, GOAT_V = 470, GOAT_REACH = 8 * 32, GOAT_OVER = 40, GOAT_REST = 3.2, GOAT_BONK = 1.4; // mốc thử
   let dusk = 0; // mức chạng vạng (0 = ban ngày, 1 = chạng vạng nhất — vẫn sáng rõ, chỉ ngả tím ấm); chỉ là CẢNH, không đổi luật
   let honey = [], honeyK = 1; // vũng mật của Ong Chúa · hệ số tốc độ đi của baby (1 = bình thường; đứng trong vũng mật = chậm lại)
   let gustV = 0; // tốc độ luồng gió của Cá Voi đang đẩy baby (px/giây, có dấu; 0 = không có gió) — tính lại mỗi bước
@@ -469,9 +472,13 @@
   // ================= ENEMY: bạn khác của Bon đi qua đi lại =================
   // con thứ k = bạn thứ k trong 3 bạn KHÁC baby đang chơi (đổi baby → enemy đổi theo)
   function enemyId(k) { const others = CHARS.filter(ch => ch.id !== hero.id); return others[k % others.length].id; }
+  // 12-27 (Nam): Bon tự chọn em nào làm enemy → o.who. Không có who (màn cũ), hoặc who trùng baby đang chơi → bạn thứ k như trước
+  let enemyPick = null, enemyRow = false, enemyRowK = 0; // em đang cầm · hàng chọn em đang mở · mở tới đâu (0..1)
+  function enemyWho(o, k) { return o.who !== hero.id && CHARS.some(ch => ch.id === o.who) ? o.who : enemyId(k); }
+  function pickedEnemy() { return enemyWho({ who: enemyPick }, 0); }
   function enemyFromObj(o, k, L) { // L = màn chứa con này (ô Levels vẽ cả màn khác)
     const n = o.w, st = (L || level).objs.find(q => q.t === 'start');
-    const e = Object.assign(makeActor(enemyId(k), RV * n), {
+    const e = Object.assign(makeActor(enemyWho(o, k), RV * n), {
       o: o, k: k, n: n, rc: RC * n, vx: 0, vy: 0, grounded: false, gn: [0, -1], walk: true, stuckT: 0, gone: false, swim: false, hopCd: 0, hopT: 0,
       mind: 'patrol', spotT: 0, lostT: 0, calmT: 0, jumpCd: 0, jumpVx: 0, seeT: k * 0.03, sees: false,
       blinkT: 1 + k * 0.7, blinkOn: 0, winkT: 0 });
@@ -683,7 +690,7 @@
     palOpen = null; for (const g in palK) palK[g] = 0;
     setMode(isSample(i) ? 'draw' : 'build');
   }
-  function setChar(id) { save.char = id; save.picked = true; hero.id = id; for (const e of enemies) e.id = enemyId(e.k); persist(); }
+  function setChar(id) { save.char = id; save.picked = true; hero.id = id; for (const e of enemies) e.id = enemyWho(e.o, e.k); persist(); }
 
   // ================= PLAY: vật lý =================
   function collide(b) { // b.rc = bán kính va chạm (enemy to/nhỏ); baby không có → RC
@@ -879,6 +886,7 @@
       phase: 'hover', pt: 0, diveT: 1.8, diveX: 0, diveY: 0, misses: 0, hitDive: false, gloatT: 0 };
     if (GROUND_BOSS[kind]) { B.phase = 'walk'; B.restT = kind === 'dino' ? DINO_REST : ROCK_REST; B.hitRest = false; } // Build hiện đúng chỗ Bon đặt; vào Play nó rơi xuống đất (bossStep)
     if (kind === 'kong') { B.restT = KONG_REST; B.lpX = B.x; B.lpY = B.y + BOSS_R; B.x0 = B.x; B.y0 = B.y; } // lpX / lpY = giữa vòng sẽ đáp xuống (chốt lúc báo)
+    if (kind === 'goat') { B.restT = GOAT_REST; B.dir = -1; B.endX = B.x; B.bonk = false; } // dir = đang quay mặt về đâu · endX = chỗ húc tới (chốt lúc báo) · bonk = vừa húc trúng khối
     if (kind === 'whale') { B.restT = WHALE_REST; B.hitRest = false; B.gustDir = 1; } // Cá Voi bay lơ lửng ở độ cao Bon đặt (pha 'hover' như Vua Sấm)
     if (kind === 'octo') { B.tx = B.x; B.ty = B.y; B.bowed = false; } // Bạch Tuộc: tx / ty = chỗ xúc tu đập xuống (chốt lúc báo); bowed = đã cúi đầu cho đánh thêm trong lượt nghỉ này
     if (kind === 'dragon') { B.flX = B.x; B.flY = B.y; B.wet = false; } // Rồng: flX / flY = giữa dải đất sẽ phun lửa (chốt lúc báo)
@@ -1017,6 +1025,7 @@
     if (B.kind === 'dragon') { dragonStep(B, dt); return; }
     if (B.kind === 'octo') { octoStep(B, dt); return; }
     if (B.kind === 'kong') { kongStep(B, dt); return; }
+    if (B.kind === 'goat') { goatStep(B, dt); return; }
     if (B === windBoss) { wind.t -= dt;
     if (wind.t <= 0) { wind.t = 2.5 + Math.random() * 2; wind.dir = [-1, 0, 1][Math.floor(Math.random() * 3)]; fx('wind', b.x, b.y, wind.dir); }
     wind.str = approach(wind.str, wind.dir ? WIND_MAX : 0, 300 * dt); }
@@ -1288,6 +1297,32 @@
     } else restStep(B, dt);
     bodyStep(B, dt);
   }
+  function goatStep(B, dt) { // Goat Queen: đi → cào móng (vệt sáng báo đường húc) → húc thẳng → chóng mặt (đánh được) → đi
+    const b = hero;
+    if (B.phase === 'walk') {
+      const tx = clamp(clamp(b.x, B.hx - 9 * CELL, B.hx + 9 * CELL), BOSS_R, levelW() - BOSS_R);
+      if (Math.abs(b.x - B.x) > 12) B.dir = b.x > B.x ? 1 : -1;
+      if (Math.abs(tx - B.x) > BOSS_R + 110) { const nx = approach(B.x, tx, GOAT_WALK_V * dt); if (!solidAt(nx + Math.sign(tx - B.x) * BOSS_R, B.y)) B.x = nx; }
+      B.atkT -= dt;
+      if (B.atkT <= 0) {
+        B.phase = 'scrape'; B.pt = GOAT_WARN; B.n++; B.bonk = false;
+        B.dir = b.x >= B.x ? 1 : -1; B.endX = clamp(clamp(b.x + B.dir * GOAT_OVER, B.x - GOAT_REACH, B.x + GOAT_REACH), BOSS_R, levelW() - BOSS_R);
+        for (let i = 0; i < 3; i++) tone(150, 0.14, 'sawtooth', 0.05, 90, i * 0.3); // cào móng soạt soạt
+        fx('goat_scrape', B.x, B.y + BOSS_R); showHint('Run away or jump over!');
+      }
+    } else if (B.phase === 'scrape') {
+      B.pt -= dt; if (B.pt <= 0) { B.phase = 'charge'; B.pt = 1.5; tone(240, 0.45, 'triangle', 0.12, 480); fx('goat_charge', B.x, B.y + BOSS_R); }
+    } else if (B.phase === 'charge') {
+      const nx = approach(B.x, B.endX, GOAT_V * dt), blocked = solidAt(nx + B.dir * BOSS_R, B.y);
+      if (!blocked) B.x = nx;
+      B.pt -= dt;
+      if (b.hurtT <= 0 && b.ouchT <= 0 && !won && Math.abs(b.x - B.x) < BOSS_R + 6 && b.y > B.y - 30 && b.y < B.y + BOSS_R + RC) { bump({ x: B.x }, b.x - B.x || B.dir); b.hurtT = 1.0; fightN.zaps++; B.gloatT = 1.3; } // trúng = bị hất (KHÔNG về Start); nhảy cao qua lưng thì không sao
+      if (blocked) { B.bonk = true; shakeT = 0.25; tone(80, 0.35, 'square', 0.14, 45); fx('goat_bonk', B.x + B.dir * BOSS_R, B.y); }
+      if (blocked || B.x === B.endX || B.pt <= 0) { goRest(B); if (B.bonk) B.pt += GOAT_BONK; }
+      return;
+    } else restStep(B, dt);
+    bodyStep(B, dt);
+  }
   function robotPullsRock(s) { // lúc Robot mở nắp bụng: đá ném lọt vào vùng nam châm bị kéo thẳng vào bụng → trả về con Robot đang hút
     return s.k === 'rock' && bosses.find(B => B.kind === 'robot' && B.state === 'fight' && B.phase === 'rest' && (s.x - B.x) * (s.x - B.x) + (s.y - B.y) * (s.y - B.y) < ROBOT_RANGE * ROBOT_RANGE);
   }
@@ -1388,10 +1423,27 @@
     return alt('walk1', 'walk2', 3.2);
   }
   window.SF_KONG_POSE = kongPose;
+  function goatPose(B, t, mini) { // 12-27: dáng + nét mặt Goat Queen theo việc nó đang làm (ô trong boss_goat_face.js), dùng chung 2D + 3D
+    const alt = function (a, b, hz) { return Math.floor(t * hz) % 2 ? b : a; };
+    if (B.state === 'sleep') return 'sleep';
+    if (B.state === 'happy') return alt('happy1', 'happy2', 3);
+    if (mini) return 'proud';
+    if (B.state === 'intro') return B.t < 0.55 ? 'panic' : 'roar';
+    if (B.hurtT > 0) return 'hurt';
+    if (B.phase === 'rest') return alt('rest1', 'rest2', 1.6);
+    if (B.phase === 'charge') return alt('charge1', 'charge2', 8);
+    if (B.phase === 'scrape') return alt('scrape1', 'scrape2', 6);
+    if (B.gloatT > 0) return 'scheme';
+    if (B.hp === 1) return 'panic';
+    return alt('walk1', 'walk2', 3.2);
+  }
+  window.SF_GOAT_POSE = goatPose;
+  let goatIm = null;
+  function goatImg() { const F0 = window.SF_GOAT_FACE; if (!F0) return null; if (!goatIm) { goatIm = new Image(); goatIm.src = F0.src; } return goatIm.complete && goatIm.width ? goatIm : null; }
   let kongIm = null;
   function kongImg() { const F0 = window.SF_KONG_FACE; if (!F0) return null; if (!kongIm) { kongIm = new Image(); kongIm.src = F0.src; } return kongIm.complete && kongIm.width ? kongIm : null; }
   function drawBoss2D(B, t, mini) { // mây đội vương miện, vẽ quanh gốc toạ độ, bán kính ~BOSS_R (mini = ô ở thanh món / nút Boss level: không tim, không chữ)
-    const asleep = B.state === 'sleep', happy = B.state === 'happy', warn = B.state === 'fight' && (B.phase === 'warn' || B.phase === 'lift' || B.phase === 'windup' || B.phase === 'puff' || B.phase === 'charge' || B.phase === 'buzz' || B.phase === 'hoot' || B.phase === 'wand' || B.phase === 'glow' || B.phase === 'bubble' || B.phase === 'chest');
+    const asleep = B.state === 'sleep', happy = B.state === 'happy', warn = B.state === 'fight' && (B.phase === 'warn' || B.phase === 'lift' || B.phase === 'windup' || B.phase === 'puff' || B.phase === 'charge' || B.phase === 'buzz' || B.phase === 'hoot' || B.phase === 'wand' || B.phase === 'glow' || B.phase === 'bubble' || B.phase === 'chest' || B.phase === 'scrape');
     ctx.save(); ctx.translate(warn ? Math.sin(t * 60) * 4 : 0, happy ? -Math.abs(Math.sin(t * 6)) * 16 : asleep ? Math.sin(t * 1.6) * 3 : 0);
     if (B.kind === 'rock') { // Người Đá: tảng đá tròn có rêu trên đầu, 2 tay 2 chân cục đá (ngồi nghỉ thì thấp xuống)
       const sit = B.state === 'fight' && B.phase === 'rest' ? 14 : 0; ctx.translate(0, sit);
@@ -1400,6 +1452,13 @@
       for (const q of [[0, 4, 50], [-26, -20, 30], [24, -22, 30]]) { ctx.beginPath(); ctx.arc(q[0], q[1], q[2], 0, TAU); ctx.fill(); }
       ctx.fillStyle = '#65a30d'; ctx.beginPath(); ctx.ellipse(0, -44, 34, 12, 0, 0, TAU); ctx.fill();
       ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.arc(14, -52, 5, 0, TAU); ctx.fill();
+    } else if (B.kind === 'goat') { // Goat Queen: tranh nguyên con, quay mặt sang trái → lật khi đi sang phải; ảnh chưa nạp thì vẽ tay đơn giản
+      const im = goatImg();
+      if (im) { const F0 = window.SF_GOAT_FACE, i = Math.max(0, F0.order.indexOf(goatPose(B, t, mini))), w = im.width / F0.cols, h = im.height / F0.rows, H2 = 2.6 * BOSS_R / F0.stand, W2 = H2 * F0.aspect;
+        if (B.hurtT > 0 && Math.floor(t * 20) % 2) ctx.globalAlpha = 0.55;
+        ctx.save(); if (B.dir > 0 && !mini) ctx.scale(-1, 1); ctx.drawImage(im, (i % F0.cols) * w, Math.floor(i / F0.cols) * h, w, h, -W2 / 2, BOSS_R + F0.foot * H2 - H2, W2, H2); ctx.restore(); ctx.globalAlpha = 1;
+        if (warn && !mini) text('!', 0, -118, 44, '#ef4444'); if (asleep && !mini) text('Z', 70, -40 + Math.sin(t * 2 + 1) * 4, 32, '#475569'); ctx.restore(); return; }
+      ctx.fillStyle = B.hurtT > 0 ? '#fecaca' : '#efe0c8'; ctx.beginPath(); ctx.ellipse(8, 18, 54, 38, 0, 0, TAU); ctx.fill(); ctx.fillStyle = '#d6a45a'; for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(s * 12, -40); ctx.lineTo(s * 34, -84); ctx.lineTo(s * 28, -36); ctx.closePath(); ctx.fill(); }
     } else if (B.kind === 'kong') { // Gorilla King: tranh NGUYÊN CON ChatGPT vẽ (boss_kong_face.js, 12 dáng, Nam chọn 12-20); ảnh chưa nạp thì vẽ tay đơn giản
       const im = kongImg();
       if (im) { const F0 = window.SF_KONG_FACE, f = kongPose(B, t, mini), i = Math.max(0, F0.order.indexOf(f)), w = im.width / F0.cols, h = im.height / F0.rows, H2 = 2.6 * BOSS_R / F0.stand, W2 = H2 * F0.aspect;
@@ -1504,6 +1563,7 @@
     ctx.restore();
   }
   function drawBossFx2D(boss, t) {
+    if (boss.kind === 'goat' && boss.state === 'fight' && (boss.phase === 'scrape' || boss.phase === 'charge')) { ctx.fillStyle = 'rgba(192,38,211,' + (0.3 + 0.2 * Math.sin(t * 18)) + ')'; const x1 = boss.x, x2 = boss.endX + boss.dir * BOSS_R; ctx.fillRect(Math.min(x1, x2), boss.y + BOSS_R - 8, Math.abs(x2 - x1), 10); } // Goat Queen: vệt báo đường húc
     if (boss.kind === 'kong' && boss.state === 'fight' && (boss.phase === 'chest' || boss.phase === 'leap')) { ctx.strokeStyle = 'rgba(249,115,22,' + (0.55 + 0.35 * Math.sin(t * 18)) + ')'; ctx.lineWidth = 6; ctx.beginPath(); ctx.ellipse(boss.lpX, boss.lpY - 3, KONG_HALF, 14, 0, 0, TAU); ctx.stroke(); } // Gorilla King: vòng báo chỗ đáp
     // 1 con boss + hiệu ứng báo / ra chiêu của nó (12-20: màn có thể nhiều boss → gọi cho từng con)
     if (boss && boss.kind === 'dino' && boss.state === 'fight' && (boss.phase === 'windup' || boss.phase === 'spin')) { // Khủng Long: vòng xoáy trên đất báo chỗ nó sẽ lao tới
@@ -1826,7 +1886,7 @@
     }
     barFor = null;
     const o = { t: tool, x: gx, y: gy, w: k.w, h: k.h };
-    if (tool === 'boss') setBossId(o, bossPick);
+    if (tool === 'boss') setBossId(o, bossPick); if (tool === 'enemy') o.who = pickedEnemy();
     fitObj(o); level.objs.push(o); sel = o; pushUndo(before); afterEdit(); noise('place');
     if (tool === 'enemy') showHint('Tap your enemy to make it bigger');
   }
@@ -2299,7 +2359,7 @@
     else if (kind === 'water') { ctx.save(); rr(0, 0, CELL, CELL, 5); ctx.clip(); drawWater(0, 0, CELL, CELL, t); ctx.restore(); }
     else if (kind === 'spring') drawSpring(0, 0, 0);
     else if (kind === 'wing') drawWingItem(CELL / 2, CELL / 2 - 3, t, 15);
-    else if (kind === 'enemy') { const a = makeActor(enemyId(0), 11.5); ctx.translate(CELL / 2, CELL / 2 + 2); drawActor(a); }
+    else if (kind === 'enemy') { const a = makeActor(pickedEnemy(), 11.5); ctx.translate(CELL / 2, CELL / 2 + 2); drawActor(a); }
     else if (kind === 'star') drawStar(CELL / 2, CELL / 2, 0, 12);
     else if (kind === 'start') drawStart(0, 0, t);
     else if (KINDS[kind].wp) { ctx.translate(CELL / 2, CELL / 2); drawWeaponIcon(kind); }
@@ -2449,16 +2509,40 @@
     const cx = a.x + a.w / 2, x = clamp(cx - w / 2, P.x0, P.x1 - w), y = U.b - h;
     return { x: x, y: y, w: w, h: h, cx: cx, tiles: its.map((id, i) => ({ id: id, x: x + U.pad + i * (U.w + U.gap), y: y + U.pad, w: U.w, h: U.h, of: g })) };
   }
-  function palStep(dt) { for (const g in palK) palK[g] = TEST ? (palOpen === g ? 1 : 0) : approach(palK[g], palOpen === g ? 1 : 0, dt * (palOpen === g ? 3.2 : 7)); }
+  function palStep(dt) { if (palOpen !== 'enemies') enemyRow = false; enemyRowK = enemyRow ? (TEST ? 1 : Math.min(1, enemyRowK + dt * 5)) : 0; for (const g in palK) palK[g] = TEST ? (palOpen === g ? 1 : 0) : approach(palK[g], palOpen === g ? 1 : 0, dt * (palOpen === g ? 3.2 : 7)); }
   function heldGroup() { for (const g in PAL_GROUPS) if (PAL_GROUPS[g].items.indexOf(tool) >= 0) return g; return null; }
   function toggleGroup(g) { palOpen = palOpen === g ? null : g; if (palOpen) sel = null; noise('click'); } // món đang cầm vẫn giữ: ô nhóm hiện hình món đó
-  function pickTool(id) { // chọn xong thì hàng món tự thu lại, vì nó che mất mặt đất chỗ Bon cần đặt
+  // 12-27 (Nam duyệt mẫu A): bấm Enemy → mấy em hiện thành 1 hàng ngang phía TRÊN khay Enemies; bấm 1 em = cầm em đó. Boss vẫn mở bảng lớn
+  function enemyRowBox() {
+    const ids = CHARS.filter(ch => ch.id !== hero.id).map(ch => ch.id), w = 112, h = 112, gap = 8, pad = 8, P = popBox('enemies'), src = P.tiles.find(t => t.id === 'enemy');
+    const W = ids.length * (w + gap) - gap + pad * 2, cx = src.x + src.w / 2, x = clamp(cx - W / 2, 6, WW - 6 - W), y = P.y - 18 - h - pad * 2;
+    return { x: x, y: y, w: W, h: h + pad * 2, cx: cx, tiles: ids.map((id, i) => ({ id: id, x: x + pad + i * (w + gap), y: y + pad, w: w, h: h })) };
+  }
+  function pickEnemy(id) { // bấm lại em đang cầm = bỏ cầm, như mọi món khác
+    if (tool === 'enemy' && pickedEnemy() === id) { tool = null; enemyRow = false; noise('click'); return; }
+    enemyPick = id; tool = 'enemy'; palOpen = null; enemyRow = false; noise('click'); showHint('Tap the level to put ' + CHARS.find(ch => ch.id === id).name + ' down'); }
+  function drawEnemyRow() {
+    if (palOpen !== 'enemies' || !enemyRow) return;
+    const B = enemyRowBox(), k = enemyRowK, e = 1 - Math.pow(1 - k, 3), foot = B.y + B.h;
+    ctx.save(); ctx.globalAlpha = Math.min(1, k * 2); ctx.translate(B.cx, foot); ctx.scale(0.5 + 0.5 * e, e); ctx.translate(-B.cx, -foot);
+    button(B.x, B.y, B.w, B.h, 'rgba(237,233,254,0.97)', '#7c3aed', function() {}); // khe giữa 2 em: không lọt xuống màn
+    ctx.fillStyle = '#7c3aed'; ctx.beginPath(); ctx.moveTo(B.cx - 14, foot); ctx.lineTo(B.cx, foot + 13); ctx.lineTo(B.cx + 14, foot); ctx.closePath(); ctx.fill();
+    for (const t of B.tiles) {
+      const on = tool === 'enemy' && pickedEnemy() === t.id, cx = t.x + t.w / 2, tall = t.id === 'chicken'; // Gà đội mũ cao → vẽ nhỏ lại
+      button(t.x, t.y, t.w, t.h, on ? '#fde68a' : '#f8fafc', on ? '#d97706' : '#cbd5e1', k > 0.8 ? function() { pickEnemy(t.id); } : null);
+      ctx.save(); ctx.translate(cx, t.y + (tall ? 54 : 46)); drawActor(makeActor(t.id, tall ? 17 : 28)); ctx.restore();
+      fitText(CHARS.find(ch => ch.id === t.id).name, cx, t.y + t.h - 13, 15, t.w - 8, on ? '#92400e' : '#475569');
+    }
+    ctx.restore();
+  }
+  function pickTool(id) {
+    if (id === 'enemy') { enemyRow = !enemyRow; enemyRowK = 0; noise('click'); if (enemyRow) showHint('Pick an enemy!'); return; } // chọn xong thì hàng món tự thu lại, vì nó che mất mặt đất chỗ Bon cần đặt
     if (id === 'boss' && tool !== 'boss') { palOpen = null; overlay = 'bosspick'; sel = null; noise('click'); return; } // Đợt 4: chọn con boss trước (như chọn baby)
     tool = tool === id ? null : id; if (tool) palOpen = null; noise('click');
     showHint(tool ? 'Tap the level to put it down' : 'Pick a piece below, then tap the level');
   }
   function drawTile(t, fn) { // 1 ô món: hình + tên; đang cầm thì vàng
-    const on = tool === t.id, cx = t.x + t.w / 2, k = t.h / 104;
+    const on = enemyRow ? t.id === 'enemy' : tool === t.id, cx = t.x + t.w / 2, k = t.h / 104;
     button(t.x, t.y, t.w, t.h, on ? '#fde68a' : '#f8fafc', on ? '#d97706' : '#cbd5e1', fn);
     const s = t.id === 'enemy' ? 36 : 46; drawKindIcon(t.id, cx - s / 2, t.y + t.h * 0.4 - s / 2 - (k < 1 ? 1 : 0) - (s < 46 ? 3 : 0), s, clock); // bạn thú (Gà đội mũ) cao hơn 1 ô → nhỏ lại, khỏi đè lên chữ
     fitText(KIND_LABEL[t.id], cx, t.y + t.h - (k < 1 ? 14 : 22), k < 1 ? 15 : 16, t.w - 8, on ? '#92400e' : '#475569');
@@ -2511,7 +2595,7 @@
       button(P.undoX, P.y, P.undoW, P.h, undoStack.length ? '#f8fafc' : '#eef2f6', '#cbd5e1', undo);
       undoIcon(ux, 690, undoStack.length ? '#334155' : '#94a3b8');
       text('Undo', ux, 734, 17, undoStack.length ? '#334155' : '#94a3b8');
-      for (const g in palK) drawPop(g);
+      for (const g in palK) drawPop(g); drawEnemyRow();
     } else {
       const has = level.lines.length > 0;
       button(352, 652, 150, 104, has ? '#f8fafc' : '#eef2f6', '#cbd5e1', undo);
@@ -2720,7 +2804,7 @@
   function drop3D(why) { W3 = null; w3Pending = null; w3Why = why; glc.style.display = 'none'; }
   function boot3D() {
     const list = ['lib/three.min.js', 'lib/pp/CopyShader.js', 'lib/pp/LuminosityHighPassShader.js', 'lib/pp/EffectComposer.js', 'lib/pp/RenderPass.js', 'lib/pp/ShaderPass.js',
-      'lib/pp/UnrealBloomPass.js', 'lib/pp/BufferGeometryUtils.js', 'lib/GLTFLoader.js', 'trees/pines_tex.js', 'gfx.js', 'boss.js', 'boss_rock.js', 'boss_dino.js', 'boss_whale.js', 'boss_robot.js', 'boss_bee.js', 'boss_owl.js', 'boss_ice.js', 'boss_dragon.js', 'boss_octo.js', 'boss_kong_face.js', 'boss_kong.js', 'world.js'].concat(CHARS.map(ch => 'glb/' + ch.id + '_glb.js'));
+      'lib/pp/UnrealBloomPass.js', 'lib/pp/BufferGeometryUtils.js', 'lib/GLTFLoader.js', 'trees/pines_tex.js', 'gfx.js', 'boss.js', 'boss_rock.js', 'boss_dino.js', 'boss_whale.js', 'boss_robot.js', 'boss_bee.js', 'boss_owl.js', 'boss_ice.js', 'boss_dragon.js', 'boss_octo.js', 'boss_kong_face.js', 'boss_kong.js', 'boss_goat_face.js', 'boss_goat.js', 'world.js'].concat(CHARS.map(ch => 'glb/' + ch.id + '_glb.js'));
     let left = list.length, bad = false;
     for (const f of list) {
       const el = document.createElement('script'); el.src = 'starfinder3d/' + f; el.async = false; // async = false: tải song song nhưng chạy đúng thứ tự
@@ -2865,7 +2949,7 @@
         lines: level.lines.length, objs: level.objs.length, undo: undoStack.length, hint: hintText, home: HOME,
         bumps: bumps, hp: hp, ko: ko, wingsGot: gotWing.size, praise: praiseText,
         enemies: enemies.map(e => ({ x: e.x, y: e.y, dir: e.dir, n: e.n, rc: e.rc, id: e.id, gone: e.gone, grounded: e.grounded, walk: e.walk, swim: e.swim })) }; },
-      ui: function() { return { pal: palTiles().concat(palOpen ? popBox(palOpen).tiles : []), palOpen: palOpen, pop: palOpen ? popBox(palOpen) : null, palUI: Object.assign({}, PAL_UI), reset: resetRect(), tall: Object.assign({}, TALL_UI), longer: Object.assign({}, LONG_UI), lower: Object.assign({}, LOWER_UI), shorter: Object.assign({}, SHORT_UI), zoom: Object.assign({}, ZOOM_UI), arw: JSON.parse(JSON.stringify(ARW)), rules: JSON.parse(JSON.stringify(RULES_UI)) }; },
+      ui: function() { return { pal: palTiles().concat(palOpen ? popBox(palOpen).tiles : []), palOpen: palOpen, enemyRow: palOpen === 'enemies' && enemyRow ? enemyRowBox() : null, pop: palOpen ? popBox(palOpen) : null, palUI: Object.assign({}, PAL_UI), reset: resetRect(), tall: Object.assign({}, TALL_UI), longer: Object.assign({}, LONG_UI), lower: Object.assign({}, LOWER_UI), shorter: Object.assign({}, SHORT_UI), zoom: Object.assign({}, ZOOM_UI), arw: JSON.parse(JSON.stringify(ARW)), rules: JSON.parse(JSON.stringify(RULES_UI)) }; },
       setCamY: setCamY, taller: makeTaller, lower: makeLower,
       level: function() { return clone(level); },
       setLevel: function(L) { normLevel(L); save.slots[save.cur] = L; level = L; persist(); setMode(mode); },
@@ -2924,7 +3008,7 @@
   if (!save.picked && !TEST) overlay = 'pick';
   requestAnimationFrame(frame);
   if (!NO3D) boot3D(); // game chạy ngay kiểu 2D; hình 3D tải xong thì tự bật
-  else { const el = document.createElement('script'); el.src = 'starfinder3d/boss_kong_face.js'; document.body.appendChild(el); } // chỉ 2D: vẫn nạp tranh Gorilla King (3D thì boot3D đã nạp)
+  else for (const f of ['boss_kong_face.js', 'boss_goat_face.js']) { const el = document.createElement('script'); el.src = 'starfinder3d/' + f; document.body.appendChild(el); } // chỉ 2D: vẫn nạp tranh Gorilla King + Goat Queen (3D thì boot3D đã nạp)
 })();
 </script>
 </body>
