@@ -1,4 +1,4 @@
-// Goat Queen (Nam 12-27: boss dê, mặt giống giống Quỳnh, dê thật chỉ đội vương miện). Tranh nguyên con ChatGPT vẽ (boss_goat_face.js), cùng cách với boss_kong.js.
+// Goat Queen (Nam 12-27: boss dê, dê thật chỉ đội vương miện). Tranh nguyên con ChatGPT vẽ (boss_goat_face.js), cùng cách với boss_kong.js.
 // Khác khỉ: tranh vẽ nghiêng, quay mặt sang TRÁI → setPose(tên, hướng) lật hình khi dê quay sang phải. Dáng chọn ở goatPose trong draw_run.html; nhún / húc nằm ở world.js → drawGoat.
 window.SFBossGoat = (function () {
   const FC = window.SF_GOAT_FACE; let img = null;
