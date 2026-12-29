@@ -118,6 +118,39 @@
   #mvBar { display:none; gap:8px; padding:6px 8px; background:#1d1b19; }
   #mvBar.show { display:flex; }
   #mvBar .btn { flex:1; font-size:18px; min-height:46px; border-radius:12px; padding:0 8px; }
+  /* bản 17 CHECKMATE (Nam 12-27, mẫu output/checkmate-mau kiểu 3) + 📜 Moves cho hai người */
+  #mateBox { position:absolute; display:none; box-sizing:border-box; z-index:4; flex-direction:column; align-items:center; justify-content:center; gap:6px; padding:6px; overflow:hidden; }
+  body.mate.solo:not(.setting) #mateBox { display:flex; }
+  .mt-n { font-size:72px; line-height:.95; font-weight:900; color:var(--gold); } .mt-l { font-size:17px; font-weight:700; color:var(--sub); }
+  .mt-dots { display:flex; gap:5px; flex-wrap:wrap; justify-content:center; } .mt-dots i { width:13px; height:13px; border-radius:50%; background:var(--gold); } .mt-dots i.u { background:#4a3f34; }
+  .mt-btns { display:flex; gap:8px; flex-wrap:wrap; justify-content:center; width:100%; } .mt-btns .btn { flex:1 1 130px; min-height:46px; font-size:16px; padding:0 8px; border-radius:13px; white-space:nowrap; }
+  body.slim #mateBox { gap:3px; padding:2px; } body.slim .mt-n { font-size:40px; } body.slim .mt-l { font-size:14px; } body.slim .mt-dots i { width:9px; height:9px; } body.slim .mt-btns { gap:4px; } body.slim .mt-btns .btn { min-height:42px; font-size:14px; flex:1 1 100%; }
+  body.mate .panel .undo, body.mate .panel .flag, body.mate .panel .newg, body.mate .panel .flagmenu { display:none; }
+  #matePop { position:fixed; z-index:19; display:flex; align-items:center; justify-content:center; background:rgba(0,0,0,.35); border-radius:10px; }
+  #matePop .card { width:min(360px,88%); background:rgba(26,21,17,.97); border:3px solid var(--gold); border-radius:22px; padding:14px 18px 18px; text-align:center; box-shadow:0 18px 50px rgba(0,0,0,.6); }
+  .mp-em { font-size:58px; line-height:1.15; } .mp-t { font-size:26px; font-weight:900; color:var(--gold); } .mp-w { font-size:17px; color:var(--txt); min-height:8px; margin:2px 0 6px; } #matePop .btn { width:100%; margin-top:8px; font-size:20px; min-height:54px; }
+  #mateSheet { position:fixed; inset:0; z-index:30; background:rgba(0,0,0,.6); display:flex; align-items:center; justify-content:center; }
+  #mateSheet .card { width:min(930px,96vw); max-height:94vh; overflow:auto; background:#201a16; border:2px solid var(--line); border-radius:22px; padding:14px 18px 18px; box-shadow:0 20px 60px rgba(0,0,0,.6); }
+  .mt-head { display:flex; align-items:center; gap:10px; margin-bottom:10px; } .mt-head h2 { margin:0; flex:1; font-size:22px; color:var(--gold); } .mt-head .btn { min-height:46px; font-size:17px; }
+  .mt-grid { display:grid; grid-template-columns:minmax(0,1.08fr) minmax(0,1fr); gap:18px; } #mateSheet .grp { margin:10px 0 6px; font-size:15px; color:var(--sub); font-weight:700; }
+  #mateBd { width:min(100%, 94vh - 190px); margin:0 auto; aspect-ratio:1; display:grid; grid-template-columns:repeat(8,1fr); grid-template-rows:repeat(8,1fr); border-radius:6px; overflow:hidden; }
+  #mateSheet.bon #mateBd { width:min(100%, 94vh - 230px); }
+  .msq { position:relative; min-width:0; min-height:0; padding:0; border:0; border-radius:0; background:#ebecd0; } .msq.d { background:#739552; } .msq img { position:absolute; inset:4%; width:92%; height:92%; pointer-events:none; } #mateSheet.bon .msq { cursor:pointer; }
+  .mt-shuf { width:100%; margin-top:10px; } #mateSheet.bon .mt-shuf, #mateSheet:not(.bon) .mt-pal { display:none; }
+  .mt-pal { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:6px; margin-top:8px; } .mt-pal button { height:48px; padding:2px; border:3px solid transparent; border-radius:10px; background:#8a9a78; font-size:24px; cursor:pointer; } .mt-pal button.on { border-color:var(--gold); background:#b6c79f; } .mt-pal img { width:min(38px,100%); height:38px; display:block; margin:auto; }
+  .mt-msg { color:#ff9f9f; font-size:17px; font-weight:800; text-align:center; margin-top:6px; } .mt-msg:empty { display:none; }
+  .mt-two { display:grid; grid-template-columns:1fr 1fr; gap:12px; } .mt-two .grp { text-align:center; height:20px; line-height:20px; overflow:hidden; } .mt-two .wheel { width:100%; max-width:220px; } .mt-play { width:100%; margin-top:14px; }
+  @media (orientation:portrait) { .mt-grid { grid-template-columns:minmax(0,1fr); gap:10px; } #mateSheet .card { width:min(620px,96vw); } #mateBd { width:min(100%, 94vh - 655px); min-width:min(100%,270px); } #mateSheet.bon #mateBd { width:min(100%, 94vh - 690px); min-width:min(100%,270px); } .mt-shuf { margin-top:8px; } }
+  .panel.looking .undo { display:none; }   /* đang xem lại: nhường chỗ cho chữ «Looking back…» + nút Now */
+  .mvbtn.on { border-color:var(--gold); background:rgba(255,207,106,.25); } .mvbtn.mini { min-width:58px; padding:0 10px; } .mvbtn.mini span { display:none; }
+  body.solo .mvbtn, body.solo .nowbtn, .panel.setup .mvbtn, .panel.setup .nowbtn, .panel.selecting .mvbtn { display:none !important; }
+  @media (max-width:600px), (max-height:600px) { .mvbtn { min-width:58px; padding:0 10px; } .mvbtn span { display:none; } }
+  @media (max-width:600px), (max-height:600px) {   /* điện thoại, 2 người: thêm nút 📜 thì 🏳 bị đẩy ra ngoài màn → bớt khoảng trống */
+    body:not(.solo) .panel .dice:empty, body:not(.solo) .panel .caps:empty { display:none; } body:not(.solo) .panel .row { gap:6px; } body:not(.solo) .panel .row > .btn { min-width:50px; padding:0 8px; } body:not(.solo) .panel .status { font-size:20px; }
+    body:not(.solo) .panel .who { font-size:16px; } body:not(.solo) .panel .who .pc { font-size:22px; } }
+  @media (max-height:600px) { #mateBox { gap:2px; padding:0; flex-flow:row wrap; align-content:center; } .mt-n { font-size:34px; } .mt-l { font-size:14px; } .mt-dots { display:none; } .mt-btns { gap:4px; } .mt-btns .btn { min-height:40px; font-size:14px; } }
+  #mvPop { position:fixed; z-index:23; display:flex; align-items:flex-end; justify-content:center; padding-bottom:8px; box-sizing:border-box; border-radius:10px; }
+  .mvp-list { width:min(460px,86%); height:50%; overflow:auto; -webkit-overflow-scrolling:touch; touch-action:pan-x pan-y; overscroll-behavior:contain; background:#262421; border:3px solid var(--gold); border-radius:16px; padding:6px 0; box-shadow:0 12px 50px #000; }
   /* bản 14 COACH: đầu vịt (hình D, 4 mặt trong 1 dải ảnh) + bong bóng + mức + nút */
   .cface { display:inline-block; background:url(assets/coach.webp) 0 0/400% 100% no-repeat; flex:none; }
   .cface.f2 { background-position-x:33.333%; } .cface.f3 { background-position-x:66.667%; } .cface.f4 { background-position-x:100%; }
@@ -362,6 +395,7 @@
   <div class="row"><div class="who"><span class="pc">♚</span> Black</div><div class="boards"><div class="blist"></div><button class="btn gold newb">+ New board</button><button class="btn nameb">✏️ Name board</button><button class="btn red delb">❌ Delete board</button><span class="delq"></span><button class="btn gold dyes">✓ Yes</button><button class="btn dno">✗ No</button></div><div class="status">Waiting…</div><div class="clk hidden"></div><div class="dice"></div><div class="caps"></div>
     <button class="btn endturn hidden">End turn ✓</button>
     <button class="btn newg gold hidden">New game</button>
+    <button class="btn gold nowbtn hidden">▶ Now</button><button class="btn mvbtn">📜<span> Moves</span></button>
     <button class="btn undo">↩ Undo</button>
     <button class="btn flag">🏳</button></div>
   <div class="row r2 tray"></div>
@@ -378,6 +412,9 @@
 <div id="coach"><span class="cface big f1"></span><div class="cside"><div class="cbub" aria-live="polite"></div><div class="clv hidden"></div>
   <div class="ctitle hidden"></div><div class="cask hidden"><button class="btn gold cretry">↩ Try again</button><button class="btn cgo">Keep going</button></div><div class="cbtns"><button class="btn chint">💡 Hint</button><button class="btn cles">📚 Lessons</button><button class="btn cquit hidden">✕ Back to game</button></div>
   <div class="cask lend hidden"><button class="btn gold lnext">Next lesson</button><button class="btn lmenu">📚 Lessons</button></div></div></div>
+<div id="mateBox"><div class="mt-n">3</div><div class="mt-l">steps left</div><div class="mt-dots"></div><div class="mt-btns"><button class="btn mt-again">↩ Try again</button><button class="btn mt-next">🎲 Another board</button></div></div>
+<div id="matePop" class="hidden"><div class="card"><div class="mp-em"></div><div class="mp-t"></div><div class="mp-w"></div><button class="btn gold mp-next"></button><button class="btn mp-again"></button></div></div>
+<div id="mvPop" class="hidden"><div class="mvp-list"></div></div>
 <div id="lesPop" class="hidden"><div class="card"><div class="les-head"><h2>📚 Lessons with Coach</h2><button class="btn les-close" aria-label="Close">✕</button></div><div class="les-rows"></div><button class="btn les-game">▶ Back to our game</button></div></div>
 <div id="cardPop" class="hidden"></div>
 <div id="xinfo" class="hidden"><div class="xi-card"><div class="xi-top"><span class="xi-ic"></span><span class="xi-nm"></span></div>
@@ -386,6 +423,7 @@
   <div class="row"><div class="who"><span class="pc">♔</span> White</div><div class="boards"><div class="blist"></div><button class="btn gold newb">+ New board</button><button class="btn nameb">✏️ Name board</button><button class="btn red delb">❌ Delete board</button><span class="delq"></span><button class="btn gold dyes">✓ Yes</button><button class="btn dno">✗ No</button></div><div class="status">Your turn</div><div class="clk hidden"></div><div class="dice"></div><div class="caps"></div>
     <button class="btn endturn hidden">End turn ✓</button>
     <button class="btn newg gold hidden">New game</button>
+    <button class="btn gold nowbtn hidden">▶ Now</button><button class="btn mvbtn">📜<span> Moves</span></button>
     <button class="btn undo">↩ Undo</button>
     <button class="btn flag">🏳</button></div>
   <div class="row r2 tray"></div>
@@ -400,7 +438,7 @@
 
 <button id="gear" title="Settings">⚙</button>
 <button id="homeBtn" class="hidden" title="Bon's Games" aria-label="Bon's Games">🏠</button>
-<div id="ver">v16</div>
+<div id="ver">v17</div>
 <div id="leavePop" class="hidden"></div>
 <div id="dragGhost" class="hidden"></div>
 <div id="pickPop" class="hidden"><div class="card">
@@ -417,8 +455,8 @@
 <div id="sheet" class="hidden"><div class="card">
   <h2>⚙ Settings</h2>
   <div class="note">Your choices are saved automatically.</div>
-  <div class="grp noCoach">🎮 Game mode</div>
-  <div class="opts seg noCoach" data-k="ability"><button class="opt" data-v="off">Normal — no abilities</button><button class="opt" data-v="on">Abilities — with cards</button></div>
+  <div class="grp">🎮 Game mode</div>
+  <div class="opts seg" data-k="ability"><button class="opt" data-v="off">Normal</button><button class="opt" data-v="on">Abilities — with cards</button><button class="opt" data-v="mate">♚ Checkmate</button></div>
   <div class="grp">🤖 Play vs computer</div>
   <div class="opts seg" data-k="npc"><button class="opt" data-v="off">🙂🙂 2 players</button><button class="opt" data-v="on">1 player</button><button class="opt" data-v="coach">Coach</button><button class="opt" data-v="watch">Watch — 2 friends play</button></div>
   <div id="npcBox" class="off">
@@ -455,6 +493,14 @@
   <div class="note" style="margin-top:14px;font-size:12px;opacity:.6">Levels above 2000 use Stockfish.js 19 (GPLv3) · github.com/nmrugg/stockfish.js</div>
 </div></div>
 
+<div id="mateSheet" class="hidden"><div class="card">
+  <div class="mt-head"><h2>♚ Checkmate</h2><button class="btn mt-quit hidden">↩ Back to our game</button><button class="btn mt-x" aria-label="Close">✕</button></div>
+  <div class="mt-grid"><div class="mt-left"><div id="mateBd"></div><button class="btn mt-shuf">🎲 Another board</button><div class="mt-pal"></div><div class="mt-msg" aria-live="polite"></div></div>
+  <div class="mt-right"><div class="seg mt-setup"><button class="opt" data-v="auto">🎲 Auto setup</button><button class="opt" data-v="bon">⭐ Bon setup</button></div>
+    <div class="mt-two"><div><div class="grp">👣 Steps</div><div id="stepWheel" class="wheel"><div class="ew-band"></div><div class="ew-list"></div></div></div><div><div class="grp">Level (Elo)</div><div id="mateElo" class="wheel"><div class="ew-band"></div><div class="ew-list"></div></div></div></div>
+    <div class="grp">Computer player</div><div class="seg npcf mt-fr"><button class="opt" data-v="froggy"><img alt=""><span>Froggy</span></button><button class="opt" data-v="chicken"><img alt=""><span>Chicken Banana</span></button><button class="opt" data-v="babyfrog"><img alt=""><span>Baby Froggy</span></button><button class="opt" data-v="pillow"><img alt=""><span>Pillow</span></button></div>
+    <button class="btn gold mt-play">▶ Play</button></div></div>
+</div></div>
 <div id="maker" class="hidden"><div class="card">
   <h2>⭐ Make a Bon piece</h2>
   <div class="note">↑ = toward the enemy. Tap a square: <b style="color:#7fe08a">green</b> = can MOVE there · <b style="color:#ff7b7b">red</b> = can ATTACK there. Tap a square next to the piece again → it keeps going (∞).</div>
@@ -489,6 +535,8 @@
 <script src="chess_sf.js"></script>
 <script src="chess_coach.js"></script>
 <script src="chess_lessons.js"></script>
+<script src="assets/mate_bank.js"></script>
+<script src="chess_mate.js"></script>
 <script src="assets/coach_sounds.js"></script>
 <script src="assets/knight_tex.js"></script>
 <script src="chess_knights.js"></script>
