@@ -69,7 +69,8 @@ window.StarWorld = (function () {
     // ================= KIỂU NỀN =================
     // 12-22 (Nam: màu nền "chói quá", muốn mờ như thành phố xa xa / cây xa nhạt lại). 3 kiểu, đổi bằng 1 chữ ở đây; ?bg=a|b|c|old trên link để xem thử.
     // a = sương êm (rừng + núi cũ, đẩy lùi) · b = thành phố xa · c = đồng trống, vài cụm cây xa · old = nền trước 12-22. Mã màu = màu thấy trên màn hình (G.scr).
-    const BG_DEFAULT = 'b', BG_KEY = (location.search.match(/[?&]bg=(old|[abc])(?=&|$)/) || [])[1] || BG_DEFAULT;
+    // 12-28: d = nắng sớm (hình đích Nam chọn «số 2»: sf_light_B.png) — trời xanh, tia nắng từ góc trái trên, nền xa mờ dần; đi kèm đèn nắng + mặt đường ấm (mọi chỗ hỏi SUNNY).
+    const BG_DEFAULT = 'd', BG_KEY = (location.search.match(/[?&]bg=(old|[a-d])(?=&|$)/) || [])[1] || BG_DEFAULT, SUNNY = BG_KEY === 'd';
     const BG_DIM = 1, bgDim = +(location.search.match(/[?&]dim=([01](?:\.\d+)?)(?=&|$)/) || [])[1] || BG_DIM; // độ sáng nền: 1 = như chọn màu, 0.68 = tối dịu
     const airs = [], air = function (hex, k) { const d = G.scr(hex).multiplyScalar((k || 1) * bgDim), a = { day: d, cur: d.clone() }; airs.push(a); return a.cur; };
     const veil = function (n, f, k, sat, blur, mist) { return { n: air(n), f: air(f), k: k, sat: sat, blur: blur, mist: mist }; };
@@ -94,11 +95,18 @@ window.StarWorld = (function () {
         grass: veil(0xa8c68e, 0xb1cbb8, [0.12, 0.88, 0.92, 0.92], 0.7, 0, 0),
         tree: veil(0x95ba9c, 0xa3c1b7, [0.52, 0.58, 0.74, 0.88], 0.65, 1.2, 0.12),
         cut: 0.58, farN: 1100, farCut: 0.6, farZ: -36,
-        rows: [{ z0: -17, z1: -22, step: 8, h0: 5.0, h1: 6.6 }, { z0: -24, z1: -30, step: 6.5, h0: 4.6, h1: 6.0 }] })
+        rows: [{ z0: -17, z1: -22, step: 8, h0: 5.0, h1: 6.6 }, { z0: -24, z1: -30, step: 6.5, h0: 4.6, h1: 6.0 }] }),
+      d: () => ({ top: 0x58adf0, hor: 0xb4def8, cloud: 0xdcebf8, cloudA: 0.88, rays: 0, mountH: 0.3, snow: 0, blob: 0.34, city: [[0x86bfe6, 0xb4dcf0], [0x9ccbec, 0xc0e2f3], [0xaed6f0, 0xc9e7f5]],
+        mount: veil(0xb4def8, 0xb4def8, [0.94, 0.94, 0.94, 0.94], 0.3, 0, 0),
+        land: veil(0x8ab765, 0x90c6b4, [0.5, 0.72, 0.82, 0.9], 0.9, 0, 0.22),
+        grass: veil(0x8cbc58, 0x90c8b0, [0.86, 0.92, 0.92, 0.92], 0.9, 0, 0),
+        tree: veil(0x5fa56a, 0x94c8bc, [0.2, 0.42, 0.62, 0.86], 1, 0.8, 0.16),
+        cut: 0.56, farN: 700, farCut: 0.62, farZ: -34,
+        rows: [{ z0: -20, z1: -28, step: 6, h0: 4.0, h1: 5.4 }] })
     })[BG_KEY]();
 
     // ================= TRỜI =================
-    const SUN_DIR = new THREE.Vector3(0.40, 0.17, -0.89).normalize();
+    const SUN_DIR = (SUNNY ? new THREE.Vector3(-0.42, 0.115, -0.89) : new THREE.Vector3(0.40, 0.17, -0.89)).normalize();
     // uLift: ở góc nhìn thẳng (Build/Draw) ống kính hẹp chỉ thấy sát đường chân trời (toàn màu nhạt) → nâng dải màu trời lên
     const skyU = { uLift: { value: 0 }, uTime: G.shared.uTime, uSun: { value: SUN_DIR } };
     const skyMat = new THREE.ShaderMaterial({ uniforms: skyU, side: THREE.BackSide, depthWrite: false, fog: false,
@@ -133,7 +141,7 @@ window.StarWorld = (function () {
     const clouds = [];
     (function () {
       const mat = new THREE.MeshBasicMaterial({ map: TEX.cloud, vertexColors: true, transparent: true, depthWrite: false, fog: false }); mat.name = 'cloud';
-      if (BG) { mat.opacity = BG.cloudA; mat.color = air(BG.cloud); mat.onBeforeCompile = function (sh) { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', 'vec4 cl = texture2D(map, vUv); diffuseColor *= vec4(mix(vec3(1.0), cl.rgb, 0.3), cl.a);').replace('#include <color_fragment>', 'diffuseColor.rgb *= mix(vec3(1.0), vColor, 0.12);'); }; } // mây chỉ sáng hơn trời một chút, không trắng loá
+      if (BG) { mat.opacity = BG.cloudA; mat.color = air(BG.cloud); mat.onBeforeCompile = function (sh) { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', 'vec4 cl = texture2D(map, vUv); diffuseColor *= vec4(mix(vec3(1.0), cl.rgb, 0.3), cl.a);').replace('#include <color_fragment>', 'diffuseColor.rgb *= mix(vec3(1.0), vColor, ' + (SUNNY ? '0.4' : '0.12') + ');'); }; } // mây chỉ sáng hơn trời một chút, không trắng loá
       for (let i = 0; i < 16; i++) {
         const w = 16 + rnd(i + 1) * 20, n = 6 + Math.floor(rnd(i + 2) * 4), quads = [];
         const add = function (x, y, r, shade, zz) { const g = new THREE.PlaneGeometry(r * 2.6, r * 2.1); g.translate(x, y, zz);
@@ -143,7 +151,7 @@ window.StarWorld = (function () {
         for (let k = 0; k < 3; k++) { const r = 4.2 + rnd(i * 19 + k) * 2.4; add((rnd(i * 23 + k) - 0.5) * w * 0.35, 5.0 + rnd(i * 29 + k) * 2.4, r, 1.5, 1); }
         const m = new THREE.Mesh(BGU.mergeBufferGeometries(quads), mat); quads.forEach(q => q.dispose());
         m.position.set(-90 + (i / 16) * 300 + rnd(i + 70) * 14, 20 + rnd(i + 80) * 15, -235 - rnd(i + 90) * 50);
-        m.userData.v = 0.4 + rnd(i + 95) * 0.6; m.frustumCulled = false; m.renderOrder = -4; scene.add(m); clouds.push(m);
+        m.userData.v = 0.4 + rnd(i + 95) * 0.6; if (SUNNY) m.scale.set(0.72, 0.6, 1); m.frustumCulled = false; m.renderOrder = -4; scene.add(m); clouds.push(m);
       }
     })();
 
@@ -279,7 +287,7 @@ window.StarWorld = (function () {
     })();
 
     // ================= CHẤT LIỆU CỦA MÀN CHƠI =================
-    const soilMat = new THREE.MeshStandardMaterial({ map: TEX.soil, bumpMap: TEX.soilBump, bumpScale: 0.09, roughness: 0.96, color: 0xffffff, vertexColors: true, envMapIntensity: 0.35 });
+    const soilMat = new THREE.MeshStandardMaterial({ map: TEX.soil, bumpMap: TEX.soilBump, bumpScale: 0.09, roughness: 0.96, color: SUNNY ? 0xe4d6cc : 0xffffff, vertexColors: true, envMapIntensity: 0.35 });
     const innerMat = new THREE.MeshStandardMaterial({ map: TEX.soil, color: 0x9a8a80, roughness: 1 });
     const groundMat = new THREE.MeshStandardMaterial({ map: TEX.ground, color: 0xeeeeb8, roughness: 0.9 });
     const sandMat = new THREE.MeshStandardMaterial({ map: TEX.sand, roughness: 1 });
@@ -300,7 +308,7 @@ window.StarWorld = (function () {
     // 12-22 (Nam: "cái nền cỏ làm chói quá, hay là bỏ luôn đi"): đo ra chói ở lá cỏ vàng chanh + đốm sáng-tối giữa các lá + hoa. Đổi bằng 1 chữ ở đây; ?grass=1|2|3|4|old trên link để xem thử.
     // 1 = cỏ ngắn màu ô-liu dịu · 2 = thảm rêu trơn, mép bo tròn · 3 = đường đất, không cỏ · 4 = đá lát · old = cỏ trước 12-22. Mặt trên luôn đúng y = 0 của khối (chỗ chân đứng), va chạm không đổi.
     const GRASS_DEFAULT = '3', GRASS_KEY = (location.search.match(/[?&]grass=(old|[1-4])(?=&|$)/) || [])[1] || GRASS_DEFAULT, GR = GRASS_KEY === 'old' ? 0 : +GRASS_KEY;
-    if (GR && BG) { BG.land.k[0] = 0.8; BG.land.k[1] = 0.84; BG.land.k[2] = 0.86; BG.land.sat = 0.5; BG.grass.k[0] = 0.86; BG.grass.k[1] = 0.95; } // cỏ đồng sát lưng làn chơi cũng phải dịu, không thì nó thành chỗ chói mới
+    if (GR && BG && !SUNNY) { BG.land.k[0] = 0.8; BG.land.k[1] = 0.84; BG.land.k[2] = 0.86; BG.land.sat = 0.5; BG.grass.k[0] = 0.86; BG.grass.k[1] = 0.95; } // cỏ đồng sát lưng làn chơi cũng phải dịu, không thì nó thành chỗ chói mới
     const capNoise = GR > 1 ? G.pixelTex(256, 256, function (u, v) { // nhiễu lặp được: đỏ = mảng lớn, lục = sợi / hạt mịn
       const t = (f, k, s) => { const n = (a, b) => fbm(a + s, b + s, k); return n(u * f, v * f) * (1 - u) * (1 - v) + n(u * f - f, v * f) * u * (1 - v) + n(u * f, v * f - f) * (1 - u) * v + n(u * f - f, v * f - f) * u * v; };
       return [clamp((t(5, 3, 40) - 0.2) * 1.6, 0, 1) * 255, clamp((t(46, 3, 90) - 0.2) * 1.6, 0, 1) * 255, 0]; }, { repeat: true, srgb: false }) : null;
@@ -311,7 +319,7 @@ window.StarWorld = (function () {
         sh.uniforms.uCN = { value: capNoise }; sh.uniforms.uC1 = { value: lin(c1) }; sh.uniforms.uC2 = { value: lin(c2) }; sh.uniforms.uCK = { value: new THREE.Vector3(big, grain, rim) };
         sh.vertexShader = 'varying vec3 vCW;\n' + sh.vertexShader.replace('#include <fog_vertex>', 'vCW = (modelMatrix * vec4(transformed, 1.0)).xyz;\n#include <fog_vertex>');
         sh.fragmentShader = 'varying vec3 vCW; uniform sampler2D uCN; uniform vec3 uC1, uC2, uCK;\n' + sh.fragmentShader.replace('#include <color_fragment>',
-          'vec2 cu = vec2(vCW.x, vCW.z - vCW.y); float cb = texture2D(uCN, cu * uCK.x).r, cg = texture2D(uCN, cu * 0.31).g; diffuseColor.rgb = mix(uC1, uC2, smoothstep(0.2, 0.8, cb)) * (1.0 + (cg - 0.5) * uCK.y) * vColor;')
+          'vec2 cu = vec2(vCW.x, vCW.z - vCW.y); float cb = texture2D(uCN, cu * uCK.x).r, cg = texture2D(uCN, cu * 0.31).g; diffuseColor.rgb = mix(uC1, uC2, smoothstep(0.2, 0.8, cb)) * (1.0 + (cg - 0.5) * uCK.y) * vColor;' + (SUNNY ? ' diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.44, 0.38, 0.10) * (0.7 + cg * 0.6), 0.6 * smoothstep(1.06, 1.3, vColor.r));' : ''))
           .replace('#include <output_fragment>', 'outgoingLight *= 1.0 + uCK.z * pow(1.0 - clamp(abs(dot(normalize(vViewPosition), normal)), 0.0, 1.0), 2.5);\n#include <output_fragment>');
       };
       m.customProgramCacheKey = function () { return 'cap'; }; m.name = 'groundTop'; return m;
@@ -332,12 +340,12 @@ window.StarWorld = (function () {
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
     }
     const calmGround = GR === 1 ? new THREE.MeshStandardMaterial({ color: 0x465c33, roughness: 1, envMapIntensity: 0.3 }) : null;
-    const capMat = GR === 2 ? capMatOf(0x4b6338, 0x5b7244, 0.045, 0.34, 0.25) : GR === 3 ? capMatOf(0x7a6248, 0x8b7353, 0.05, 0.36, 0.0) : GR === 4 ? capMatOf(0x72736a, 0x7f7d72, 0.07, 0.3, 0.0) : null;
+    const capMat = GR === 2 ? capMatOf(0x4b6338, 0x5b7244, 0.045, 0.34, 0.25) : GR === 3 ? (SUNNY ? capMatOf(0x9d6e4b, 0xb08158, 0.05, 0.3, 0.0) : capMatOf(0x7a6248, 0x8b7353, 0.05, 0.36, 0.0)) : GR === 4 ? capMatOf(0x72736a, 0x7f7d72, 0.07, 0.3, 0.0) : null;
     const jointMat = GR === 4 ? new THREE.MeshStandardMaterial({ color: 0x3a472d, roughness: 1, envMapIntensity: 0.3 }) : null;
     function blockTop(w, d, seed) { // trả về các hình phủ mặt khối (kiểu 2 / 3 / 4)
       const zf = d / 2, out = [];
       if (GR === 2) out.push(new THREE.Mesh(capGeo(0, w, -zf, zf, { r: 0.16, rs: 0.07, out: 0.12, outS: 0.07, t: 0.34, wav: 0.38, step: 0.22, lip: 1.5 }, seed, 1), capMat));
-      else if (GR === 3) out.push(new THREE.Mesh(capGeo(0, w, -zf, zf, { r: 0.09, rs: 0.05, out: 0.09, outS: 0.05, t: 0.24, wav: 0.3, step: 0.3, lip: 2.1 }, seed, 1), capMat));
+      else if (GR === 3) out.push(new THREE.Mesh(capGeo(0, w, -zf, zf, { r: 0.09, rs: 0.05, out: 0.09, outS: 0.05, t: 0.24, wav: 0.3, step: 0.3, lip: SUNNY ? 1.35 : 2.1 }, seed, 1), capMat));
       else {
         const gs = [], rows = d > 4 ? 2 : 1, G2 = 0.035; // đá lát: mỗi viên 1-3 ô, 1-2 hàng, khe rêu
         for (let r = 0; r < rows; r++) { const za = -zf + d * r / rows, zb = -zf + d * (r + 1) / rows;
@@ -652,6 +660,23 @@ window.StarWorld = (function () {
     const sun = new THREE.DirectionalLight(0xfff4e6, 0.55); sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048); sun.shadow.camera.left = -22; sun.shadow.camera.right = 22; sun.shadow.camera.top = 18; sun.shadow.camera.bottom = -10;
     sun.shadow.camera.near = 1; sun.shadow.camera.far = 90; sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.035; scene.add(sun); scene.add(sun.target);
+    // tia nắng (chỉ kiểu nền d): 1 tấm trong suốt cộng sáng, đứng SAU làn chơi + TRƯỚC đồi, đi theo máy quay; toả từ góc trái trên, không che nhân vật
+    let beams = null; // độ mạnh đèn giữ y kiểu cũ: dòng chỉnh đèn trong fightFrame chỉ chạy ở màn có vũ khí / boss, chỉnh ở đó thì lượm vũ khí là cả màn đổi sáng
+    if (SUNNY) {
+      sun.color.set(0xffdfae); hemi.color.set(0xd6e8ff);
+      beams = new THREE.Mesh(new THREE.PlaneGeometry(44, 26), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending, uniforms: { uTime: G.shared.uTime, uK: { value: 0 } },
+        vertexShader: 'varying vec2 vP; void main(){ vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+        fragmentShader: ['uniform float uTime, uK; varying vec2 vP;',
+          'float bar(float a, float c, float w){ return smoothstep(w, w * 0.25, abs(a - c)); }',
+          'void main(){',
+          '  vec2 p = vP - vec2(-14.2, 8.6); float r = length(p), a = atan(-p.y, p.x), s = sin(uTime * 0.25) * 0.012;', // a: 0 = ngang sang phải, 1.57 = thẳng xuống
+          '  float b = bar(a, 0.58 + s, 0.06) * 0.8 + bar(a, 0.82 - s, 0.07) + bar(a, 1.06 + s, 0.06) * 0.8;',
+          '  float glow = exp(-r * 0.6) * 0.2;',
+          '  float k = b * 0.12 * smoothstep(0.8, 2.4, r) * smoothstep(7.2, 3.0, r) + glow;',
+          '  gl_FragColor = vec4((vec3(1.0, 0.80, 0.36) * k + vec3(1.0, 0.72, 0.25) * exp(-r * 0.9) * 1.2) * uK, 1.0);',
+          '}'].join('\n') }));
+      beams.material.name = 'beams'; beams.renderOrder = 1; beams.frustumCulled = false; scene.add(beams);
+    }
     (function () { // bầu trời mờ dùng để phản chiếu lên kim loại, nước, lông thú
       const pm = new THREE.PMREMGenerator(renderer), es = new THREE.Scene();
       const m = new THREE.ShaderMaterial({ side: THREE.BackSide, vertexShader: 'varying vec3 vD; void main(){ vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
@@ -1772,7 +1797,7 @@ window.StarWorld = (function () {
       if (rainNear) for (const rm of [rainNear, rainFar]) { rm.uniforms.uA.value = stormK > 0.1 ? stormK : 0; rm.uniforms.uCam.value.set(lookX, lookY); rm.uniforms.uSlant.value = 0.18 + wd * 0.35; }
       duskK = F.dusk || 0; // Cú: chạng vạng tím ấm — chỉ ngả màu, vẫn sáng rõ (không tối đen)
       scene.fog.color.copy(fogDay).lerp(fogStorm, stormK * 0.8).lerp(fogDusk, duskK * 0.5);
-      for (const a of airs) a.cur.copy(a.day).lerp(fogStorm, stormK * 0.75).lerp(fogDusk, duskK * 0.45); // nền xa (trời, núi, cây, đồi) đổi theo bão / chạng vạng
+      for (const a of airs) a.cur.copy(a.day).lerp(fogStorm, stormK * (SUNNY ? 0.92 : 0.75)).lerp(fogDusk, duskK * 0.45); // nền xa (trời, núi, cây, đồi) đổi theo bão / chạng vạng
       hemi.intensity = 1.05 - 0.3 * stormK - 0.15 * duskK + flashK * 0.9; sun.intensity = 0.55 - 0.3 * stormK - 0.1 * duskK + flashK * 1.2;
       hemi.color.copy(hemiDay).lerp(hemiDusk, duskK * 0.6);
       if (play && stormK > 0.2 && Math.random() < dt * 30 * stormK) { const rx = lookX + (Math.random() - 0.5) * 22; burst(psNorm, rx, Y(st.groundBelow(rx * CELL, 0)) + 0.05, 3, '#c9dcff', 1.6, { size: 0.12, life: 0.3, grav: 14, up: 1.6, z: (Math.random() - 0.3) * 5, a: 0.7 }); }
@@ -1853,7 +1878,8 @@ window.StarWorld = (function () {
       sky.scale.setScalar(Math.max(1, dist / 340)); // nhìn xa: máy quay lùi xa hơn → vòm trời phải to theo, không thì bị cắt mất (trời đen)
       sky.position.copy(camera.position); rays.position.copy(camera.position).addScaledVector(SUN_DIR, 300);
       skyU.uLift.value = 0.05 * (1 - vk); waterU.uCam.value.copy(camera.position);
-      sun.position.set(lookX + 16, 30, 14); sun.target.position.set(lookX, 4, 0); sun.target.updateMatrixWorld();
+      if (beams) { beams.position.set(lookX + dxn * 3, lookY + dyn * 3, -ZF - 0.4); beams.material.uniforms.uK.value = vk * (1 - stormK) * (1 - duskK * 0.8); beams.visible = beams.material.uniforms.uK.value > 0.01; } // Build / Draw nhìn thẳng thì tắt cho dễ xếp
+      if (SUNNY) sun.position.set(lookX - 19 * (1 - stormK), 22 + 6 * stormK, 6); /* bão: đèn về ngay trên đầu → bóng boss nằm đúng chỗ nó sẽ lao xuống */ else sun.position.set(lookX + 16, 30, 14); sun.target.position.set(lookX, 4, 0); sun.target.updateMatrixWorld();
       psScale = G.innerH() / (2 * Math.tan(camera.fov * Math.PI / 360));
       psAdd.update(dt); psSpark.update(dt); psNorm.update(dt); psPuff.update(dt);
       renderer.info.reset(); G.render({ time: clock, exposure: EXPOSURE * (1 - 0.25 * stormK), tilt: 0, /* 12-22 Nam: lúc chơi mép trên bị mờ → bỏ nhoè mép trên / dưới */ storm: stormK, flash: flashK }); // bão: cả cảnh tối đi một phần tư
