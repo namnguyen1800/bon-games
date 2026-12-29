@@ -836,7 +836,7 @@
   let mateFen = '', mateTool = 'wq', mateBon = C.fromFEN(MT.EMPTY), mateWait = 0;
   try { if (set.mate.bon) mateBon = C.fromFEN(set.mate.bon); } catch (e) { /* bàn lưu hỏng → bàn trống */ }
   if (!(set.mate.steps >= 1 && set.mate.steps <= MT.MAX)) set.mate.steps = 3;
-  const mateNew = () => { mateFen = MT.pick(BANK, set.mate.steps, mateFen, rand); };
+  const mateNew = () => { mateFen = MT.pick(BANK, set.mate.steps, mateFen, rand, set.npcElo); };   // bản 18: Elo cao → thế khó
   function whenFree(f) { clearTimeout(mateWait); if (busy || (view && view.playing)) mateWait = setTimeout(() => whenFree(f), 80); else f(); }   // quân đang đi dở → chờ đi xong
   function mateStart(fen) {
     whenFree(() => {
@@ -1352,7 +1352,7 @@
   const eloW2 = makeWheel($('#eloWheel2'), ELOS, v => v, () => set.npcElo2, v => { set.npcElo2 = v; save(); sfx('select', 0.35); warmSF(); refresh(); });
   const coachW = makeWheel($('#coachWheel'), ELOS.filter(e => e <= 2000), v => v, () => set.coachElo, v => { set.coachElo = v; save(); sfx('select', 0.35); refresh(); });
   const stepW = makeWheel($('#stepWheel'), Array.from({ length: MT.MAX }, (_, i) => i + 1), v => v, () => set.mate.steps, v => { set.mate.steps = v; save(); sfx('select', 0.35); mateNew(); paintMateSheet(); });
-  const mateEloW = makeWheel($('#mateElo'), ELOS, v => v, () => set.npcElo, v => { set.npcElo = v; save(); sfx('select', 0.35); if (mate) { warmSF(); refresh(); } });
+  const mateEloW = makeWheel($('#mateElo'), ELOS, v => v, () => set.npcElo, v => { set.npcElo = v; save(); sfx('select', 0.35); mateNew(); paintMateSheet(); if (mate) { warmSF(); refresh(); } });
   // 13n (Nam 12-07: «add timer, roll như là elo: no timer, 1 mins, 5 min, 15 min, 20 min, 30 min, 1 hr, 2 hr, 5 hr, 10 hr, 1 day … 5 day»)
   const TIMES = [0, 60, 300, 900, 1200, 1800, 3600, 7200, 18000, 36000, 86400, 172800, 259200, 345600, 432000];   // giây; 0 = không giờ
   const timeLabel = v => !v ? 'No timer' : v < 3600 ? (v / 60) + ' min' : v < 86400 ? (v / 3600) + ' hr' : (v / 86400) + (v === 86400 ? ' day' : ' days');

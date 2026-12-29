@@ -8,9 +8,15 @@
   'use strict';
   const MAX = 10, TAIL = ' w - - 0 1', EMPTY = '4k3/8/8/8/8/8/8/4K3' + TAIL;
   const mirror = fen => fen.split(' ')[0].split('/').map(r => Array.from(r).reverse().join('')).join('/') + TAIL;   // lật trái-phải: thế trong kho không có nhập thành nên vẫn đúng
-  /* bốc 1 thế cần đúng n bước, khác thế vừa ra (kể cả bản lật của nó) */
-  function pick(bank, n, avoid, rng) {
-    const r = rng || Math.random, all = bank[n] || [], a = all.filter(f => f !== avoid && mirror(f) !== avoid), L = a.length ? a : all;
+  /* bản 18 (Nam 12-28 chọn «Độ khó theo Elo»: «kéo Elo cao thì máy bày thế khó hơn, Elo thấp thì thế dễ hơn»): kho mỗi mức xếp sẵn DỄ → KHÓ
+     (tools/pack_mate_bank.js). Elo 200 → khúc dễ nhất, 2600 trở lên → khúc khó nhất, ở giữa trượt đều; mỗi lần bốc trong 1/4 kho cho đỡ lặp. */
+  function span(len, elo) {
+    const w = Math.min(len, Math.max(12, Math.ceil(len / 4))), p = Math.max(0, Math.min(1, ((elo || 800) - 200) / 2400)), a = Math.round(p * (len - w));
+    return [a, a + w];
+  }
+  /* bốc 1 thế cần đúng n bước hợp Elo, khác thế vừa ra (kể cả bản lật của nó) */
+  function pick(bank, n, avoid, rng, elo) {
+    const r = rng || Math.random, B = bank[n] || [], sp = span(B.length, elo), all = B.slice(sp[0], sp[1]), a = all.filter(f => f !== avoid && mirror(f) !== avoid), L = a.length ? a : all;
     if (!L.length) return null;
     const f = L[Math.min(L.length - 1, Math.floor(r() * L.length))];
     return r() < 0.5 ? mirror(f) : f;
@@ -59,5 +65,5 @@
     if (!result && mine && L <= 0) result = { winner: 'b', reason: 'steps' };
     return { left: L, result };
   }
-  return { MAX, EMPTY, mirror, pick, fenOf, put, problem, judge };
+  return { MAX, EMPTY, mirror, span, pick, fenOf, put, problem, judge };
 }));
