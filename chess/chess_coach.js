@@ -94,6 +94,13 @@
     wrong: ['Careful! Want another look?', 'Wait! Look one more time.'], error: ['Psst! There was a checkmate!'], errorwrong: ['Oops! That was MY mistake.', 'Uh-oh, I missed that one!']
   };
   const REST = { start: 'Hi! Let’s play and learn!', win: 'You won! I’m so proud!', lose: 'Good game! You’re getting better!', draw: 'A draw! Well played!', nograde: 'I can’t grade right now.', retry: 'Good idea! Try again.', go: 'Okay! Let’s keep going.', think: 'Hmm, let me think. Try again!', almost: 'Almost! Let’s try again.', back: 'Back to our game!', pick: 'Pick a lesson!' };
+  /* bản 19 CHECKMATE với Coach (Bon 12-29: «Has "wrong, or correct", that's wrong, u correct, u got that right») */
+  const MARKS = { mright: { label: '✓ Correct', face: 2, color: '#1f9d6b' }, mwrong: { label: '✗ Wrong', face: 3, color: '#c0432f' } };
+  const MATE_SAY = {
+    start: ['Find the checkmate!'], right: ['You’re correct!', 'You got that right!', 'Correct! Keep going!'], wrong: ['That’s wrong! Look one more time.', 'Not that one! You can find it.'],
+    win: ['Correct! That’s checkmate!', 'You got that right! Checkmate!'], lose: ['That’s wrong! Let’s try again.'], out: ['No steps left! Let’s try again.'], unsure: ['Okay! Keep looking.']
+  };
+  const mateSay = (k, i) => MATE_SAY[k][(i | 0) % MATE_SAY[k].length];
   function say(level, i, info) {
     if ((level === 'wrong' || level === 'bad') && info && info.loses) return 'Careful! Your ' + NAME[info.loses] + ' is in danger!';
     const L = SAY[level]; return L[((i | 0) % L.length + L.length) % L.length];
@@ -109,9 +116,9 @@
   // mọi câu Coach có thể nói → tools/build_coach_voice.py thu tiếng (giọng 2, Nam chọn 12-23); test_coach.js đòi câu nào cũng có tiếng
   function lines() {
     const N = ['pawn', 'knight', 'bishop', 'rook', 'queen', 'king'];
-    return Array.from(new Set([].concat(...Object.values(SAY), Object.values(REST), Object.values(PHASE_SAY), N.map(n => 'Look at your ' + n + '!'),
+    return Array.from(new Set([].concat(...Object.values(SAY), Object.values(REST), ...Object.values(MATE_SAY), Object.values(PHASE_SAY), N.map(n => 'Look at your ' + n + '!'),
       N.slice(0, 5).map(n => 'Your ' + n + ' is in danger!'), N.slice(1, 5).map(n => 'Careful! Your ' + n + ' is in danger!'),
       ['Look for a checkmate!', 'Your pawn is almost there!', 'Can you hide your king?', 'Your king needs help!', 'You can take something!', 'Try this one!'])));
   }
-  return { lines, LEVELS, REST, SAY, PHASE_SAY, grade, win, byLoss, phase, threats, hint, say, losesWhat, uci };
+  return { lines, LEVELS, MARKS, MATE_SAY, mateSay, REST, SAY, PHASE_SAY, grade, win, byLoss, phase, threats, hint, say, losesWhat, uci };
 }));

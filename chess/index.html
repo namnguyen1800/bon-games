@@ -126,6 +126,19 @@
   .mt-btns { display:flex; gap:8px; flex-wrap:wrap; justify-content:center; width:100%; } .mt-btns .btn { flex:1 1 130px; min-height:46px; font-size:16px; padding:0 8px; border-radius:13px; white-space:nowrap; }
   body.slim #mateBox { gap:3px; padding:2px; } body.slim .mt-n { font-size:40px; } body.slim .mt-l { font-size:14px; } body.slim .mt-dots i { width:9px; height:9px; } body.slim .mt-btns { gap:4px; } body.slim .mt-btns .btn { min-height:42px; font-size:14px; flex:1 1 100%; }
   body.mate .panel .undo, body.mate .panel .flag, body.mate .panel .newg, body.mate .panel .flagmenu { display:none; }
+  body.mate .newask, body.lesson .newask, .panel.setup .newask, .panel.selecting .newask, .panel.selecting .newg { display:none; }
+  /* bản 19 (Nam 12-29): Checkmate của Coach nằm trong ô con vịt · Bon setup: 💾 Save, Clear all, Level 1, 2, 3 */
+  body.mate.coach.solo:not(.setting) #mateBox { display:none; }
+  body.mate #coach .ctitle { display:block; font-size:24px; } body.mate #coach.small .ctitle { font-size:17px; }
+  body.mate #coach .cside { gap:6px; } body.mate #coach .cbub { min-height:52px; padding:6px 14px; font-size:20px; } body.mate #coach.small .cbub { min-height:40px; font-size:15px; } body.mate #coach .cbtns { gap:6px; } body.mate #coach .cbtns .btn { min-height:46px; }
+  @media (max-width:600px), (max-height:600px) { #coach .cbtns .btn span { display:none; } #coach.small .cbtns .btn { min-width:44px; } body.mate #coach.small.asking .ctitle { display:none; } }
+  @media (max-height:600px) { #coach.small { gap:10px; } #coach.small .big { width:62px; height:62px; } #coach.small .cbtns { flex-wrap:nowrap; gap:4px; } #coach.small .cbtns .btn { min-width:40px; padding:0 6px !important; } #coach.small.asking .clv { display:none; } }
+  #mateSheet:not(.bon) .mt-frl, #mateSheet:not(.bon) .mt-fr, #mateSheet:not(.bon) .mt-clr, #mateSheet:not(.bon) .mt-lv, #mateSheet.bon #stepWheel .ew-item:nth-child(n+4) { display:none; }
+  .mt-pal button small { display:block; font-size:12px; font-weight:800; line-height:1; color:#1d1610; } .mt-pal button[data-t=save] { line-height:1; font-size:20px; background:#ffcf6a; } .mt-msg.good { color:#8fe39a; }
+  .mt-clr { display:flex; gap:10px; margin-top:10px; } .mt-clr .btn { flex:1 1 0; min-height:48px; font-size:18px; padding:0 8px; white-space:nowrap; }
+  .mt-lv { display:flex; gap:8px; align-items:center; margin-top:10px; } .lv-list { position:relative; flex:1 1 0; min-width:0; display:flex; gap:8px; overflow-x:auto; -webkit-overflow-scrolling:touch; touch-action:pan-x; scrollbar-width:none; } .lv-list::-webkit-scrollbar { display:none; }
+  .mt-lv .btn { flex:none; min-height:46px; font-size:17px; padding:0 12px; white-space:nowrap; } .mt-lv .btn.on { border-color:var(--gold); background:rgba(255,207,106,.22); } .lv-del:disabled { opacity:.4; }
+  .lv-q { flex:1; font-size:20px; font-weight:800; color:var(--gold); } .mt-lv:not(.asking) .lv-q, .mt-lv:not(.asking) .lv-yes, .mt-lv:not(.asking) .lv-no, .mt-lv.asking .lv-list, .mt-lv.asking .lv-del { display:none; }
   #matePop { position:fixed; z-index:19; display:flex; align-items:center; justify-content:center; background:rgba(0,0,0,.35); border-radius:10px; }
   #matePop .card { width:min(360px,88%); background:rgba(26,21,17,.97); border:3px solid var(--gold); border-radius:22px; padding:14px 18px 18px; text-align:center; box-shadow:0 18px 50px rgba(0,0,0,.6); }
   .mp-em { font-size:58px; line-height:1.15; } .mp-t { font-size:26px; font-weight:900; color:var(--gold); } .mp-w { font-size:17px; color:var(--txt); min-height:8px; margin:2px 0 6px; } #matePop .btn { width:100%; margin-top:8px; font-size:20px; min-height:54px; }
@@ -138,9 +151,10 @@
   .msq { position:relative; min-width:0; min-height:0; padding:0; border:0; border-radius:0; background:#ebecd0; } .msq.d { background:#739552; } .msq img { position:absolute; inset:4%; width:92%; height:92%; pointer-events:none; } #mateSheet.bon .msq { cursor:pointer; }
   .mt-shuf { width:100%; margin-top:10px; } #mateSheet.bon .mt-shuf, #mateSheet:not(.bon) .mt-pal { display:none; }
   .mt-pal { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:6px; margin-top:8px; } .mt-pal button { height:48px; padding:2px; border:3px solid transparent; border-radius:10px; background:#8a9a78; font-size:24px; cursor:pointer; } .mt-pal button.on { border-color:var(--gold); background:#b6c79f; } .mt-pal img { width:min(38px,100%); height:38px; display:block; margin:auto; }
-  .mt-msg { color:#ff9f9f; font-size:17px; font-weight:800; text-align:center; margin-top:6px; } .mt-msg:empty { display:none; }
+  .mt-bdw { position:relative; } .mt-msg { position:absolute; left:50%; bottom:10px; transform:translateX(-50%); width:max-content; max-width:92%; box-sizing:border-box; padding:8px 16px; border-radius:14px; background:rgba(26,21,17,.94); pointer-events:none; color:#ff9f9f; font-size:18px; font-weight:800; text-align:center; }   /* bản 19: nằm đè lên bàn nhỏ → hiện ra không đẩy cả bảng xuống */ .mt-msg:empty { display:none; }
   .mt-two { display:grid; grid-template-columns:1fr 1fr; gap:12px; } .mt-two .grp { text-align:center; height:20px; line-height:20px; overflow:hidden; } .mt-two .wheel { width:100%; max-width:220px; } .mt-play { width:100%; margin-top:14px; }
-  @media (orientation:portrait) { .mt-grid { grid-template-columns:minmax(0,1fr); gap:10px; } #mateSheet .card { width:min(620px,96vw); } #mateBd { width:min(100%, 94vh - 655px); min-width:min(100%,270px); } #mateSheet.bon #mateBd { width:min(100%, 94vh - 690px); min-width:min(100%,270px); } .mt-shuf { margin-top:8px; } }
+  @media (orientation:portrait) { .mt-grid { grid-template-columns:minmax(0,1fr); gap:10px; } #mateSheet .card { width:min(620px,96vw); } #mateBd { width:min(100%, 94vh - 655px); min-width:min(100%,270px); } #mateSheet.bon #mateBd { width:min(100%, 94vh - 690px); min-width:min(100%,270px); } .mt-shuf { margin-top:8px; }
+    #mateSheet.bon .card { padding:10px 18px 12px; } #mateSheet.bon .mt-head { margin-bottom:5px; } #mateSheet.bon .mt-grid { gap:4px; } #mateSheet.bon .grp { margin:5px 0 4px; } #mateSheet.bon .mt-play { margin-top:8px; } #mateSheet.bon .mt-clr, #mateSheet.bon .mt-lv { margin-top:7px; } }
   .panel.looking .undo { display:none; }   /* đang xem lại: nhường chỗ cho chữ «Looking back…» + nút Now */
   .mvbtn.on { border-color:var(--gold); background:rgba(255,207,106,.25); } .mvbtn.mini { min-width:58px; padding:0 10px; } .mvbtn.mini span { display:none; }
   body.solo .mvbtn, body.solo .nowbtn, .panel.setup .mvbtn, .panel.setup .nowbtn, .panel.selecting .mvbtn { display:none !important; }
@@ -163,7 +177,7 @@
   .cbub::before { content:""; position:absolute; left:-15px; top:22px; border:9px solid transparent; border-left:0; border-right:16px solid #fffdf5; }
   .clv { color:#fff; font-size:23px; font-weight:800; border-radius:11px; padding:3px 15px; }
   .cask { display:flex; gap:9px; width:100%; } .cask .btn { flex:1 1 0; } #coach .btn { min-height:48px; font-size:18px; padding:0 9px; border-radius:13px; white-space:nowrap; }
-  .chint { padding:0 16px !important; } .chint.dim { opacity:.4; }
+  .chint { padding:0 16px !important; } .chint.dim, .cmate.dim { opacity:.4; }
   #coach.small { gap:14px; } #coach.small .cside { gap:5px; } #coach.small .cbub { font-size:15px; min-height:44px; padding:5px 10px; border-radius:13px; } #coach.small .cbub::before { top:12px; border-width:7px 12px 7px 0; left:-11px; }
   #coach.small .clv { font-size:15px; padding:2px 9px; } #coach.small .btn { min-height:44px; font-size:14px; padding:0 9px; } #coach.small .cask { gap:6px; position:absolute; left:4px; right:4px; bottom:4px; width:auto; }
   #coach.small.asking { align-items:flex-start; } #coach.small.asking .big { width:min(var(--cf), 76px); height:min(var(--cf), 76px); }
@@ -190,6 +204,7 @@
   body.solo.side .caps, body.solo.slim .caps { flex:1 1 0; order:2; min-width:0; }
   body.solo.side .dice, body.solo.slim .dice { order:2; min-width:0; }
   body.solo.side .row .btn, body.solo.slim .row .btn { order:3; min-height:46px; font-size:18px; padding:0 12px; }
+  @media (min-width:601px) { body.solo.side .row > .btn { font-size:16px; padding:0 8px; min-width:44px; } body.solo.side .row { gap:6px; } }   /* bản 19: New game + Undo + 🏳 chung 1 hàng trên iPad ngang */
   body.solo.side .dice:empty, body.solo.slim .dice:empty { display:none; }
   body.solo .status { line-height:1.3; height:1.3em; }
   body.solo .caps { height:36px; line-height:36px; min-height:0; }   /* quân đầu tiên bị ăn: hàng này cao 30 → 35 px → cột phải nhảy (đo WebKit 12-21) */   /* «⚔️» lúc đánh nhau cao hơn chữ 4 px → cả cột phải nhảy lên xuống mỗi nước (đo WebKit 12-20) */
@@ -405,12 +420,13 @@
   <div class="row flagmenu hidden"><button class="btn red resign">Resign</button><button class="btn offer">Offer draw</button><button class="btn close">✕</button></div>
   <div class="row selrow hidden"><span class="who">🎲 Tap pieces for the dice card</span><button class="btn gold seldone">Done</button></div>
   <div class="row setuprow hidden"><span class="sethint">Tap a square to add · drag to move</span><button class="btn make">⭐ Make</button><button class="btn erase">🧽 Erase</button><button class="btn gold done">✓ Done</button></div>
+  <div class="row newask hidden"><span class="who">New game?</span><button class="btn gold yes">✓ Yes</button><button class="btn no">✗ No</button></div>
   <div class="row drawask hidden"><span class="who">Draw?</span><button class="btn gold yes">✓ Yes</button><button class="btn no">✗ No</button></div>
 </div></div>
 <div id="boardWrap"><div id="board3d"></div></div>
 <div id="moves"><div id="mvList"></div><div id="mvBar"><button class="btn gold" id="mvLive">▶ Back to game</button><button class="btn" id="mvPause">⏸ Pause</button></div></div>
 <div id="coach"><span class="cface big f1"></span><div class="cside"><div class="cbub" aria-live="polite"></div><div class="clv hidden"></div>
-  <div class="ctitle hidden"></div><div class="cask hidden"><button class="btn gold cretry">↩ Try again</button><button class="btn cgo">Keep going</button></div><div class="cbtns"><button class="btn chint">💡 Hint</button><button class="btn cles">📚 Lessons</button><button class="btn cquit hidden">✕ Back to game</button></div>
+  <div class="ctitle hidden"></div><div class="cask hidden"><button class="btn gold cretry">↩ Try again</button><button class="btn cgo">Keep going</button></div><div class="cbtns"><button class="btn chint">💡 Hint</button><button class="btn cles">📚<span> Lessons</span></button><button class="btn cmate" aria-label="Checkmate">♚<span> Checkmate</span></button><button class="btn cnew hidden" aria-label="New board">🎲<span> New board</span></button><button class="btn cback hidden" aria-label="Back to our game">✕<span> Back to our game</span></button><button class="btn cquit hidden">✕ Back to game</button></div>
   <div class="cask lend hidden"><button class="btn gold lnext">Next lesson</button><button class="btn lmenu">📚 Lessons</button></div></div></div>
 <div id="mateBox"><div class="mt-n">3</div><div class="mt-l">steps left</div><div class="mt-dots"></div><div class="mt-btns"><button class="btn mt-again">↩ Try again</button><button class="btn mt-next">🎲 Another board</button></div></div>
 <div id="matePop" class="hidden"><div class="card"><div class="mp-em"></div><div class="mp-t"></div><div class="mp-w"></div><button class="btn gold mp-next"></button><button class="btn mp-again"></button></div></div>
@@ -433,12 +449,13 @@
   <div class="row flagmenu hidden"><button class="btn red resign">Resign</button><button class="btn offer">Offer draw</button><button class="btn close">✕</button></div>
   <div class="row selrow hidden"><span class="who">🎲 Tap pieces for the dice card</span><button class="btn gold seldone">Done</button></div>
   <div class="row setuprow hidden"><span class="sethint">Tap a square to add · drag to move</span><button class="btn make">⭐ Make</button><button class="btn erase">🧽 Erase</button><button class="btn gold done">✓ Done</button></div>
+  <div class="row newask hidden"><span class="who">New game?</span><button class="btn gold yes">✓ Yes</button><button class="btn no">✗ No</button></div>
   <div class="row drawask hidden"><span class="who">Draw?</span><button class="btn gold yes">✓ Yes</button><button class="btn no">✗ No</button></div>
 </div></div>
 
 <button id="gear" title="Settings">⚙</button>
 <button id="homeBtn" class="hidden" title="Bon's Games" aria-label="Bon's Games">🏠</button>
-<div id="ver">v18</div>
+<div id="ver">v19</div>
 <div id="leavePop" class="hidden"></div>
 <div id="dragGhost" class="hidden"></div>
 <div id="pickPop" class="hidden"><div class="card">
@@ -495,11 +512,13 @@
 
 <div id="mateSheet" class="hidden"><div class="card">
   <div class="mt-head"><h2>♚ Checkmate</h2><button class="btn mt-quit hidden">↩ Back to our game</button><button class="btn mt-x" aria-label="Close">✕</button></div>
-  <div class="mt-grid"><div class="mt-left"><div id="mateBd"></div><button class="btn mt-shuf">🎲 Another board</button><div class="mt-pal"></div><div class="mt-msg" aria-live="polite"></div></div>
-  <div class="mt-right"><div class="seg mt-setup"><button class="opt" data-v="auto">🎲 Auto setup</button><button class="opt" data-v="bon">⭐ Bon setup</button></div>
+  <div class="mt-grid"><div class="mt-left"><div class="mt-bdw"><div id="mateBd"></div><div class="mt-msg" aria-live="polite"></div></div><button class="btn mt-shuf">🎲 Another board</button><div class="mt-pal"></div></div>
+  <div class="mt-right">
     <div class="mt-two"><div><div class="grp">👣 Steps</div><div id="stepWheel" class="wheel"><div class="ew-band"></div><div class="ew-list"></div></div></div><div><div class="grp">Level (Elo)</div><div id="mateElo" class="wheel"><div class="ew-band"></div><div class="ew-list"></div></div></div></div>
-    <div class="grp">Computer player</div><div class="seg npcf mt-fr"><button class="opt" data-v="froggy"><img alt=""><span>Froggy</span></button><button class="opt" data-v="chicken"><img alt=""><span>Chicken Banana</span></button><button class="opt" data-v="babyfrog"><img alt=""><span>Baby Froggy</span></button><button class="opt" data-v="pillow"><img alt=""><span>Pillow</span></button></div>
-    <button class="btn gold mt-play">▶ Play</button></div></div>
+    <div class="grp mt-frl">Computer player</div><div class="seg npcf mt-fr"><button class="opt" data-v="froggy"><img alt=""><span>Froggy</span></button><button class="opt" data-v="chicken"><img alt=""><span>Chicken Banana</span></button><button class="opt" data-v="babyfrog"><img alt=""><span>Baby Froggy</span></button><button class="opt" data-v="pillow"><img alt=""><span>Pillow</span></button></div>
+    <button class="btn gold mt-play">▶ Play</button>
+    <div class="mt-clr"><button class="btn mt-clear">🗑️ Clear all</button><button class="btn mt-back hidden">↩ Put it back</button></div>
+    <div class="mt-lv hidden"><div class="lv-list"></div><button class="btn red lv-del">❌ Delete level</button><span class="lv-q"></span><button class="btn gold lv-yes">✓ Yes</button><button class="btn lv-no">✗ No</button></div></div></div>
 </div></div>
 <div id="maker" class="hidden"><div class="card">
   <h2>⭐ Make a Bon piece</h2>

@@ -109,12 +109,12 @@
   function run(job, S, o) {
     return start().then(e => new Promise((res, rej) => {
       if (job.dead) { rej(new Error('cancelled')); return; }
-      const an = !!o.analyse, lv = an ? { limit: false, nodes: 300000, ms: 1500 } : levelFor(o.elo), pv = an ? 3 : o.vary && !lv.limit ? 4 : 1, t0 = Date.now(), set = (k, v) => e.io.send(`setoption name ${k} value ${v}`);
+      const an = !!o.analyse, lv = an ? { limit: false, nodes: 300000, ms: 1500 } : levelFor(o.elo), pv = an ? o.pv || 3 : o.vary && !lv.limit ? 4 : 1, t0 = Date.now(), set = (k, v) => e.io.send(`setoption name ${k} value ${v}`);
       if (e.limit !== lv.limit) { set('UCI_LimitStrength', lv.limit); e.limit = lv.limit; }
       if (lv.limit && e.elo !== lv.elo) { set('UCI_Elo', lv.elo); e.elo = lv.elo; }
       if (e.pv !== pv) { set('MultiPV', pv); e.pv = pv; }
       const lines = {}, early = [];
-      let best = '', depth = 0, nodes = 0;
+      let best = '', depth = 0, nodes = 0, cut = false;
       const to = setTimeout(() => e.fail(new Error('stockfish: move timeout')), (o.ms || lv.ms) + T.extra);   // đơ → bỏ máy này, lần sau mở máy mới
       e.waits.push({
         see(l) {
@@ -124,6 +124,7 @@
             const id = +((/ multipv (\d+)/.exec(l) || [0, 1])[1]);
             if (id === 1 && depth >= 2 && depth <= 5 && !early.includes(mv[1])) early.push(mv[1]);   // nước mà tìm NÔNG đã thấy (Coach: nước hay mà không nằm đây = khó thấy)
             lines[id] = { m: mv[1], v: sc[1] === 'cp' ? +sc[2] : (+sc[2] > 0 ? 30000 - +sc[2] : -30000 - +sc[2]) };
+            if (o.mateIn && id === 1 && !cut && Math.abs(lines[1].v) >= 30000 - o.mateIn) { cut = true; e.io.send('stop'); }   // bản 19 (Checkmate): đã chứng minh xong, khỏi tìm tiếp
           }
           if (l.indexOf('bestmove') !== 0) return false;
           best = l.split(' ')[1]; return true;
@@ -154,11 +155,12 @@
     const job = { dead: false, stop: null };
     cur = job;
     const p = chain.then(() => { if (job.dead) throw new Error('cancelled'); return run(job, S, o || {}); });
-    chain = p.catch(() => {});
+    chain = p.catch(() => {}).then(() => { if (cur === job) cur = null; });   // xong rồi thì thôi: gọi cancel sau đó không gửi «stop» lạc cắt ngang việc khác
     return p;
   }
   /* analyse(S, { prev }) → Promise({ lines: [{ m, v }] tốt → tệ (tối đa 3), early, depth, ms }) — bản 14, cho Coach chấm nước. Đánh hết sức, không theo Elo.
      Xếp hàng sau việc đang chạy; think() mới KHÔNG huỷ nó. dead() trả true = khỏi làm nữa (ván đã đổi). */
+  /* bản 19: o.mateIn = k, o.pv, o.nodes, o.ms — Checkmate của Coach hỏi «có chiếu hết trong k nước không» */
   function analyse(S, o) {
     o = Object.assign({ analyse: true }, o);
     const job = { dead: false, stop: null };

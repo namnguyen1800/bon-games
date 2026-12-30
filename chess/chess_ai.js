@@ -98,6 +98,7 @@
       if (t === CUST) { e.dx[s] = addDef(p.def); e.ncust++; }
       if (t === KING) e.kings[c].push(s);
     }
+    e.had = e.kings.map(k => k.length > 0);   // bản 19: Bon xếp bàn không có Vua Trắng → bên đó chưa từng có Vua, không phải «mất Vua cuối»
     prepTables(e);
     prepZobrist(e);
     e.h1 = 0; e.h2 = 0;
@@ -368,11 +369,12 @@
   }
   // nước vừa đi có để Vua (đúng 1 con) của bên vừa đi bị khống chế không
   const leftInCheck = e => inCheck(e, e.side ^ 1);
+  const lostKing = e => e.kings[e.side].length === 0 && e.had[e.side];
 
   /* ---------- perft (cho bộ thử so với chess_core) ---------- */
   function perft(e, depth, buf, base) {
     buf = buf || new Int32Array(64 * 512); base = base || 0;
-    if (e.kings[e.side].length === 0) return 0;               // mất Vua cuối = hết ván
+    if (lostKing(e)) return 0;               // mất Vua cuối = hết ván
     const n = gen(e, buf, base, false);
     let cnt = 0;
     for (let i = base; i < n; i++) {
@@ -469,7 +471,7 @@
     const e = this.e;
     this.nodes++;
     if (this.timeUp()) return 0;
-    if (e.kings[e.side].length === 0) return -MATE + ply;
+    if (lostKing(e)) return -MATE + ply;
     const stand = evaluate(e);
     if (stand >= beta) return stand;
     if (stand > alpha) alpha = stand;
@@ -495,7 +497,7 @@
   };
   Searcher.prototype.search = function (depth, alpha, beta, ply, base, allowNull) {
     const e = this.e;
-    if (e.kings[e.side].length === 0) return -MATE + ply;
+    if (lostKing(e)) return -MATE + ply;
     const chk = inCheck(e, e.side);
     if (chk) depth++;
     if (depth <= 0) return this.qs(alpha, beta, ply, base);
@@ -573,7 +575,7 @@
   function rootMoves(e) {
     const buf = new Int32Array(512);
     const n = gen(e, buf, 0, false), out = [];
-    if (e.kings[e.side].length === 0) return out;
+    if (lostKing(e)) return out;
     for (let i = 0; i < n; i++) { make(e, buf[i]); if (!leftInCheck(e)) out.push(buf[i]); unmake(e, buf[i]); }
     return out;
   }
