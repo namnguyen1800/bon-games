@@ -7,7 +7,7 @@ const T=THREE, TAU=Math.PI*2, $=s=>document.querySelector(s), rnd=(a,b)=>a+Math.
 const lerp=(a,b,t)=>a+(b-a)*t, clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), ease=t=>t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2, wrap=a=>{a%=TAU;return a>Math.PI?a-TAU:a<-Math.PI?a+TAU:a};
 const V=(x,y,z)=>new T.Vector3(x,y,z), hud=$('#hud');
 // ---------- luật Nam chọn 12-30 ----------
-const HITS=2, GOAL=12, LIVE=6, KINDS=['pajama','beach','plush'], GUNS=['water','bubble'], ENDS=['dizzy','balloon'], QS=new URLSearchParams(location.search), EYE=+QS.get('h')||1.2;
+const HITS=2, GOAL=12, LIVE=3, KINDS=['pajama','beach','plush'], GUNS=['water','bubble'], ENDS=['dizzy','balloon'], QS=new URLSearchParams(location.search), EYE=+QS.get('h')||1.2;
 const PLACE={ inside:{near:1.8,far:2.7,speed:.17,see:6,lose:8}, outside:{near:2.8,far:5,speed:.3,see:8,lose:12} };
 const ZH={pajama:1.3,beach:1.46,plush:1.24}, SND={pajama:['froggy','babyfrog'],beach:['chicken','pillow'],plush:['babyfrog','chicken']};
 
@@ -48,7 +48,7 @@ const v4=new T.Vector4(); function hidden(W){ let s=0,n=0; for(let j=0;j<KF.leng
 function onScreen(W,m=.92){ v4.set(W.x,W.y,W.z,1).applyMatrix4(cam.matrixWorldInverse).applyMatrix4(cam.projectionMatrix); return v4.w>.1&&Math.abs(v4.x/v4.w)<m&&Math.abs(v4.y/v4.w)<m }
 const EY={on:false,err:'',load:0,kind:'',long:336,short:252,busy:false,at:0,ms:0,n:0,conf:0,scale:0,id:0,bad:0,show:false}, SPOTS=[], CELLS=new Map(); let W=null; const pend=new Map();
 const ec=document.createElement('canvas'), ex=ec.getContext('2d',{willReadFrequently:true});
-function eyeInit(force){ try{ W=new Worker(new URL(B+'eye/worker.js?v=12302202',location.href),{type:'module'}) }catch(e){ EY.err='no worker'; return } W.onerror=e=>{EY.err=e.message||'worker'}; W.onmessage=({data:m})=>{
+function eyeInit(force){ try{ W=new Worker(new URL(B+'eye/worker.js?v=12302240',location.href),{type:'module'}) }catch(e){ EY.err='no worker'; return } W.onerror=e=>{EY.err=e.message||'worker'}; W.onmessage=({data:m})=>{
   if(m.t==='load')EY.load=m.p; else if(m.t==='ready')Object.assign(EY,{on:true,kind:m.kind,long:m.long,short:m.short,load:1}); else if(m.t==='note')console.warn('eye',m.m); else if(m.t==='err'){ EY.busy=false; console.warn('eye',m.m); if(m.stage==='init')EY.err=m.m; else if(++EY.bad>2&&EY.kind==='gpu'){EY.on=false;EY.kind='';W.postMessage({t:'init',force:'cpu'})} else if(EY.bad>8){EY.on=false;EY.err=m.m} } else if(m.t==='room')gotRoom(m) }; W.postMessage({t:'init',force}) }
 function eyeReset(){ for(const k of KF)k.tex.dispose(); KF.length=0; weigh(); SPOTS.length=0; CELLS.clear(); W&&W.postMessage({t:'reset',out:G.place==='outside'}) }
 // src: canvas hình camera, hoặc video (cắt giữa cho khớp màn)
@@ -60,11 +60,15 @@ function gotRoom(m){ EY.busy=false; EY.bad=0; EY.ms=m.ms; EY.n++; EY.conf=m.conf
   const tex=new T.DataTexture(hf,m.w,m.h,T.RedFormat,T.HalfFloatType); tex.minFilter=tex.magFilter=T.LinearFilter; tex.needsUpdate=true; KF.unshift({z,floor:new Uint8Array(m.floor),w:m.w,h:m.h,vp,tex,px:pd.px,pz:pd.pz,at:performance.now()}); while(KF.length>KN)KF.pop().tex.dispose();
   KF.forEach((k,i)=>{KU['kz'+i].value=k.tex;KU['kp'+i].value.copy(k.vp)}); weigh();
   for(const c of m.cells)CELLS.set(c,Math.min(9,(CELLS.get(c)||0)+1)); const now=performance.now(), seen=new Set();
-  for(const q of m.spots){ let o=SPOTS.find(o=>o.t===q.t&&(o.side||0)===(q.side||0)&&Math.hypot(o.x-q.x,o.z-q.z)<.6); if(o){ if(!o.busy){const k=.4;o.x=lerp(o.x,q.x,k);o.z=lerp(o.z,q.z,k);o.r=q.r;o.a=q.a;if(q.top){o.top=lerp(o.top,q.top,k);o.q=q.q;o.sd=q.sd}}else {o.tx=q.x;o.tz=q.z} o.n++; o.miss=0 } else { o={...q,n:1,miss:0,busy:false}; SPOTS.push(o) } seen.add(o) }
+  /* đang chơi trong nhà: chỗ núp đã chốt lúc scan, không thêm không dời */ if(G.frozen){ if(EY.show)drawEye(m); return }
+  const cy=camYaw(); for(const q of m.spots){ let o=SPOTS.find(o=>o.t===q.t&&(o.side||0)===(q.side||0)&&Math.hypot(o.x-q.x,o.z-q.z)<.6); if(o){ o.dev=lerp(o.dev,Math.hypot(o.x-q.x,o.z-q.z),.2); if(o.views.length<4&&o.views.every(v=>Math.abs(wrap(v[0]-cy))>.14||Math.hypot(v[1]-pd.px,v[2]-pd.pz)>.3))o.views.push([cy,pd.px,pd.pz]);
+    if(!o.busy){const k=Math.max(.1,1/(o.n+1));o.x=lerp(o.x,q.x,k);o.z=lerp(o.z,q.z,k);o.r=q.r;o.a=q.a;if(q.top){o.top=lerp(o.top,q.top,k);o.q=q.q;o.sd=q.sd}}else {o.tx=q.x;o.tz=q.z} o.n++; o.miss=0 } else { o={...q,n:1,miss:0,busy:false,dev:.1,views:[[cy,pd.px,pd.pz]]}; SPOTS.push(o) } seen.add(o) }
   for(let i=SPOTS.length-1;i>=0;i--){ const o=SPOTS[i]; if(seen.has(o)||o.busy)continue; v4.set(o.x,.5,o.z,1).applyMatrix4(vp); if(v4.w>.1&&Math.abs(v4.x/v4.w)<.75&&Math.abs(v4.y/v4.w)<.9&&++o.miss>5)SPOTS.splice(i,1) } for(let i=0;SPOTS.length>60&&i<SPOTS.length;)SPOTS[i].busy?i++:SPOTS.splice(i,1);
   if(EY.show)drawEye(m) }
 // chỗ núp dùng được: đã thấy ít nhất 2 lần, vừa tầm, chưa có ai, và nhìn từ đây đồ thật che kín được con zombie
-function usable(){ const L=PLACE[G.place].see; return SPOTS.filter(o=>{ if(o.n<2||o.busy||o.rest>G.clk)return false; const d=flat(o.x,o.z); if(d<1||d>L||Z.some(z=>!z.gone&&Math.hypot(z.x-o.x,z.z-o.z)<.9))return false; if(o.t==='foot')return true;
+// chắc chắn: thấy nhiều lần, từ ít nhất 2 hướng nhìn, lần nào đo cũng ra gần một chỗ
+const solid=o=>o.n>=6&&o.views.length>1&&o.dev<.3;
+function usable(){ const L=PLACE[G.place].see; return SPOTS.filter(o=>{ if(o.n<2||o.busy||o.rest>G.clk||(!G.frozen&&!solid(o)))return false; const d=flat(o.x,o.z); if(d<1||d>L||Z.some(z=>!z.gone&&Math.hypot(z.x-o.x,z.z-o.z)<.9))return false; if(o.t==='foot')return true;
   const sx=Math.cos(o.a)*(o.side||0), sz=Math.sin(o.a)*(o.side||0), q=o.t==='side'?V(o.x+Math.sin(o.a)*.45+sx*.8,1,o.z-Math.cos(o.a)*.45+sz*.8):V(o.x,o.top-.3,o.z); return !onScreen(q)||hidden(q) }) }
 function drawEye(m){ const c=$('#eye'), x=c.getContext('2d'); c.width=m.w; c.height=m.h; const I=x.createImageData(m.w,m.h), k=KF[0]; for(let i=0;i<k.z.length;i++){ const f=k.floor[i], q=clamp(1-(k.z[i]-.7)/4.3,0,1); I.data[i*4]=f?70:q*255; I.data[i*4+1]=f?90:(1-Math.abs(q-.5)*2)*230; I.data[i*4+2]=f?80:(1-q)*255; I.data[i*4+3]=255 } x.putImageData(I,0,0);
   for(const o of SPOTS){ v4.set(o.x,o.t==='pop'?o.top:o.t==='foot'?.03:.7,o.z,1).applyMatrix4(k.vp); if(v4.w<.1)continue; x.beginPath(); x.arc((v4.x/v4.w*.5+.5)*m.w,(.5-v4.y/v4.w*.5)*m.h,o.n>1?8:4,0,TAU); x.fillStyle='#b7f05a'; x.fill(); x.lineWidth=2.5; x.strokeStyle='#143c3f'; x.stroke() } }
@@ -79,7 +83,7 @@ function noise(d,f0,f1,vol){ if(!AC||mute)return;const n=AC.sampleRate*d|0,b=AC.
 function tone(f0,f1,d,vol,type='sine'){ if(!AC||mute)return;const o=AC.createOscillator(),g=out(null,vol),t=AC.currentTime;o.type=type;o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(f1,t+d);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g);o.start();o.stop(t+d) }
 
 // ---------- trạng thái ----------
-const G={mode:'',on:false,ready:false,scan:0,t:60,score:0,life:3,next:0,cool:0,heads:0,hits:0,place:'inside',hold:false,status:'',moved:0,down:0,clk:0,none:0,jump:0,round:0}, Z=[], FX=[];
+const G={mode:'',on:false,ready:false,scan:0,t:60,score:0,life:3,next:0,cool:0,heads:0,hits:0,place:'inside',hold:false,status:'',moved:0,down:0,clk:0,none:0,jump:0,round:0,frozen:false,turn:new Set(),dry:0}, Z=[], FX=[];
 const fwd=()=>V(0,0,-1).applyQuaternion(cam.quaternion), camYaw=()=>{const f=fwd();return Math.atan2(f.x,-f.z)};
 const relYaw=p=>wrap(Math.atan2(p.x-cam.position.x,-(p.z-cam.position.z))-camYaw());
 const flat=(x,z)=>Math.hypot(x-cam.position.x,z-cam.position.z);
@@ -117,7 +121,7 @@ class Zom{
   look(dt){ const q=this.spot(true); if(onScreen(q)&&!hidden(q))this.sn+=dt }
   tired(){ if(this.sn>.8)this.seen++; this.sn=0; return this.seen>2 }
   go(st){ this.st=st; this.t=0 }
-  free(){ this.open=true; if(this.c&&this.c.busy){this.c.busy=false;this.c.tx=null;this.c.rest=G.clk+10} }
+  free(){ this.open=true; if(this.c&&this.c.busy){this.c.busy=false;this.c.tx=null;this.c.rest=G.clk+15} }
   toward(d){ const l=this.dist||1; this.x+=(cam.position.x-this.x)/l*d; this.z+=(cam.position.z-this.z)/l*d }
   walk(dt){ this.ph+=dt*1.15; const b=Math.abs(Math.sin(this.ph*Math.PI)); this.pose=this.ph%2<1?'walkA':'walkB'; this.lift=b*.03; this.rot=.07*Math.sin(this.ph*Math.PI); this.sx=1; this.sy=1+.03*b }
   breathe(){ this.sy=1+.014*Math.sin(this.wob*2.2); this.sx=1-.01*Math.sin(this.wob*2.2) }
@@ -183,16 +187,25 @@ function shoot(){ if(!G.on||G.cool>0)return; G.cool=.32; const g=$('#gun'); g.cl
   for(let i=0;i<n;i++){ const m=spr(my,my==='water'?.05+.011*i:.14,st); let k=-i*.02; FX.push({up(dt){k+=dt;const q=clamp(k/tm,0,1);m.position.lerpVectors(st,end,q);m.position.y+=Math.sin(q*Math.PI)*.05;return q<1},end(){S.remove(m);if(i)return;for(let j=0;j<11;j++)part(my,rnd(.03,.09),end.clone(),rv(1.2),rnd(.25,.5),my==='bubble'?-.6:4);if(a){my==='water'?noise(.25,1200,500,.7):tone(1300,500,.09,.35);a.z.hit(a.head,my)}}}) } }
 
 // ---------- ván chơi ----------
-function spawn(how,kind,at){ kind=kind||pick(KINDS); if(!how){ if(EY.err)how=pick(['puddle','box']); else { const f=usable(), g=f.filter(o=>o.t!=='foot'), l=g.length&&(Math.random()<.8||g.length===f.length)?g:f; if(!l.length)return null; at=pick(l); how=at.t!=='foot'?'spot':Math.random()<.65?'puddle':'box' } } const z=new Zom(kind,how,at||anywhere()); Z.push(z); return z }
+function spawn(how,kind,at){ kind=kind||pick(KINDS); if(!how){ if(EY.err)how=pick(['puddle','box']); else { let f=usable(); /* thùng, vũng nhớt không được hiện ra ngay trước mắt; đợi lâu quá mới cho */ if(G.dry<8)f=f.filter(o=>o.t!=='foot'||!onScreen(V(o.x,.1,o.z),1.15)); const g=f.filter(o=>o.t!=='foot'), l=g.length&&(Math.random()<.8||g.length===f.length)?g:f; if(!l.length)return null; at=pick(l); how=at.t!=='foot'?'spot':Math.random()<.65?'puddle':'box' } } const z=new Zom(kind,how,at||anywhere()); Z.push(z); return z }
 function clear(){ Z.forEach(z=>z.gone||z.kill()); Z.length=0; FX.forEach(f=>f.end()); FX.length=0; hud.querySelectorAll('.ov,.pop').forEach(e=>e.remove()) }
-function start(){ clear(); G.round++; Object.assign(G,{on:true,scan:0,t:0,score:0,life:3,next:.2,heads:0,hits:0,hold:false,down:0,none:0}); for(const o of SPOTS){o.busy=false;o.tx=null;o.rest=0} document.body.className='play'; drawLife(); say('') }
+// ---------- scan phòng: đi một vòng, chốt chỗ núp rồi mới chơi ----------
+const marks=[]; function drawMarks(l){ while(marks.length<l.length){ const m=spr('star',.2,V(0,0,0)); m.material.depthTest=false; marks.push(m) } marks.forEach((m,i)=>{ const o=l[i]; m.visible=!!o; if(o)m.position.set(o.x,o.t==='pop'?o.top+.12:o.t==='side'?1.1:.12,o.z) }) }
+function picks(loose){ const out=[]; for(const o of SPOTS.filter(o=>loose?o.n>1:solid(o)).sort((a,b)=>(a.t==='foot')-(b.t==='foot')||b.n-a.n))if(out.length<14&&out.every(p=>Math.hypot(p.x-o.x,p.z-o.z)>1.1))out.push(o); return out }
+function endScan(loose){ const l=picks(loose); drawMarks([]); $('#scan').hidden=true; G.scan=0; say(''); if(G.place!=='outside'&&!EY.err){ SPOTS.splice(0,SPOTS.length,...l); G.frozen=true } start() }
+function rescan(){ clear(); eyeReset(); G.frozen=false; G.turn.clear(); G.scan=performance.now(); G.scanN=0; document.body.className='wait' }
+function scanStep(){ if(EY.err){endScan();return} if(!EY.on){say(`Loading room eyes ${Math.round(EY.load*100)}%`);return} if(!G.scanN){G.scanN=EY.n+1;G.scanT=performance.now()} const q=(performance.now()-G.scanT)/1000;
+  if(G.place==='outside'){ say('Look around'); if(q>3&&EY.n>G.scanN){endScan()} return }   /* ngoài đường: vừa đi vừa tìm, không scan trước */
+  G.turn.add(Math.floor((camYaw()+Math.PI)/TAU*12)%12); const loose=q>60, l=picks(loose), need=q<30?4:q<60?2:1; drawMarks(l); $('#scan').hidden=false; $('#bar').style.width=Math.round(G.turn.size/12*100)+'%'; $('#cnt').textContent=l.length+' hiding spots'; $('#go').hidden=l.length<need;
+  say(l.length?'Walk around slowly':q>12?'Point at a chair, a table or a door':'Walk around slowly') }
+function start(){ clear(); G.round++; Object.assign(G,{on:true,scan:0,t:0,score:0,life:3,next:2,dry:0,heads:0,hits:0,hold:false,down:0,none:0}); for(const o of SPOTS){o.busy=false;o.tx=null;o.rest=0} document.body.className='play'; drawLife(); say('') }
 function finish(win){ if(!G.on)return; G.on=false; G.hold=false; document.body.className='end'; $('#endT').textContent=win?'ALL SPLATTED!':'THEY GOT YOUR HEARTS!'; $('#endS').textContent=`Score ${G.score}  ·  Head shots ${G.heads}`; clear() }
 function drawLife(){ $('#life').innerHTML=[0,1,2].map(i=>`<svg viewBox="0 0 32 30" class="${i<G.life?'':'off'}"><path d="M16 28C5 19 2 14 2 9a7 7 0 0 1 14-2a7 7 0 0 1 14 2c0 5-3 10-14 19Z"/></svg>`).join('') }
 let arrowsH='';
 function step(dt){ G.cool-=dt; if(G.hold)shoot();
-  if(G.scan){ const w=(performance.now()-G.scan)/1000; if(EY.err){say('');G.scan=0;start()} else if(!EY.on)say(`Loading room eyes ${Math.round(EY.load*100)}%`); else { if(!G.scanN){G.scanN=EY.n+1;G.scanT=performance.now()} say('Look around the room'); const q=(performance.now()-G.scanT)/1000, sp=usable().length; if(EY.n-G.scanN>=4&&(sp>=3&&q>4||q>10)){say('');start()} } if(w>90){say('');start()} return }
+  if(G.scan){ const w=(performance.now()-G.scan)/1000; scanStep(); if(!EY.on&&w>120){EY.err=EY.err||'slow';endScan()} return }
   { if(G.on){ G.t+=dt; G.clk+=dt; G.next-=dt; for(const z of Z)if(!z.dead&&z.st!=='gone'&&z.dist>PLACE[G.place].lose&&!onScreen(z.mesh.position))z.kill();   /* đi xa rồi thì con bỏ lại phía sau dọn đi, núp chỗ mới gần mình */
-      const live=Z.filter(z=>!z.gone&&!z.dead&&z.st!=='gone').length; if(live<Math.min(LIVE,GOAL-G.down)&&G.next<=0)G.next=spawn()?rnd(.3,.9):.4;
+      const live=Z.filter(z=>!z.gone&&!z.dead&&z.st!=='gone').length; /* ra từng con, cách nhau 4–7 giây, nhiều nhất 3 con */ if(live<Math.min(LIVE,GOAL-G.down)&&G.next<=0){ if(spawn()){G.next=rnd(4,7);G.dry=0}else{G.next=.4;G.dry+=.4} }
       G.none=live?0:G.none+dt; say(G.none>3&&G.down<GOAL?'Point at a chair, a table or a door':''); if(G.down>=GOAL&&!Z.some(z=>!z.gone)){finish(true);return} }
     for(const z of [...Z])z.update(dt); for(let i=Z.length-1;i>=0;i--)if(Z[i].gone)Z.splice(i,1); }
   for(let i=FX.length-1;i>=0;i--){const f=FX[i];if(!f.up(dt)){FX.splice(i,1);f.end()}}
@@ -227,18 +240,18 @@ function runWalk(){ G.mode='WALK'; G.status='starting'; $('#feed').hidden=false;
   XR8.run({canvas:c,allowedDevices:XR8.XrConfig.device().ANY});
   setTimeout(()=>{ if(!G.ready&&xrFrames>20)begin() },9000);   // chưa "NORMAL" vẫn cho chơi
   setTimeout(()=>{ if(!xrFrames&&G.mode==='WALK')fail('Tracking did not start. Reload and try STAND STILL.') },14000) }
-function begin(){ if(G.ready)return; G.ready=true; eyeReset(); G.scan=performance.now(); G.scanN=0; document.body.className='wait' }
+function begin(){ if(G.ready)return; G.ready=true; eyeReset(); G.scan=performance.now(); G.scanN=0; document.body.className='wait'; G.frozen=false; G.turn.clear() }
 function fail(t){ document.body.className='fail'; $('#failT').textContent=t }
 async function ask(){ const rs=await Promise.all([window.DeviceMotionEvent,window.DeviceOrientationEvent].filter(K=>K&&K.requestPermission).map(K=>K.requestPermission())); if(rs.some(r=>r!=='granted')){ throw new Error('Motion is off. Close Safari, open again and tap Allow.') } }
 async function launch(walk){ audio(); document.body.className='wait'; try{ await ask(); if(walk&&!window.XR8){ say('Loading…'); await new Promise((ok,no)=>{const t=Date.now(),i=setInterval(()=>{if(window.XR8){clearInterval(i);ok()}else if(Date.now()-t>20000){clearInterval(i);no(new Error('Could not load tracking. Reload and try STAND STILL.'))}},100)}) } if(walk&&XR8.loadChunk)await XR8.loadChunk('slam'); walk?runWalk():await runStand() }catch(e){ console.warn(e); fail(e.name==='NotAllowedError'?'Camera is off. Allow it in Safari, then reload.':e.message||String(e)) } }
 
 // ---------- nút ----------
 const tap=(s,f)=>$(s).addEventListener('click',f);
-tap('#walk',()=>launch(true)); tap('#stand',()=>launch(false)); tap('#again',start); tap('#reload',()=>location.reload());
+tap('#walk',()=>launch(true)); tap('#stand',()=>launch(false)); tap('#again',start); tap('#go',()=>{ if(G.scan)endScan((performance.now()-G.scanT)/1000>60) }); tap('#rescan',rescan); tap('#reload',()=>location.reload());
 document.querySelectorAll('[data-place]').forEach(b=>b.addEventListener('click',()=>{G.place=b.dataset.place;document.querySelectorAll('[data-place]').forEach(q=>q.setAttribute('aria-pressed',q===b))}));
 const sb=$('#shoot'); sb.addEventListener('pointerdown',e=>{e.preventDefault();G.hold=true;shoot()}); for(const n of ['pointerup','pointercancel','pointerleave'])sb.addEventListener(n,()=>G.hold=false);
 tap('#swap',()=>setGun(GUNS[(GUNS.indexOf(gun)+1)%GUNS.length])); tap('#eyes',()=>{EY.show=!EY.show;$('#eye').hidden=!EY.show});
 document.addEventListener('contextmenu',e=>e.preventDefault()); document.addEventListener('touchmove',e=>e.preventDefault(),{passive:false}); document.addEventListener('gesturestart',e=>e.preventDefault());
 setGun('water'); drawLife(); size(); QS.get('eye')==='off'?EY.err='off':eyeInit(QS.get('eye'));
-const api=window.__z={onScreen,LIVE,GOAL,tick,eyeSnap,begin,G,Z,FX,SPOTS,CELLS,KF,EY,usable,hidden,cam,POSES,step,start,spawn,shoot,aimed,setGun,launch,pause:false,ready:()=>Object.keys(zMask).length===3,render:()=>{cam.updateMatrixWorld();R.render(S,cam)},get gun(){return gun},get xr(){return xrFrames}};
+const api=window.__z={onScreen,picks,solid,endScan,rescan,LIVE,GOAL,tick,eyeSnap,begin,G,Z,FX,SPOTS,CELLS,KF,EY,usable,hidden,cam,POSES,step,start,spawn,shoot,aimed,setGun,launch,pause:false,ready:()=>Object.keys(zMask).length===3,render:()=>{cam.updateMatrixWorld();R.render(S,cam)},get gun(){return gun},get xr(){return xrFrames}};
 })();

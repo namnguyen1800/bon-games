@@ -10,9 +10,9 @@ Copyright © 2026 Niantic Spatial, Inc. All rights reserved. License: https://gi
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;overflow:hidden;background:#143c3f;color:#fff;font-family:"Arial Rounded MT Bold","SF Pro Rounded",ui-rounded,"Segoe UI Black",sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none}
-#feed,#vid,#gl,#hud,.scr{position:fixed;inset:0;width:100%;height:100%}#vid{object-fit:cover}#gl{pointer-events:none}#hud{pointer-events:none;overflow:hidden}
+#feed,#vid,#gl,#hud,.scr{position:fixed;inset:0;width:100%;height:100%}#vid{object-fit:cover}#gl{pointer-events:none}#hud{pointer-events:none;overflow:hidden;overflow:clip}
 button{font:inherit;color:#fff;touch-action:manipulation;pointer-events:auto}[hidden]{display:none!important}
-#hud>*{visibility:hidden}.play #hud>*,#hud>#say{visibility:visible}
+#hud>*{visibility:hidden}.play #hud>*,#hud>#say,#hud>#scan{visibility:visible}
 .o{-webkit-text-stroke:7px #143c3f;paint-order:stroke fill}
 #life{position:absolute;left:20px;top:calc(var(--ti,env(safe-area-inset-top)) + 16px);display:flex;gap:6px}#life svg{width:44px;fill:#ff4d43;stroke:#fff;stroke-width:2.4}#life .off{fill:rgba(20,40,40,.45)}
 .num{position:absolute;top:calc(var(--ti,env(safe-area-inset-top)) + 12px);font-size:42px;line-height:1.1;font-variant-numeric:tabular-nums}#time{left:50%;transform:translateX(-50%)}#score{right:26px}
@@ -22,6 +22,7 @@ button{font:inherit;color:#fff;touch-action:manipulation;pointer-events:auto}[hi
 #gun{position:absolute;right:21%;bottom:-13vh;height:44vh;transform:rotate(-13deg);transform-origin:50% 100%}#gun.kick{animation:kick .2s ease-out}@keyframes kick{35%{transform:rotate(-10deg) translateY(26px)}}
 #shoot{position:absolute;right:calc(26px + env(safe-area-inset-right));bottom:calc(30px + env(safe-area-inset-bottom));width:156px;height:156px;border-radius:50%;border:7px solid #fff;background:#e4551f;font-size:30px;box-shadow:0 7px 0 #97310c;touch-action:none}#shoot:active{transform:translateY(5px);box-shadow:0 2px 0 #97310c}
 .pill{position:absolute;border:4px solid #fff;border-radius:20px;background:#143c3f;font-size:22px;padding:13px 20px}#swap{right:calc(52px + env(safe-area-inset-right));bottom:calc(212px + env(safe-area-inset-bottom))}#eye{position:absolute;left:calc(22px + env(safe-area-inset-left));bottom:calc(124px + env(safe-area-inset-bottom));width:min(36vw,420px);border:4px solid #fff;border-radius:16px}#eyes{left:calc(22px + env(safe-area-inset-left));bottom:calc(46px + env(safe-area-inset-bottom))}
+#scan{position:absolute;left:0;right:0;bottom:calc(40px + env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:14px}#track{width:min(60vw,460px);height:26px;border:4px solid #fff;border-radius:15px;background:#143c3f;overflow:hidden}#bar{height:100%;width:0;background:#b7f05a;transition:width .3s}#cnt{font-size:30px}
 #say{position:absolute;left:0;right:0;top:20%;text-align:center;font-size:32px;padding:0 24px}
 #arrows i{position:absolute;width:76px;height:76px;animation:nud .6s ease-in-out infinite alternate}#arrows .r{right:14px}#arrows .l{left:14px;animation-name:nudl}#arrows svg{width:100%;fill:#a5ec45;stroke:#143c3f;stroke-width:3}@keyframes nud{to{transform:translateX(9px)}}@keyframes nudl{from{transform:scaleX(-1)}to{transform:scaleX(-1) translateX(9px)}}
 .pop{position:absolute;transform:translate(-50%,-50%);font-size:38px;-webkit-text-stroke:7px #143c3f;paint-order:stroke fill;animation:pop .9s ease-out forwards;white-space:nowrap}.pop.big{font-size:60px;color:#ffc928}@keyframes pop{0%{transform:translate(-50%,0) scale(.5)}20%{transform:translate(-50%,-60%) scale(1.15)}100%{transform:translate(-50%,-150%);opacity:0}}
@@ -41,12 +42,13 @@ small{font:13px system-ui;opacity:.7}small a{color:inherit}
 <canvas id="feed"></canvas><video id="vid" playsinline muted hidden></video><canvas id="gl"></canvas>
 <div id="hud"><img id="gun" alt=""><div id="arrows"></div><div id="life"></div><div id="time" class="num o"></div><div id="score" class="num o"></div><div id="ret"></div>
 <button id="eyes" class="pill">Eyes</button><canvas id="eye" hidden></canvas><button id="swap" class="pill">Swap</button><button id="shoot">SHOOT</button>
+<div id="scan" hidden><div id="cnt" class="o"></div><div id="track"><div id="bar"></div></div><button id="go" class="big" hidden>PLAY</button></div>
 <div id="say" class="o" hidden></div></div>
 <div id="home" class="scr"><div class="zs"><i style="background-image:url(zombie/img/pajama.webp)"></i><i style="background-image:url(zombie/img/beach.webp)"></i><i style="background-image:url(zombie/img/plush.webp)"></i></div><h1>ZOMBIE HIDE &amp; SPLAT</h1>
 <div class="seg"><button data-place="inside" aria-pressed="true">Inside</button><button data-place="outside" aria-pressed="false">Outside</button></div>
 <button id="walk" class="big">WALK AROUND</button><button id="stand" class="alt">STAND STILL</button><p>Tap Allow for motion and camera.</p><small>XR Engine © 2026 Niantic Spatial, Inc. · <a href="zombie/xr/LICENSE">License</a> · Depth Anything V2 · ONNX Runtime</small></div>
-<div id="end" class="scr"><h1 id="endT"></h1><p id="endS"></p><button id="again" class="big">PLAY AGAIN</button></div>
+<div id="end" class="scr"><h1 id="endT"></h1><p id="endS"></p><button id="again" class="big">PLAY AGAIN</button><button id="rescan" class="alt">SCAN AGAIN</button></div>
 <div id="fail" class="scr"><p id="failT"></p><button id="reload" class="big">RELOAD</button></div><div id="dbg"></div>
 <script src="zombie/lib/three.min.js"></script><script src="zombie/lib/sounds.js"></script><script src="zombie/poses.js"></script>
-<script src="zombie/xr/xr.js" async data-preload-chunks="slam"></script><script src="zombie/game.js?v=12302202"></script>
+<script src="zombie/xr/xr.js" async data-preload-chunks="slam"></script><script src="zombie/game.js?v=12302240"></script>
 </body></html>
