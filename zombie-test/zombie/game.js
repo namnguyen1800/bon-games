@@ -48,7 +48,7 @@ const v4=new T.Vector4(); function hidden(W){ let s=0,n=0; for(let j=0;j<KF.leng
 function onScreen(W,m=.92){ v4.set(W.x,W.y,W.z,1).applyMatrix4(cam.matrixWorldInverse).applyMatrix4(cam.projectionMatrix); return v4.w>.1&&Math.abs(v4.x/v4.w)<m&&Math.abs(v4.y/v4.w)<m }
 const EY={on:false,err:'',load:0,kind:'',long:336,short:252,busy:false,at:0,ms:0,n:0,conf:0,scale:0,id:0,bad:0,show:false}, SPOTS=[], CELLS=new Map(); let W=null; const pend=new Map();
 const ec=document.createElement('canvas'), ex=ec.getContext('2d',{willReadFrequently:true});
-function eyeInit(force){ try{ W=new Worker(new URL(B+'eye/worker.js?v=12302158',location.href),{type:'module'}) }catch(e){ EY.err='no worker'; return } W.onerror=e=>{EY.err=e.message||'worker'}; W.onmessage=({data:m})=>{
+function eyeInit(force){ try{ W=new Worker(new URL(B+'eye/worker.js?v=12302202',location.href),{type:'module'}) }catch(e){ EY.err='no worker'; return } W.onerror=e=>{EY.err=e.message||'worker'}; W.onmessage=({data:m})=>{
   if(m.t==='load')EY.load=m.p; else if(m.t==='ready')Object.assign(EY,{on:true,kind:m.kind,long:m.long,short:m.short,load:1}); else if(m.t==='note')console.warn('eye',m.m); else if(m.t==='err'){ EY.busy=false; console.warn('eye',m.m); if(m.stage==='init')EY.err=m.m; else if(++EY.bad>2&&EY.kind==='gpu'){EY.on=false;EY.kind='';W.postMessage({t:'init',force:'cpu'})} else if(EY.bad>8){EY.on=false;EY.err=m.m} } else if(m.t==='room')gotRoom(m) }; W.postMessage({t:'init',force}) }
 function eyeReset(){ for(const k of KF)k.tex.dispose(); KF.length=0; weigh(); SPOTS.length=0; CELLS.clear(); W&&W.postMessage({t:'reset',out:G.place==='outside'}) }
 // src: canvas hình camera, hoặc video (cắt giữa cho khớp màn)
@@ -79,7 +79,7 @@ function noise(d,f0,f1,vol){ if(!AC||mute)return;const n=AC.sampleRate*d|0,b=AC.
 function tone(f0,f1,d,vol,type='sine'){ if(!AC||mute)return;const o=AC.createOscillator(),g=out(null,vol),t=AC.currentTime;o.type=type;o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(f1,t+d);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g);o.start();o.stop(t+d) }
 
 // ---------- trạng thái ----------
-const G={mode:'',on:false,ready:false,scan:0,t:60,score:0,life:3,next:0,cool:0,heads:0,hits:0,place:'inside',hold:false,status:'',moved:0,down:0,clk:0,none:0,jump:0}, Z=[], FX=[];
+const G={mode:'',on:false,ready:false,scan:0,t:60,score:0,life:3,next:0,cool:0,heads:0,hits:0,place:'inside',hold:false,status:'',moved:0,down:0,clk:0,none:0,jump:0,round:0}, Z=[], FX=[];
 const fwd=()=>V(0,0,-1).applyQuaternion(cam.quaternion), camYaw=()=>{const f=fwd();return Math.atan2(f.x,-f.z)};
 const relYaw=p=>wrap(Math.atan2(p.x-cam.position.x,-(p.z-cam.position.z))-camYaw());
 const flat=(x,z)=>Math.hypot(x-cam.position.x,z-cam.position.z);
@@ -151,7 +151,7 @@ class Zom{
     if(this.gone)return;
     if(this.left!=null){ this.left+=dt; if(this.sl)this.sl.material.uniforms.op.value=clamp(1-this.left*.5,0,1); if(this.bx&&this.left>1.6&&this.bx.visible){this.bx.visible=this.bsh.visible=false;puff(V(this.x0,.3,this.z0),8)} }
     this.place() }
-  steal(){ G.life--; drawLife(); stealFx(this); this.laugh(); this.mesh.visible=this.sh.visible=false; this.go('gone'); if(G.life<=0)setTimeout(()=>finish(false),900) }
+  steal(){ G.life--; drawLife(); stealFx(this); this.laugh(); this.mesh.visible=this.sh.visible=false; this.go('gone'); if(G.life<=0){const n=G.round;setTimeout(()=>{if(G.round===n)finish(false)},900)} }
   hit(head,gun){ if(this.dead||this.gone)return; this.flash=.75; this.mat.uniforms.fc.value.set(gun==='bubble'?0xd8f7a8:0x9be4ff); G.hits++; this.hp=head?0:this.hp-1;
     if(this.hp>0){ pop(this,pick(['Splat!','Oops!','Wah!'])); if(this.st!=='hurt'){this.pst=this.st;this.ptm=this.t} if(['walk','peek','pop','step','around','climb','hurt'].includes(this.st)){this.st='hurt';this.t=0} return }
     this.dead=1; G.down++; if(head)G.heads++; G.score+=head?3:1; pop(this,head?'BONK! +3':'+1',head); voice('scream',SND[this.k][1],this,.6,.9); this.rot=0; if(!this.open)this.free(); if(this.c&&this.c.t==='pop'&&this.lift>.05)this.end='balloon'; if(this.how!=='spot'&&this.left==null){this.left=0} this.go(this.end) }
@@ -185,7 +185,7 @@ function shoot(){ if(!G.on||G.cool>0)return; G.cool=.32; const g=$('#gun'); g.cl
 // ---------- ván chơi ----------
 function spawn(how,kind,at){ kind=kind||pick(KINDS); if(!how){ if(EY.err)how=pick(['puddle','box']); else { const f=usable(), g=f.filter(o=>o.t!=='foot'), l=g.length&&(Math.random()<.8||g.length===f.length)?g:f; if(!l.length)return null; at=pick(l); how=at.t!=='foot'?'spot':Math.random()<.65?'puddle':'box' } } const z=new Zom(kind,how,at||anywhere()); Z.push(z); return z }
 function clear(){ Z.forEach(z=>z.gone||z.kill()); Z.length=0; FX.forEach(f=>f.end()); FX.length=0; hud.querySelectorAll('.ov,.pop').forEach(e=>e.remove()) }
-function start(){ clear(); Object.assign(G,{on:true,scan:0,t:0,score:0,life:3,next:.2,heads:0,hits:0,hold:false,down:0,none:0}); for(const o of SPOTS){o.busy=false;o.tx=null;o.rest=0} document.body.className='play'; drawLife(); say('') }
+function start(){ clear(); G.round++; Object.assign(G,{on:true,scan:0,t:0,score:0,life:3,next:.2,heads:0,hits:0,hold:false,down:0,none:0}); for(const o of SPOTS){o.busy=false;o.tx=null;o.rest=0} document.body.className='play'; drawLife(); say('') }
 function finish(win){ if(!G.on)return; G.on=false; G.hold=false; document.body.className='end'; $('#endT').textContent=win?'ALL SPLATTED!':'THEY GOT YOUR HEARTS!'; $('#endS').textContent=`Score ${G.score}  ·  Head shots ${G.heads}`; clear() }
 function drawLife(){ $('#life').innerHTML=[0,1,2].map(i=>`<svg viewBox="0 0 32 30" class="${i<G.life?'':'off'}"><path d="M16 28C5 19 2 14 2 9a7 7 0 0 1 14-2a7 7 0 0 1 14 2c0 5-3 10-14 19Z"/></svg>`).join('') }
 let arrowsH='';
