@@ -115,23 +115,15 @@
     return e;
   }
 
-  // ô đáp đi MỘT PHÁT — y hệt landOf của chess_core (tường bỏ qua khi đi thẳng/chéo, kiểu Mã không đáp lên tường)
+  // ô đáp đi MỘT PHÁT — y hệt landOf của chess_core (bản 20: ô đáp là tường → không đi được)
   function landOf(e, s, df, dr) {
-    const a = Math.abs(df), b = Math.abs(dr);
-    if (a && b && a !== b) { const f = (s & 7) + df, r = (s >> 3) + dr; return onB(f, r) && !e.wall[r * 8 + f] ? r * 8 + f : -1; }
-    const n = Math.max(a, b), sf = Math.sign(df), sr = Math.sign(dr);
-    let q = s;
-    for (let i = 0; i < n && q >= 0; i++) {
-      let f = q & 7, r = q >> 3;
-      do { f += sf; r += sr; if (!onB(f, r)) { q = -1; break; } } while (e.wall[r * 8 + f]);
-      if (q >= 0) q = r * 8 + f;
-    }
-    return q;
+    const f = (s & 7) + df, r = (s >> 3) + dr, q = r * 8 + f;
+    return onB(f, r) && !e.wall[q] ? q : -1;
   }
 
   function prepTables(e) {
-    e.skip1 = [];                                       // skip1[d][s] = 1 bước hướng d, bỏ qua tường
-    for (let d = 0; d < 8; d++) { const a = new Int8Array(64); for (let s = 0; s < 64; s++) a[s] = landOf(e, s, DIRS[d][0], DIRS[d][1]); e.skip1.push(a); }
+    e.step1 = [];                                       // step1[d][s] = 1 bước hướng d (tường chặn)
+    for (let d = 0; d < 8; d++) { const a = new Int8Array(64); for (let s = 0; s < 64; s++) a[s] = landOf(e, s, DIRS[d][0], DIRS[d][1]); e.step1.push(a); }
     e.ray = [];                                         // ray[d][s] = các ô không phải tường theo hướng d (quân lướt)
     for (let d = 0; d < 8; d++) {
       const arr = [];
@@ -146,7 +138,7 @@
     for (let s = 0; s < 64; s++) {
       const kn = [], kg = [];
       for (const [df, dr] of N_OFF) { const t = landOf(e, s, df, dr); if (t >= 0) kn.push(t); }
-      for (const [df, dr] of K_OFF) { const f = (s & 7) + df, r = (s >> 3) + dr; if (onB(f, r) && !e.wall[r * 8 + f]) kg.push(r * 8 + f); }
+      for (const [df, dr] of K_OFF) { const t = landOf(e, s, df, dr); if (t >= 0) kg.push(t); }
       e.knight.push(Int8Array.from(kn)); e.king.push(Int8Array.from(kg));
     }
     // quân tự chế: cust[def][color][s] = { ms: ô đi một phát, as: ô ăn một phát, mr: tia đi, ar: tia ăn }
@@ -198,10 +190,10 @@
   /* ---------- bị khống chế? (cho chiếu + nhập thành) ---------- */
   function attacked(e, sq, by) {
     const pc = e.pc;
-    // Tốt: tốt của bên `by` ăn chéo tiến (dir); ngược lại từ sq đi chéo LÙI, bỏ qua tường
+    // Tốt: tốt của bên `by` ăn chéo tiến (dir); ngược lại từ sq đi chéo LÙI
     const back = by === 0 ? [6, 7] : [4, 5];          // Trắng ăn lên → nhìn xuống (−1,−1)/(1,−1); Đen → (1,1)/(−1,1)
     const pw = PAWN | (by << 3);
-    for (const d of back) { const q = e.skip1[d][sq]; if (q >= 0 && pc[q] === pw) return true; }
+    for (const d of back) { const q = e.step1[d][sq]; if (q >= 0 && pc[q] === pw) return true; }
     const kn = KNIGHT | (by << 3), kg = KING | (by << 3);
     const K = e.knight[sq]; for (let i = 0; i < K.length; i++) if (pc[K[i]] === kn) return true;
     const G = e.king[sq]; for (let i = 0; i < G.length; i++) if (pc[G[i]] === kg) return true;
@@ -249,15 +241,15 @@
             }
           } else if (isCap || !capsOnly) buf[n++] = s | (to << 6) | (fl << 12);
         };
-        const one = e.skip1[fwd][s];
+        const one = e.step1[fwd][s];
         if (one >= 0 && !pc[one]) push(one, 0, false);
         if ((s >> 3) === start && one >= 0 && !capsOnly) {
-          const two = e.skip1[fwd][one];
-          if (two >= 0 && !pc[two] && !pc[one]) push(two, two === s + 16 * dir ? F_DBL : 0, false);
+          const two = e.step1[fwd][one];
+          if (two >= 0 && !pc[two] && !pc[one]) push(two, F_DBL, false);
         }
         const caps = us === 0 ? [4, 5] : [6, 7];          // (1,1),(−1,1) / (−1,−1),(1,−1)
         for (const d of caps) {
-          const to = e.skip1[d][s];
+          const to = e.step1[d][s];
           if (to < 0) continue;
           if (pc[to]) { if ((pc[to] >> 3) === them) push(to, 0, true); }
           else if (to === e.ep && to === s + 8 * dir + DIRS[d][0]) {

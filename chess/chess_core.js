@@ -22,27 +22,14 @@
   const SLIDE = { b: DIAG, r: ORTH, q: DIAG.concat(ORTH) };
   const PROMO = ['q', 'r', 'b', 'n'];
   const onB = (f, r) => f >= 0 && f < 8 && r >= 0 && r < 8;
-  // TƯỜNG (mẫu 12-04 tối — Nam: «all the pieces could jump over the wall, just like skip the wall square» → popup «Bỏ qua ô tường,
-  // nhảy sang ô kế»): ô tường coi như KHÔNG CÓ trên đường đi. Bước 1 ô mà trúng tường → đi tiếp sang ô kế cùng hướng. Không quân nào
-  // ĐỨNG trên tường. Mã (và bước kiểu Mã của quân tự chế) nhảy như cũ, chỉ không đáp lên tường. Xe / Tượng / Hậu vốn đã lướt qua tường.
-  // 13j (Nam 12-05: «vua không được nhảy qua tường, mấy con khác thì nhảy qua tường bình thường»): bước kiểu VUA bị tường chặn — không
-  // đứng lên, không bước qua (kingStep). Nhập thành vốn đã cấm khi đường Vua đi có tường.
-  function stepSkip(S, q, df, dr) {           // từ ô q đi 1 bước (df, dr), bỏ qua mọi ô tường → ô đáp, -1 = ra ngoài bàn
-    let f = q & 7, r = q >> 3;
-    do { f += df; r += dr; if (!onB(f, r)) return -1; } while (wallAt(S, r * 8 + f));
-    return r * 8 + f;
-  }
-  function kingStep(S, s, df, dr) {           // 13j: Vua bước 1 ô — ô tường chặn hẳn (-1), không nhảy sang ô kế như quân khác
+  // TƯỜNG (bản 20 — Nam 12-30: «những con chỉ đi được một ô giống như vua hay pawn thì không có qua tường được. Còn những con như rook thì
+  // có thể nhảy qua được. Con ngựa, nếu hướng nó nhảy rơi trúng cái tường thì cũng không đi được»). Không quân nào ĐỨNG trên tường.
+  // Nước đi MỘT PHÁT (Vua, Tốt, Mã, bước không trượt của quân tự chế): đáp đúng 1 ô, ô đó là tường → không đi được (landOf).
+  // Quân TRƯỢT (Xe, Tượng, Hậu, bước trượt của quân tự chế): lướt qua ô tường, đáp ô sau (vòng while trong genPiece).
+  // Luật cũ 13h (12-04, bước 1 ô trúng tường → nhảy sang ô kế) đã bỏ. chess_ai.js có bản y hệt — sửa ở đây thì sửa cả bên đó.
+  function landOf(S, s, df, dr) {
     const f = (s & 7) + df, r = (s >> 3) + dr, q = r * 8 + f;
     return onB(f, r) && !wallAt(S, q) ? q : -1;
-  }
-  function landOf(S, s, df, dr) {             // ô đáp khi đi MỘT PHÁT (df, dr) từ ô s (không trượt) — đi thẳng / chéo thì ô tường không tính
-    const a = Math.abs(df), b = Math.abs(dr);
-    if (a && b && a !== b) { const f = (s & 7) + df, r = (s >> 3) + dr; return onB(f, r) && !wallAt(S, r * 8 + f) ? r * 8 + f : -1; }
-    const n = Math.max(a, b), sf = Math.sign(df), sr = Math.sign(dr);
-    let q = s;
-    for (let i = 0; i < n && q >= 0; i++) q = stepSkip(S, q, sf, sr);
-    return q;
   }
 
   /* ---------- thẻ luật ---------- */
@@ -201,7 +188,7 @@
         }
       }
       else if (t === 'n') { const a = Math.abs(df), b = Math.abs(dr); if ((a === 1 && b === 2) || (a === 2 && b === 1)) return true; }
-      else if (t === 'k') { for (const [a, b] of K_OFF) if (kingStep(S, from, a, b) === sq) return true; }   // 13j: không khống chế qua tường
+      else if (t === 'k') { for (const [a, b] of K_OFF) if (landOf(S, from, a, b) === sq) return true; }
       else {
         const diag = Math.abs(df) === Math.abs(dr), orth = !df || !dr;
         if ((t === 'b' && !diag) || (t === 'r' && !orth) || (t === 'q' && !diag && !orth)) continue;
@@ -270,25 +257,25 @@
           if (p.t === 'p' && (to >> 3) === last) for (const pr of promos) addMove(out, seen, Object.assign({ k: 'mv', from: s, to, promo: pr }, extra));
           else addMove(out, seen, Object.assign({ k: 'mv', from: s, to }, extra));
         };
-        const one = landOf(S, s, 0, dir);                // tường ngay trước mặt → bỏ qua, đáp ô kế
+        const one = landOf(S, s, 0, dir);                // tường ngay trước mặt → đứng im
         if (one >= 0 && !B[one]) push(one, {});
         if (r0 === start && one >= 0) {
-          const two = landOf(S, one, 0, dir);             // bước đôi = 2 ô KHÔNG phải tường
-          if (two >= 0 && !B[two] && (!B[one] || jumps(p))) push(two, two === s + 16 * dir ? { dbl: true } : {});   // có bỏ qua tường: không cho bắt qua đường
+          const two = landOf(S, one, 0, dir);
+          if (two >= 0 && !B[two] && (!B[one] || jumps(p))) push(two, { dbl: true });
         }
         for (const df of [-1, 1]) {
           const to = landOf(S, s, df, dir);
           if (to < 0) continue;
           const d = B[to];
           if (d) { if (capOK(d)) push(to, {}); }
-          else if (to === S.ep && to === s + 8 * dir + df) {
+          else if (to === S.ep) {
             const v = B[to - 8 * dir];
             if (v && v.t === 'p' && v.c !== c && !shielded(v)) push(to, { ep: true });
           }
         }
       } else if (t === 'n' || t === 'k') {
         for (const [df, dr] of (t === 'n' ? N_OFF : K_OFF)) {
-          const to = t === 'k' ? kingStep(S, s, df, dr) : landOf(S, s, df, dr);   // Vua (13j): tường chặn hẳn · Mã: không đáp lên tường
+          const to = landOf(S, s, df, dr);
           if (to < 0) continue;
           const d = B[to];
           if (!d || capOK(d)) addMove(out, seen, { k: 'mv', from: s, to });
@@ -299,7 +286,7 @@
         const walk = (list, isAtk) => {
           for (const st of list || []) {
             const df = st[0] * sgn, dr = st[1] * sgn, slide = !!st[2];
-            if (!slide) {                                    // một phát: bỏ qua ô tường như Vua / Tốt
+            if (!slide) {
               const to = landOf(S, s, df, dr);
               if (to >= 0) { const d = B[to]; if (!d) { if (!isAtk) addMove(out, seen, { k: 'mv', from: s, to }); } else if (isAtk && capOK(d)) addMove(out, seen, { k: 'mv', from: s, to }); }
               continue;

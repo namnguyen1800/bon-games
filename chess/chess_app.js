@@ -1061,9 +1061,11 @@
     if (aiThinking) { aiThinking = false; aiGen++; }
     if (lesson) lessonQuit(true);
     if (mode === 'select' && coachOn()) endSelect();   // đang chọn quân 🎲 mà vào Coach → xong phần chọn đã
+    const leftCoach = !coachOn() && !!set.coachPrev;   // coachPrev chỉ có khi đang ở Coach — đọc TRƯỚC coachMode (nó xoá)
     goLive(true); paused = false; coachReset(); coachMode();
     if (busy && coachOn()) { npcLater = true; return; }   // tắt thẻ luật giữa lượt «đi 2 lần» → máy tự đi nước hết lượt
     if (mode === 'cards' || mode === 'revive') endCardMode();   // 13s: đang cầm dở thẻ bài mà đổi kiểu chơi → bỏ thẻ đang cầm, không thì máy đứng chờ hoài
+    if (leftCoach) { if (TK) TK.stop(); newGame(); warmSF(); return; }   // bản 20 (Nam 12-30): rời Coach (1 người / 2 người / Watch) = ván mới, bàn + bảng nước đi của Coach không còn
     pickAiSide(false);
     if (coachOn() && S && (S.result || !(SF && SF.canUse(S)))) { newGame(); return; }   // bàn đang chơi có tường / quân tự chế → Coach mở bàn thường
     warmSF();
