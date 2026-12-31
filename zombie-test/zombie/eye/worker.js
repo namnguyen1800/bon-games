@@ -1,6 +1,6 @@
 // «Mắt»: nhận một hình nhỏ + vị trí máy → bảng xa-gần tính bằng mét. Chạy riêng để game không khựng. Không gửi hình đi đâu.
 import * as ort from './ort.webgpu.min.mjs';
-import {readRoom} from './room.js';
+import {readRoom} from './room.js?v=12302158';
 const base=new URL('./',import.meta.url).href; ort.env.wasm.wasmPaths=base; ort.env.wasm.numThreads=1; ort.env.logLevel='error';
 let ses=null,kind='',mem={}; const POS={};
 const feeds=(a,w,h)=>{const f={pixel_values:new ort.Tensor('float32',a,[1,3,h,w])};if(kind==='gpu')f.pos=new ort.Tensor('float32',POS[w+'x'+h],[1,384,h/14,w/14]);return f};   // pos = bảng vị trí tính sẵn (tools/make_depth_fp16.py)
